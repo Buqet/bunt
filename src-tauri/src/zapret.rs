@@ -93,16 +93,23 @@ fn stop_service(name: &str) {
 }
 
 /// Разбирает bat-файл стратегии в список аргументов для winws.exe.
-pub fn parse_bat(text: &str, bin: &str, lists: &str, game_tcp: &str, game_udp: &str) -> Result<Vec<String>, String> {
+pub fn parse_bat(text: &str, bin: &str, lists: &str, lua: &str, game_tcp: &str, game_udp: &str) -> Result<(String, Vec<String>), String> {
     let text = text.trim_start_matches('\u{feff}');
     let mut collected = String::new();
     let mut inside = false;
+    let mut exe_name = String::from("winws.exe"); // по умолчанию
+
     for line in text.lines() {
         let line = line.trim_end();
         if !inside {
             let lower = line.to_lowercase();
-            if let Some(pos) = lower.find("winws.exe") {
+            if let Some(pos) = lower.find("winws2.exe") {
                 inside = true;
+                exe_name = "winws2.exe".to_string();
+                collected.push_str(&line[pos + "winws2.exe".len()..]);
+            } else if let Some(pos) = lower.find("winws.exe") {
+                inside = true;
+                exe_name = "winws.exe".to_string();
                 collected.push_str(&line[pos + "winws.exe".len()..]);
             } else {
                 continue;
@@ -117,18 +124,20 @@ pub fn parse_bat(text: &str, bin: &str, lists: &str, game_tcp: &str, game_udp: &
             break;
         }
     }
+    
     if !inside {
-        return Err("В файле стратегии нет запуска winws.exe".into());
+        return Err("В файле стратегии нет запуска winws.exe или winws2.exe".into());
     }
 
     let mut s = collected.trim_start_matches('"').to_string();
-    for (name, value) in [("%BIN%", bin), ("%LISTS%", lists), ("%GameFilterTCP%", game_tcp), ("%GameFilterUDP%", game_udp)] {
+    // поддержка %LUA%
+    for (name, value) in [("%BIN%", bin), ("%LISTS%", lists), ("%LUA%", lua), ("%GameFilterTCP%", game_tcp), ("%GameFilterUDP%", game_udp)] {
         s = replace_ci(&s, name, value);
     }
     if s.contains('%') {
         return Err("В стратегии осталась неизвестная переменная. Обновите Бунт.".into());
     }
-    Ok(split_args(&s))
+    Ok((exe_name, split_args(&s)))
 }
 
 fn replace_ci(s: &str, from: &str, to: &str) -> String {
@@ -386,13 +395,16 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
 
     let bin = format!("{}\\", dir.join("bin").display());
     let lists = format!("{}\\", dir.join("lists").display());
+    let lua = format!("{}\\", dir.join("lua").display());
     let (tcp, udp) = game_ports(game, ports);
-    let args = parse_bat(&bat, &bin, &lists, &tcp, &udp)?;
+    
+    let (exe_name, args) = parse_bat(&bat, &bin, &lists, &lua, &tcp, &udp)?;
 
     let log_path = dir.join("winws.log");
     let log = fs::File::create(&log_path).map_err(|e| e.to_string())?;
     let log2 = log.try_clone().map_err(|e| e.to_string())?;
-    let mut cmd = Command::new(dir.join("bin").join("winws.exe"));
+    
+    let mut cmd = Command::new(dir.join("bin").join(&exe_name));
     cmd.args(&args)
         .current_dir(dir.join("bin"))
         .stdin(Stdio::null())
@@ -400,7 +412,7 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
         .stderr(Stdio::from(log2));
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let mut child = cmd.spawn().map_err(|e| format!("Не удалось запустить winws.exe: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("Не удалось запустить {exe_name}: {e}"))?;
 
     // Если winws сразу завершился, это ошибка (нет прав, антивирус, неверные параметры).
     tokio::time::sleep(Duration::from_millis(1200)).await;
