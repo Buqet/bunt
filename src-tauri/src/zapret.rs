@@ -204,7 +204,7 @@ pub(crate) fn prepare_lists(dir: &Path, ipset: &str) -> Result<(), String> {
 
 /// Все запущенные winws.exe: (PID, путь к файлу).
 fn list_winws() -> Vec<(u32, String)> {
-    list_procs("winws")
+    list_procs("winws*")
 }
 
 /// Запущенные процессы с этим именем (без .exe): (PID, путь к файлу).
