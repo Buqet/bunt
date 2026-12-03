@@ -161,15 +161,26 @@ pub fn parse_bat(text: &str, v: &BatVars) -> Result<Parsed, String> {
     Ok(Parsed { exe: exe.to_string(), args: split_args(&s) })
 }
 
-/// Режим YouTube WS из `utils/youtube_ws.enabled` (так же, как в service.bat): по умолчанию ws-disorder, неизвестное значение выключает.
-fn youtube_ws_mode(dir: &Path) -> String {
-    let text = fs::read_to_string(dir.join("utils").join("youtube_ws.enabled")).ok();
-    let Some(text) = text else { return "ws-disorder".into() };
-    let mode = text.lines().find_map(|l| l.trim().strip_prefix("mode=")).unwrap_or("").trim().to_lowercase();
-    match mode.as_str() {
-        "ws-fake" | "ws-disorder" | "ws-disorder2" => mode,
+/// Допустимый режим YouTube WS из текста: неизвестное значение выключает режим.
+fn clean_ws_mode(v: &str) -> String {
+    match v.trim().to_lowercase().as_str() {
+        m @ ("ws-fake" | "ws-disorder" | "ws-disorder2") => m.to_string(),
         _ => "disabled".into(),
     }
+}
+
+/// Режим из `utils/youtube_ws.enabled` (так же, как в service.bat): по умолчанию ws-disorder.
+fn youtube_ws_mode_file(dir: &Path) -> String {
+    let Ok(text) = fs::read_to_string(dir.join("utils").join("youtube_ws.enabled")) else { return "ws-disorder".into() };
+    clean_ws_mode(text.lines().find_map(|l| l.trim().strip_prefix("mode=")).unwrap_or(""))
+}
+
+/// Режим YouTube WS: выбранный в Бунте, иначе из файла Flowseal, иначе ws-disorder.
+pub(crate) fn youtube_ws_mode(dir: Option<&Path>) -> String {
+    if let Some(m) = crate::zapret_tools::meta().get("youtube_ws").and_then(|v| v.as_str()) {
+        return clean_ws_mode(m);
+    }
+    dir.map(youtube_ws_mode_file).unwrap_or_else(|| "ws-disorder".into())
 }
 
 /// Значения `%YoutubeWSOptions%` и `%YoutubeWSProfile%` для выбранного режима. `lua`: папка со скриптами, с `\` на конце.
@@ -194,7 +205,7 @@ pub(crate) fn parse_strategy(dir: &Path, bat: &str, tcp: &str, udp: &str, game_f
     let bin = format!("{}\\", dir.join("bin").display());
     let lists = format!("{}\\", dir.join("lists").display());
     let lua = format!("{}\\", dir.join("lua").display());
-    let (ws_options, ws_profile) = youtube_ws(&youtube_ws_mode(dir), &lua);
+    let (ws_options, ws_profile) = youtube_ws(&youtube_ws_mode(Some(dir)), &lua);
     parse_bat(bat, &BatVars { bin: &bin, lists: &lists, lua: &lua, game: game_filter, game_tcp: tcp, game_udp: udp, ws_options: &ws_options, ws_profile: &ws_profile })
 }
 
@@ -949,17 +960,17 @@ mod tests {
     }
 
     #[test]
-    fn youtube_ws_mode_file() {
+    fn youtube_ws_mode_from_file() {
         let d = std::env::temp_dir().join(format!("bunt-ws-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
-        assert_eq!(youtube_ws_mode(&d), "ws-disorder");
+        assert_eq!(youtube_ws_mode_file(&d), "ws-disorder");
         fs::create_dir_all(d.join("utils")).unwrap();
         fs::write(d.join("utils/youtube_ws.enabled"), "mode=ws-fake\r\n").unwrap();
-        assert_eq!(youtube_ws_mode(&d), "ws-fake");
+        assert_eq!(youtube_ws_mode_file(&d), "ws-fake");
         fs::write(d.join("utils/youtube_ws.enabled"), "mode=disabled").unwrap();
-        assert_eq!(youtube_ws_mode(&d), "disabled");
+        assert_eq!(youtube_ws_mode_file(&d), "disabled");
         fs::write(d.join("utils/youtube_ws.enabled"), "mode=что-то").unwrap();
-        assert_eq!(youtube_ws_mode(&d), "disabled");
+        assert_eq!(youtube_ws_mode_file(&d), "disabled");
         let _ = fs::remove_dir_all(&d);
     }
 

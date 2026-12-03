@@ -30,15 +30,32 @@ fn read_json(path: &Path) -> serde_json::Value {
 }
 
 /// Мелкие настройки раздела: когда обновляли ipset, какие фейки выбраны, какой стратегией установлена служба.
-fn meta() -> serde_json::Value {
+pub(crate) fn meta() -> serde_json::Value {
     root_file("zapret-lists.json").map(|p| read_json(&p)).unwrap_or_else(|_| serde_json::json!({}))
 }
 
-fn set_meta(key: &str, value: serde_json::Value) {
+pub(crate) fn set_meta(key: &str, value: serde_json::Value) {
     let Ok(path) = root_file("zapret-lists.json") else { return };
     let mut m = read_json(&path);
     m[key] = value;
     let _ = fs::write(path, m.to_string());
+}
+
+/// Режим YouTube WS (настройка «YouTube WS» из service.bat Flowseal): disabled | ws-fake | ws-disorder | ws-disorder2.
+#[tauri::command]
+pub fn zapret_ws_get(dir_hint: Option<String>) -> String {
+    let _ = dir_hint;
+    zapret::youtube_ws_mode(crate::modules::active_dir("discord").ok().as_deref())
+}
+
+/// Сохраняет режим YouTube WS. Он хранится в Бунте и переживает обновление компонента; применяется при следующем запуске запрета.
+#[tauri::command]
+pub fn zapret_ws_set(mode: String) -> Result<String, String> {
+    if !["disabled", "ws-fake", "ws-disorder", "ws-disorder2"].contains(&mode.as_str()) {
+        return Err("Неизвестный режим YouTube WS".into());
+    }
+    set_meta("youtube_ws", mode.clone().into());
+    Ok(mode)
 }
 
 /// Скачивает текст: сначала из основного адреса, потом из запасного (GitHub raw в России часто недоступен).
