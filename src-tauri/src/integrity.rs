@@ -493,7 +493,9 @@ fn run_check() -> Vec<Item> {
     let mut any = false;
     if let Ok(dir) = crate::modules::active_dir("discord") {
         any = true;
-        component_checks("discord", "Запрет Discord и YouTube", &dir, &[("winws.exe", "bin/winws.exe"), ("WinDivert64.sys", "bin/WinDivert64.sys")], &mut out);
+        // у Flowseal теперь winws2.exe, в старых версиях winws.exe
+        let (exe, exe_rel) = if dir.join("bin/winws2.exe").exists() { ("winws2.exe", "bin/winws2.exe") } else { ("winws.exe", "bin/winws.exe") };
+        component_checks("discord", "Запрет Discord и YouTube", &dir, &[(exe, exe_rel), ("WinDivert64.sys", "bin/WinDivert64.sys")], &mut out);
     }
     if let Ok(dir) = crate::modules::active_dir("telegram") {
         any = true;

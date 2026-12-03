@@ -707,7 +707,7 @@
   function askTakeOver(f) {
     var what = [];
     if (f.service) what.push('служба <b class="mono">zapret</b> (она будет остановлена и удалена из автозапуска Windows)');
-    if (f.procs.length) what.push('процесс <b class="mono">winws.exe</b>: <span class="mono">' + esc(f.procs[0]) + '</span>' + (f.procs.length > 1 ? ' и ещё ' + (f.procs.length - 1) : ''));
+    if (f.procs.length) what.push('процесс <b class="mono">winws</b>: <span class="mono">' + esc(f.procs[0]) + '</span>' + (f.procs.length > 1 ? ' и ещё ' + (f.procs.length - 1) : ''));
     openModal('Запрет работает не из Бунта',
       '<p>Найдено: ' + what.join('; ') + '.</p>' +
       '<p class="note">Оба запрета сразу работать не могут, они мешают друг другу. Бунт остановит чужой запрет и запустит свой со стратегией <b class="mono">' + esc(S.discord.strategy) + '</b>. Файлы Flowseal на диске останутся.</p>',

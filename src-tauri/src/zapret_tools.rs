@@ -803,7 +803,7 @@ fn quote_arg(a: &str) -> String {
     }
 }
 
-/// Командная строка службы: путь к winws.exe в кавычках и аргументы.
+/// Командная строка службы: путь к winws.exe или winws2.exe в кавычках и аргументы.
 fn bin_path(exe: &str, args: &[String]) -> String {
     let mut s = format!("\"{exe}\"");
     for a in args {
@@ -868,10 +868,8 @@ pub async fn zapret_service_install(
     apply_saved_fakes(&dir);
     let ports = zapret::Ports::new(game_tcp, game_udp);
     let (tcp, udp) = zapret::game_ports(&game, &ports);
-    let bin = format!("{}\\", dir.join("bin").display());
-    let lists = format!("{}\\", dir.join("lists").display());
-    let args = zapret::parse_bat(&bat, &bin, &lists, &tcp, &udp)?;
-    let path = bin_path(&dir.join("bin").join("winws.exe").display().to_string(), &args);
+    let parsed = zapret::parse_strategy(&dir, &bat, &tcp, &udp, &zapret::game_filter_value(&game, &ports))?;
+    let path = bin_path(&dir.join("bin").join(&parsed.exe).display().to_string(), &parsed.args);
 
     let created = zapret::sc(&["create", "zapret", "binPath=", &path, "DisplayName=", "zapret", "start=", "auto"]);
     if created.is_none() {
