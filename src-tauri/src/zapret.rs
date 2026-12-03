@@ -853,14 +853,15 @@ mod tests {
     #[test]
     fn parses_flowseal_bat() {
         let Ok(text) = fs::read_to_string("/home/claude/flowseal/zdy/general (ALT2).bat") else { return };
-        let args = parse_bat(&text, "C:\\P F\\bin\\", "C:\\P F\\lists\\", "12", "12").unwrap();
+        let (exe, args) = parse_bat(&text, "C:\\P F\\bin\\", "C:\\P F\\lists\\", "C:\\P F\\lua\\", "12", "12").unwrap();
+        assert_eq!(exe, "winws.exe");
         assert!(args[0].starts_with("--wf-tcp=80,443"));
         assert!(args[0].ends_with(",12"));
         assert!(args.iter().any(|a| a == "--hostlist=C:\\P F\\lists\\list-general.txt"));
         assert!(args.iter().any(|a| a == "--new"));
         assert!(!args.iter().any(|a| a.contains('%') || a.contains('^') || a.contains('"')));
         println!("{} аргументов", args.len());
-    }
+}
 
     #[test]
     fn every_strategy_parses() {
