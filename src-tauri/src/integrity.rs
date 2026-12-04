@@ -384,19 +384,9 @@ pub(crate) fn image_path(v: &str) -> String {
     v[..end].to_string()
 }
 
-/// Файл службы. `sc qc` без прав администратора часто отказывает, поэтому читаем и реестр.
+/// Файл службы: через `sc qc`, а без прав администратора из реестра.
 fn service_path(name: &str) -> Option<String> {
-    if let Some(p) = crate::zapret::service_binary(name) {
-        return Some(p);
-    }
-    #[cfg(windows)]
-    {
-        let key = format!(r"HKLM\SYSTEM\CurrentControlSet\Services\{name}");
-        let t = crate::settings::run_hidden("reg", &["query", &key, "/v", "ImagePath"])?;
-        return reg_value(&t).map(|v| image_path(&v));
-    }
-    #[cfg(not(windows))]
-    None
+    crate::zapret::service_binary(name)
 }
 
 fn check_services() -> Vec<Item> {

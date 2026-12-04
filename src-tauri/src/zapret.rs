@@ -66,8 +66,27 @@ impl Zapret {
 
 /// Путь к файлу службы из `sc qc`: без кавычек и префикса `\??\`, который есть у драйверов.
 pub(crate) fn service_binary(name: &str) -> Option<String> {
-    let text = sc(&["qc", name])?;
-    parse_binary_path(&text)
+    // `sc qc` без прав администратора отвечает «доступ запрещён», а ImagePath в реестре читается всегда
+    if let Some(p) = sc(&["qc", name]).and_then(|t| parse_binary_path(&t)) {
+        return Some(p);
+    }
+    service_image_path(name)
+}
+
+/// Путь к файлу службы из реестра (`ImagePath`).
+fn service_image_path(name: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        let key = format!(r"HKLM\SYSTEM\CurrentControlSet\Services\{name}");
+        let t = crate::settings::run_hidden("reg", &["query", &key, "/v", "ImagePath"])?;
+        let v = crate::integrity::reg_value(&t)?;
+        return Some(crate::integrity::image_path(&v)).filter(|p| !p.is_empty());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = name;
+        None
+    }
 }
 
 pub(crate) fn parse_binary_path(text: &str) -> Option<String> {
@@ -300,15 +319,29 @@ pub(crate) fn list_procs(name: &str) -> Vec<(u32, String)> {
 }
 
 fn norm(p: &str) -> String {
-    p.replace('/', "\\").to_lowercase()
+    let p = p.trim().trim_matches('"').replace('/', "\\");
+    p.trim_start_matches("\\\\?\\").trim_start_matches("\\??\\").to_lowercase()
 }
 
-/// Запущен ли этот winws из папки modules Бунта.
+/// Лежит ли файл внутри папки: сравнение по целым именам папок («modules» не совпадёт с «modules2»).
+pub(crate) fn is_under(path: &str, root: &str) -> bool {
+    let (p, r) = (norm(path), norm(root));
+    let r = r.trim_end_matches('\\');
+    !r.is_empty() && p.len() > r.len() && p.starts_with(r) && p.as_bytes()[r.len()] == b'\\'
+}
+
+/// Запущен ли этот файл из папки modules Бунта.
 pub(crate) fn is_ours(path: &str) -> bool {
     match crate::modules::modules_root() {
-        Ok(root) => norm(path).starts_with(&norm(&root.display().to_string())),
+        Ok(root) => is_under(path, &root.display().to_string()),
         Err(_) => false,
     }
+}
+
+/// Точно не из Бунта. Пустой путь значит «Windows не отдала путь процесса» (так бывает без прав администратора),
+/// такой процесс чужим не считаем, иначе собственный запрет Бунта выглядит посторонним.
+pub(crate) fn is_foreign(path: &str) -> bool {
+    !path.trim().is_empty() && !is_ours(path)
 }
 
 /// PID процессов winws.exe из нашей папки (чужие, например от службы Flowseal, не трогаем).
@@ -392,7 +425,7 @@ pub(crate) fn kill_pid(pid: u32) {
 }
 
 pub(crate) fn foreign_winws() -> Vec<String> {
-    list_winws().into_iter().filter(|(_, p)| !is_ours(p)).map(|(_, p)| p).collect()
+    list_winws().into_iter().filter(|(_, p)| is_foreign(p)).map(|(_, p)| p).collect()
 }
 
 fn tail(path: &Path) -> String {
@@ -603,7 +636,7 @@ pub async fn zapret_take_over(state: tauri::State<'_, Zapret>) -> Result<(), Str
         let _ = sc(&["delete", "zapret"]);
     }
     for (pid, path) in list_winws() {
-        if !is_ours(&path) {
+        if is_foreign(&path) {
             kill_pid(pid);
         }
     }
@@ -930,6 +963,27 @@ mod tests {
 
     /// Стратегия нового Flowseal: winws2.exe, Lua-скрипты, пустые строки между частями команды.
     const NEW_BAT: &str = include_str!("../tests/general_winws2.bat");
+
+    #[test]
+    fn is_under_matches_whole_folders() {
+        let root = "C:\\Program Files\\Bunt\\modules";
+        assert!(is_under("C:\\Program Files\\Bunt\\modules\\discord\\bin\\winws2.exe", root));
+        assert!(is_under("c:/program files/bunt/modules/discord/bin/winws.exe", root));
+        assert!(is_under("\\??\\C:\\Program Files\\Bunt\\modules\\discord\\bin\\WinDivert64.sys", root));
+        assert!(is_under("\"C:\\Program Files\\Bunt\\modules\\x.exe\"", root));
+        assert!(!is_under("C:\\Program Files\\Bunt\\modules2\\x.exe", root));
+        assert!(!is_under("C:\\Flowseal\\bin\\winws.exe", root));
+        assert!(!is_under("C:\\Program Files\\Bunt\\modules", root));
+        assert!(!is_under("", root));
+        assert!(!is_under("C:\\x.exe", ""));
+    }
+
+    #[test]
+    fn unreadable_path_is_not_foreign() {
+        assert!(!is_foreign(""));
+        assert!(!is_foreign("   "));
+        assert!(is_foreign("C:\\Flowseal\\bin\\winws.exe"));
+    }
 
     #[test]
     fn parses_winws2_bat() {
