@@ -871,7 +871,7 @@ mod tests {
             let name = e.file_name().to_string_lossy().to_string();
             if name.starts_with("general") && name.ends_with(".bat") {
                 let text = fs::read_to_string(e.path()).unwrap();
-                parse_bat(&text, "B\\", "L\\", "12", "12").unwrap_or_else(|er| panic!("{name}: {er}"));
+                parse_bat(&text, "B\\", "L\\", "Lua\\", "12", "12").unwrap_or_else(|er| panic!("{name}: {er}"));
                 n += 1;
             }
         }

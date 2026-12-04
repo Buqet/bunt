@@ -870,8 +870,9 @@ pub async fn zapret_service_install(
     let (tcp, udp) = zapret::game_ports(&game, &ports);
     let bin = format!("{}\\", dir.join("bin").display());
     let lists = format!("{}\\", dir.join("lists").display());
-    let args = zapret::parse_bat(&bat, &bin, &lists, &tcp, &udp)?;
-    let path = bin_path(&dir.join("bin").join("winws.exe").display().to_string(), &args);
+    let lua = format!("{}\\", dir.join("lua").display());
+    let (exe, args) = zapret::parse_bat(&bat, &bin, &lists, &lua, &tcp, &udp)?;
+    let path = bin_path(&dir.join("bin").join(exe).display().to_string(), &args);
 
     let created = zapret::sc(&["create", "zapret", "binPath=", &path, "DisplayName=", "zapret", "start=", "auto"]);
     if created.is_none() {
