@@ -1390,6 +1390,26 @@
     if (last === 'custom' && (d.c1 || '').trim()) { dApply('custom'); return; }
     dApply(known ? last : (d.presets[0] ? d.presets[0].id : 'cloudflare'));
   }
+
+  function dDohToggle() {
+    var d = S.dn, enabled = !!d.config.doh;
+    function reject(message) {
+      d.config.doh = !enabled;
+      renderAll();
+      if (message) toast(message, 'warn');
+    }
+    if (!inTauri) { reject('Смена DNS работает в приложении Бунт.'); return; }
+    if (d.busy || d.vpn) { reject('Сначала завершите текущую операцию и отключите VPN.'); return; }
+    var p = d.presets.filter(function (x) { return x.id === d.active; })[0];
+    if (!d.doh_supported || !p || !p.doh) {
+      reject('Выберите поддерживаемый DNS-пресет на Windows 11, чтобы изменить DoH.');
+      return;
+    }
+    if (!dnSel().length) { reject('Отметьте хотя бы один адаптер.'); return; }
+    if (adminNeeded()) { reject(''); return; }
+    dApply(p.id);
+  }
+
   function dApply(id) {
     var d = S.dn;
     if (!inTauri) { toast('Смена DNS работает в приложении Бунт.', 'warn'); return; }
@@ -1455,7 +1475,14 @@
     var v = $('#dVpn'); if (v) v.hidden = !d.vpn;
     var cb = $('#dCustomBtn'); if (cb) cb.disabled = off;
     var pb = $('#dPingBtn'); if (pb) { pb.disabled = d.pinging; pb.textContent = d.pinging ? 'Проверяем…' : 'Проверить скорость'; }
-    var dr = $('#dDohRow'); if (dr) dr.style.opacity = d.doh_supported || !d.loaded ? '' : '.5';
+    var activeDohPreset = d.presets.filter(function (p) { return p.id === d.active; })[0];
+    var dohReady = d.doh_supported && !!activeDohPreset && !!activeDohPreset.doh;
+    var dr = $('#dDohRow');
+    if (dr) {
+      dr.style.opacity = dohReady || !d.loaded ? '' : '.5';
+      var dohSwitch = dr.querySelector('[data-sw="dn.config.doh"]');
+      if (dohSwitch) dohSwitch.disabled = !d.loaded || !dohReady || off;
+    }
     var sn = $('#dSnapNote'); if (sn) sn.textContent = d.has_snapshot ? 'Бунт запомнил DNS, который стоял до первой смены' : 'Появятся после первой смены DNS';
     var rs = $('#dRestore'); if (rs) rs.disabled = !d.has_snapshot || off;
     var m = $('#dMsg'); if (m) { m.hidden = !d.msg; m.textContent = d.msg; }
@@ -2641,6 +2668,7 @@
       if (d.sw === 'tgc.autostart') { tgAutostart(S.tgc.autostart); renderAll(); return; }
       if (d.sw.indexOf('tgc.') === 0) { renderAll(); tgAuto(); return; }
       if (d.sw.indexOf('w.config.') === 0) { wSaveConfig(); renderAll(); return; }
+      if (d.sw === 'dn.config.doh') { dDohToggle(); return; }
       if (d.sw.indexOf('dn.') === 0) { renderAll(); return; }
       if (d.sw === 'v.config.sub_auto') { vSave(); if (S.v.config.sub_auto) vAutoSubs(); return; }
       if (d.sw.indexOf('v.config.') === 0) { vApplyNote(); vSave(); return; }
