@@ -20,6 +20,42 @@
   --font-display: 'Unbounded', 'Golos Text', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #edf2f4;
+  --win: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f4f7f8;
+  --line: #dce5e9;
+  --line-2: #c7d4da;
+  --fg: #1b2b34;
+  --muted: #536975;
+  --faint: #71838d;
+  --accent: #087f5b;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(8, 127, 91, 0.10);
+  --info: #1769aa;
+  --warn: #855900;
+  --bad: #c43c4a;
+}
+:root[data-theme="light"] .mark { background: linear-gradient(145deg, #e1f4ed, #edf3f5); }
+:root[data-theme="light"] .btn:hover { border-color: #9aadb7; }
+:root[data-theme="light"] .window { box-shadow: 0 22px 55px rgba(31, 54, 66, 0.12), 0 0 0 1px rgba(8, 127, 91, 0.04); }
+:root[data-theme="light"] .titlebar { background: #f4f7f8; }
+:root[data-theme="light"] .side { background: #eaf0f2; }
+:root[data-theme="light"] .shell { background: linear-gradient(90deg, #eaf0f2 224px, var(--line) 224px, var(--line) 225px, transparent 225px); }
+:root[data-theme="light"] .dialog,
+:root[data-theme="light"] .tray,
+:root[data-theme="light"] .strat .tip { box-shadow: 0 14px 38px rgba(31, 54, 66, 0.16); }
+:root[data-theme="light"] .toast { background: #f4f7f8; box-shadow: 0 10px 28px rgba(31, 54, 66, 0.16); }
+:root[data-theme="light"] .notice.warn { background: rgba(225, 163, 35, 0.12); border-color: rgba(153, 105, 0, 0.35); color: #765000; }
+:root[data-theme="light"] .admin-banner { border-color: rgba(153, 105, 0, 0.35); background: rgba(225, 163, 35, 0.12); }
+:root[data-theme="light"] .admin-banner .ic,
+:root[data-theme="light"] .sec-ico.warn { color: #855900; }
+:root[data-theme="light"] .beta { color: #8c4b00; background: rgba(194, 109, 0, 0.10); border-color: rgba(194, 109, 0, 0.30); }
+:root[data-theme="light"] .sw:not([aria-checked="true"]) { background: #cbd6db; }
+:root[data-theme="light"] .sw:not([aria-checked="true"])::after { background: #ffffff; box-shadow: 0 1px 3px rgba(31, 54, 66, 0.20); }
+@media (max-width: 760px) { :root[data-theme="light"] .shell { background: none; } }
 * { box-sizing: border-box; }
 body {
   background-color: var(--ground);
