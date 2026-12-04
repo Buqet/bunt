@@ -5,6 +5,16 @@
   var ico = function (n, c) { return '<svg class="ic ' + (c || '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
   var hms = function () { return new Date().toLocaleTimeString('ru-RU', { hour12: false }); };
   var nowShort = function () { return new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  function applyTheme(theme, persist) {
+    theme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    var select = $('#themeSelect');
+    if (select) select.value = theme;
+    if (persist) { try { localStorage.setItem('bunt-ui-theme', theme); } catch (_) {} }
+  }
+  var initialTheme = 'dark';
+  try { if (localStorage.getItem('bunt-ui-theme') === 'light') initialTheme = 'light'; } catch (_) {}
+  applyTheme(initialTheme, false);
 
   var SVC = {
     discord: { name: 'Zapret (Discord)', icon: 'chat', cls: 'b-discord' },
@@ -2661,6 +2671,7 @@
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.id === 'themeSelect') { applyTheme(el.value, true); return; }
     if (el.dataset && el.dataset.bind) {
       set(el.dataset.bind, el.value); renderAll();
       var bn = el.dataset.bind;
