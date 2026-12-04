@@ -1,5 +1,7 @@
 <p align="center"><img src="https://raw.githubusercontent.com/belka-developer/media-readme/main/bunt/bunt-banner.svg" alt="Бунт" width="720"></p>
 
+<p align="center"><a href="https://bunt-app.github.io/">Сайт Бунта: bunt-app.github.io</a></p>
+
 <p align="center">
 <a href="https://github.com/belka-developer/bunt/releases/latest"><img src="https://img.shields.io/github/v/release/belka-developer/bunt?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=2fe3a5" alt="Версия"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3aa8ff" alt="Windows 10 и 11">
