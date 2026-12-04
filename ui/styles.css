@@ -112,6 +112,15 @@ button { font: inherit; color: inherit; }
 .ver { font-size: 11.5px; color: var(--faint); padding-left: 2px; }
 .view { padding: 24px 28px 32px; min-width: 0; }
 
+@keyframes tab-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+section[data-page]:not([hidden]) { animation: tab-enter 180ms cubic-bezier(.2, .7, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  section[data-page]:not([hidden]) { animation: none; }
+}
+
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
 h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
 .sub { color: var(--muted); margin-top: 4px; max-width: 60ch; }
