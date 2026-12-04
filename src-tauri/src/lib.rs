@@ -250,6 +250,8 @@ pub fn run() {
             zapret_tools::zapret_lists,
             zapret_tools::zapret_list_save,
             zapret_tools::zapret_ipset_update,
+            zapret_tools::zapret_ws_get,
+            zapret_tools::zapret_ws_set,
             zapret_tools::zapret_fakes,
             zapret_tools::zapret_fake_set,
             zapret_tools::zapret_hosts_status,

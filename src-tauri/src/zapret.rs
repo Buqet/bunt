@@ -66,8 +66,27 @@ impl Zapret {
 
 /// Путь к файлу службы из `sc qc`: без кавычек и префикса `\??\`, который есть у драйверов.
 pub(crate) fn service_binary(name: &str) -> Option<String> {
-    let text = sc(&["qc", name])?;
-    parse_binary_path(&text)
+    // `sc qc` без прав администратора отвечает «доступ запрещён», а ImagePath в реестре читается всегда
+    if let Some(p) = sc(&["qc", name]).and_then(|t| parse_binary_path(&t)) {
+        return Some(p);
+    }
+    service_image_path(name)
+}
+
+/// Путь к файлу службы из реестра (`ImagePath`).
+fn service_image_path(name: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        let key = format!(r"HKLM\SYSTEM\CurrentControlSet\Services\{name}");
+        let t = crate::settings::run_hidden("reg", &["query", &key, "/v", "ImagePath"])?;
+        let v = crate::integrity::reg_value(&t)?;
+        return Some(crate::integrity::image_path(&v)).filter(|p| !p.is_empty());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = name;
+        None
+    }
 }
 
 pub(crate) fn parse_binary_path(text: &str) -> Option<String> {
@@ -92,29 +111,42 @@ fn stop_service(name: &str) {
     }
 }
 
-/// Разбирает bat-файл стратегии в список аргументов для winws.exe.
-pub fn parse_bat(text: &str, bin: &str, lists: &str, lua: &str, game_tcp: &str, game_udp: &str) -> Result<(String, Vec<String>), String> {
+/// Значения переменных, которые стратегия Flowseal берёт из service.bat.
+pub struct BatVars<'a> {
+    pub bin: &'a str,
+    pub lists: &'a str,
+    pub lua: &'a str,
+    pub game: &'a str,
+    pub game_tcp: &'a str,
+    pub game_udp: &'a str,
+    pub ws_options: &'a str,
+    pub ws_profile: &'a str,
+}
+
+/// Результат разбора bat-файла: какую программу запускать (winws.exe или winws2.exe) и с какими аргументами.
+pub struct Parsed {
+    pub exe: String,
+    pub args: Vec<String>,
+}
+
+/// Разбирает bat-файл стратегии в имя программы и список аргументов. Понимает winws2.exe (Lua-стратегии) и старый winws.exe.
+pub fn parse_bat(text: &str, v: &BatVars) -> Result<Parsed, String> {
     let text = text.trim_start_matches('\u{feff}');
     let mut collected = String::new();
-    let mut inside = false;
-    let mut exe_name = String::from("winws.exe"); // по умолчанию
-
+    let mut exe = "";
     for line in text.lines() {
         let line = line.trim_end();
-        if !inside {
+        if exe.is_empty() {
             let lower = line.to_lowercase();
-            if let Some(pos) = lower.find("winws2.exe") {
-                inside = true;
-                exe_name = "winws2.exe".to_string();
-                collected.push_str(&line[pos + "winws2.exe".len()..]);
-            } else if let Some(pos) = lower.find("winws.exe") {
-                inside = true;
-                exe_name = "winws.exe".to_string();
-                collected.push_str(&line[pos + "winws.exe".len()..]);
-            } else {
+            let found = ["winws2.exe", "winws.exe"].into_iter().find_map(|e| lower.find(e).map(|pos| (e, pos)));
+            let Some((e, pos)) = found else { continue };
+            exe = e;
+            collected.push_str(&line[pos + e.len()..]);
+        } else {
+            // пустые строки между частями команды cmd пропускает, как и service.bat у Flowseal
+            if line.trim().is_empty() {
                 continue;
             }
-        } else {
             collected.push(' ');
             collected.push_str(line);
         }
@@ -124,20 +156,76 @@ pub fn parse_bat(text: &str, bin: &str, lists: &str, lua: &str, game_tcp: &str, 
             break;
         }
     }
-    
-    if !inside {
+    if exe.is_empty() {
         return Err("В файле стратегии нет запуска winws.exe или winws2.exe".into());
     }
 
     let mut s = collected.trim_start_matches('"').to_string();
-    // поддержка %LUA%
-    for (name, value) in [("%BIN%", bin), ("%LISTS%", lists), ("%LUA%", lua), ("%GameFilterTCP%", game_tcp), ("%GameFilterUDP%", game_udp)] {
+    let vars = [
+        ("%BIN%", v.bin),
+        ("%LISTS%", v.lists),
+        ("%LUA%", v.lua),
+        ("%GameFilterTCP%", v.game_tcp),
+        ("%GameFilterUDP%", v.game_udp),
+        ("%GameFilter%", v.game),
+        ("%YoutubeWSOptions%", v.ws_options),
+        ("%YoutubeWSProfile%", v.ws_profile),
+    ];
+    for (name, value) in vars {
         s = replace_ci(&s, name, value);
     }
     if s.contains('%') {
         return Err("В стратегии осталась неизвестная переменная. Обновите Бунт.".into());
     }
-    Ok((exe_name, split_args(&s)))
+    Ok(Parsed { exe: exe.to_string(), args: split_args(&s) })
+}
+
+/// Допустимый режим YouTube WS из текста: неизвестное значение выключает режим.
+fn clean_ws_mode(v: &str) -> String {
+    match v.trim().to_lowercase().as_str() {
+        m @ ("ws-fake" | "ws-disorder" | "ws-disorder2") => m.to_string(),
+        _ => "disabled".into(),
+    }
+}
+
+/// Режим из `utils/youtube_ws.enabled` (так же, как в service.bat): по умолчанию ws-disorder.
+fn youtube_ws_mode_file(dir: &Path) -> String {
+    let Ok(text) = fs::read_to_string(dir.join("utils").join("youtube_ws.enabled")) else { return "ws-disorder".into() };
+    clean_ws_mode(text.lines().find_map(|l| l.trim().strip_prefix("mode=")).unwrap_or(""))
+}
+
+/// Режим YouTube WS: выбранный в Бунте, иначе из файла Flowseal, иначе ws-disorder.
+pub(crate) fn youtube_ws_mode(dir: Option<&Path>) -> String {
+    if let Some(m) = crate::zapret_tools::meta().get("youtube_ws").and_then(|v| v.as_str()) {
+        return clean_ws_mode(m);
+    }
+    dir.map(youtube_ws_mode_file).unwrap_or_else(|| "ws-disorder".into())
+}
+
+/// Значения `%YoutubeWSOptions%` и `%YoutubeWSProfile%` для выбранного режима. `lua`: папка со скриптами, с `\` на конце.
+pub fn youtube_ws(mode: &str, lua: &str) -> (String, String) {
+    let (actions, extra) = match mode {
+        "ws-fake" => ("--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero", "--blob=gz:0x00000000"),
+        "ws-disorder" => ("--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero", ""),
+        "ws-disorder2" => ("--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero", ""),
+        _ => return (String::new(), String::new()),
+    };
+    let mut options = format!("--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@\"{lua}wssize-compensate.lua\" --lua-init=@\"{lua}wssize-retry.lua\"");
+    if !extra.is_empty() {
+        options.push(' ');
+        options.push_str(extra);
+    }
+    let profile = format!("--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello {actions} --new");
+    (options, profile)
+}
+
+/// Разбирает стратегию из папки компонента со всеми путями и режимом YouTube WS.
+pub(crate) fn parse_strategy(dir: &Path, bat: &str, tcp: &str, udp: &str, game_filter: &str) -> Result<Parsed, String> {
+    let bin = format!("{}\\", dir.join("bin").display());
+    let lists = format!("{}\\", dir.join("lists").display());
+    let lua = format!("{}\\", dir.join("lua").display());
+    let (ws_options, ws_profile) = youtube_ws(&youtube_ws_mode(Some(dir)), &lua);
+    parse_bat(bat, &BatVars { bin: &bin, lists: &lists, lua: &lua, game: game_filter, game_tcp: tcp, game_udp: udp, ws_options: &ws_options, ws_profile: &ws_profile })
 }
 
 fn replace_ci(s: &str, from: &str, to: &str) -> String {
@@ -202,9 +290,9 @@ pub(crate) fn prepare_lists(dir: &Path, ipset: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Все запущенные winws.exe: (PID, путь к файлу).
+/// Все запущенные winws.exe и winws2.exe: (PID, путь к файлу).
 fn list_winws() -> Vec<(u32, String)> {
-    list_procs("winws*")
+    list_procs("winws,winws2")
 }
 
 /// Запущенные процессы с этим именем (без .exe): (PID, путь к файлу).
@@ -231,15 +319,29 @@ pub(crate) fn list_procs(name: &str) -> Vec<(u32, String)> {
 }
 
 fn norm(p: &str) -> String {
-    p.replace('/', "\\").to_lowercase()
+    let p = p.trim().trim_matches('"').replace('/', "\\");
+    p.trim_start_matches("\\\\?\\").trim_start_matches("\\??\\").to_lowercase()
 }
 
-/// Запущен ли этот winws из папки modules Бунта.
+/// Лежит ли файл внутри папки: сравнение по целым именам папок («modules» не совпадёт с «modules2»).
+pub(crate) fn is_under(path: &str, root: &str) -> bool {
+    let (p, r) = (norm(path), norm(root));
+    let r = r.trim_end_matches('\\');
+    !r.is_empty() && p.len() > r.len() && p.starts_with(r) && p.as_bytes()[r.len()] == b'\\'
+}
+
+/// Запущен ли этот файл из папки modules Бунта.
 pub(crate) fn is_ours(path: &str) -> bool {
     match crate::modules::modules_root() {
-        Ok(root) => norm(path).starts_with(&norm(&root.display().to_string())),
+        Ok(root) => is_under(path, &root.display().to_string()),
         Err(_) => false,
     }
+}
+
+/// Точно не из Бунта. Пустой путь значит «Windows не отдала путь процесса» (так бывает без прав администратора),
+/// такой процесс чужим не считаем, иначе собственный запрет Бунта выглядит посторонним.
+pub(crate) fn is_foreign(path: &str) -> bool {
+    !path.trim().is_empty() && !is_ours(path)
 }
 
 /// PID процессов winws.exe из нашей папки (чужие, например от службы Flowseal, не трогаем).
@@ -286,6 +388,15 @@ pub(crate) fn game_ports(game: &str, p: &Ports) -> (String, String) {
     }
 }
 
+/// Значение `%GameFilter%` из service.bat: диапазон TCP (режимы all и tcp), UDP (режим udp) или заглушка 12.
+pub(crate) fn game_filter_value(game: &str, p: &Ports) -> String {
+    match game {
+        "all" | "tcp" => p.tcp.clone(),
+        "udp" => p.udp.clone(),
+        _ => "12".into(),
+    }
+}
+
 /// Порты для Game Filter: числа и диапазоны через запятую, например `1024-65535` или `3478,50000-50100`.
 pub fn valid_ports(s: &str) -> bool {
     let s = s.trim();
@@ -314,7 +425,7 @@ pub(crate) fn kill_pid(pid: u32) {
 }
 
 pub(crate) fn foreign_winws() -> Vec<String> {
-    list_winws().into_iter().filter(|(_, p)| !is_ours(p)).map(|(_, p)| p).collect()
+    list_winws().into_iter().filter(|(_, p)| is_foreign(p)).map(|(_, p)| p).collect()
 }
 
 fn tail(path: &Path) -> String {
@@ -393,17 +504,13 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
     prepare_lists(&dir, ipset)?;
     crate::zapret_tools::apply_saved_fakes(&dir);
 
-    let bin = format!("{}\\", dir.join("bin").display());
-    let lists = format!("{}\\", dir.join("lists").display());
-    let lua = format!("{}\\", dir.join("lua").display());
     let (tcp, udp) = game_ports(game, ports);
-    
-    let (exe_name, args) = parse_bat(&bat, &bin, &lists, &lua, &tcp, &udp)?;
+    let parsed = parse_strategy(&dir, &bat, &tcp, &udp, &game_filter_value(game, ports))?;
+    let (exe_name, args) = (parsed.exe, parsed.args);
 
     let log_path = dir.join("winws.log");
     let log = fs::File::create(&log_path).map_err(|e| e.to_string())?;
     let log2 = log.try_clone().map_err(|e| e.to_string())?;
-    
     let mut cmd = Command::new(dir.join("bin").join(&exe_name));
     cmd.args(&args)
         .current_dir(dir.join("bin"))
@@ -418,7 +525,7 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
     tokio::time::sleep(Duration::from_millis(1200)).await;
     if let Ok(Some(status)) = child.try_wait() {
         let info = tail(&log_path);
-        return Err(format!("winws.exe сразу завершился ({status}). {info}"));
+        return Err(format!("{exe_name} сразу завершился ({status}). {info}"));
     }
     *state.0.lock().unwrap() = Some(child);
     if let Ok(root) = crate::modules::modules_root() {
@@ -529,7 +636,7 @@ pub async fn zapret_take_over(state: tauri::State<'_, Zapret>) -> Result<(), Str
         let _ = sc(&["delete", "zapret"]);
     }
     for (pid, path) in list_winws() {
-        if !is_ours(&path) {
+        if is_foreign(&path) {
             kill_pid(pid);
         }
     }
@@ -850,28 +957,108 @@ mod tests {
         assert!(parse_binary_path("nothing").is_none());
     }
 
+    fn vars<'a>(ws_options: &'a str, ws_profile: &'a str) -> BatVars<'a> {
+        BatVars { bin: "C:\\P F\\bin\\", lists: "C:\\P F\\lists\\", lua: "C:\\P F\\lua\\", game: "12", game_tcp: "12", game_udp: "12", ws_options, ws_profile }
+    }
+
+    /// Стратегия нового Flowseal: winws2.exe, Lua-скрипты, пустые строки между частями команды.
+    const NEW_BAT: &str = include_str!("../tests/general_winws2.bat");
+
     #[test]
-    fn parses_flowseal_bat() {
-        let Ok(text) = fs::read_to_string("/home/claude/flowseal/zdy/general (ALT2).bat") else { return };
-        let (exe, args) = parse_bat(&text, "C:\\P F\\bin\\", "C:\\P F\\lists\\", "C:\\P F\\lua\\", "12", "12").unwrap();
-        assert_eq!(exe, "winws.exe");
-        assert!(args[0].starts_with("--wf-tcp=80,443"));
-        assert!(args[0].ends_with(",12"));
-        assert!(args.iter().any(|a| a == "--hostlist=C:\\P F\\lists\\list-general.txt"));
-        assert!(args.iter().any(|a| a == "--new"));
-        assert!(!args.iter().any(|a| a.contains('%') || a.contains('^') || a.contains('"')));
-        println!("{} аргументов", args.len());
-}
+    fn is_under_matches_whole_folders() {
+        let root = "C:\\Program Files\\Bunt\\modules";
+        assert!(is_under("C:\\Program Files\\Bunt\\modules\\discord\\bin\\winws2.exe", root));
+        assert!(is_under("c:/program files/bunt/modules/discord/bin/winws.exe", root));
+        assert!(is_under("\\??\\C:\\Program Files\\Bunt\\modules\\discord\\bin\\WinDivert64.sys", root));
+        assert!(is_under("\"C:\\Program Files\\Bunt\\modules\\x.exe\"", root));
+        assert!(!is_under("C:\\Program Files\\Bunt\\modules2\\x.exe", root));
+        assert!(!is_under("C:\\Flowseal\\bin\\winws.exe", root));
+        assert!(!is_under("C:\\Program Files\\Bunt\\modules", root));
+        assert!(!is_under("", root));
+        assert!(!is_under("C:\\x.exe", ""));
+    }
+
+    #[test]
+    fn unreadable_path_is_not_foreign() {
+        assert!(!is_foreign(""));
+        assert!(!is_foreign("   "));
+        assert!(is_foreign("C:\\Flowseal\\bin\\winws.exe"));
+    }
+
+    #[test]
+    fn parses_winws2_bat() {
+        let (opt, prof) = youtube_ws("ws-disorder", "C:\\P F\\lua\\");
+        let p = parse_bat(NEW_BAT, &vars(&opt, &prof)).unwrap();
+        assert_eq!(p.exe, "winws2.exe");
+        assert!(p.args[0].starts_with("--wf-tcp-out=80,443"));
+        assert!(p.args.iter().any(|a| a == "--lua-init=@C:\\P F\\lua\\blobs.lua"));
+        assert!(p.args.iter().any(|a| a == "--lua-init=@C:\\P F\\lua\\wssize-retry.lua"));
+        assert!(p.args.iter().any(|a| a == "--name=GooglevideoWS"));
+        assert!(p.args.iter().any(|a| a == "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero"));
+        assert!(p.args.iter().any(|a| a == "--hostlist=C:\\P F\\lists\\list-general-user.txt"));
+        assert!(p.args.iter().any(|a| a == "--name=GameFilter UDP"));
+        assert!(!p.args.iter().any(|a| a.contains('%') || a.contains('^') || a.contains('"')));
+        // команда не оборвана на пустых строках: последним идёт Game Filter UDP
+        assert!(p.args.last().unwrap().starts_with("--lua-desync=fake:blob=ACTIVE_GAME"));
+    }
+
+    #[test]
+    fn youtube_ws_disabled_drops_profile() {
+        let (opt, prof) = youtube_ws("disabled", "L\\");
+        assert!(opt.is_empty() && prof.is_empty());
+        let p = parse_bat(NEW_BAT, &vars(&opt, &prof)).unwrap();
+        assert!(!p.args.iter().any(|a| a.contains("GooglevideoWS") || a.contains("wssize")));
+        assert!(p.args.iter().any(|a| a == "--name=Domain Quic"));
+        let (o2, p2) = youtube_ws("ws-fake", "L\\");
+        assert!(o2.ends_with("--blob=gz:0x00000000") && p2.contains("blob=gz:tcp_seq=-10000"));
+    }
+
+    #[test]
+    fn youtube_ws_mode_from_file() {
+        let d = std::env::temp_dir().join(format!("bunt-ws-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        assert_eq!(youtube_ws_mode_file(&d), "ws-disorder");
+        fs::create_dir_all(d.join("utils")).unwrap();
+        fs::write(d.join("utils/youtube_ws.enabled"), "mode=ws-fake\r\n").unwrap();
+        assert_eq!(youtube_ws_mode_file(&d), "ws-fake");
+        fs::write(d.join("utils/youtube_ws.enabled"), "mode=disabled").unwrap();
+        assert_eq!(youtube_ws_mode_file(&d), "disabled");
+        fs::write(d.join("utils/youtube_ws.enabled"), "mode=что-то").unwrap();
+        assert_eq!(youtube_ws_mode_file(&d), "disabled");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn game_filter_follows_service_bat() {
+        let p = Ports::new(Some("1024-2000".into()), Some("3000-4000".into()));
+        assert_eq!(game_filter_value("all", &p), "1024-2000");
+        assert_eq!(game_filter_value("tcp", &p), "1024-2000");
+        assert_eq!(game_filter_value("udp", &p), "3000-4000");
+        assert_eq!(game_filter_value("disabled", &p), "12");
+    }
+
+    #[test]
+    fn old_winws_bat_still_parses() {
+        let old = "@echo off\r\nstart \"zapret: %~n0\" /min \"%BIN%winws.exe\" --wf-tcp=80,443,%GameFilterTCP% ^\r\n--hostlist=\"%LISTS%list-general.txt\" ^\r\n--dpi-desync=fake\r\n";
+        let p = parse_bat(old, &vars("", "")).unwrap();
+        assert_eq!(p.exe, "winws.exe");
+        assert_eq!(p.args[0], "--wf-tcp=80,443,12");
+        assert!(p.args.iter().any(|a| a == "--dpi-desync=fake"));
+        assert!(parse_bat("@echo off\r\necho hi", &vars("", "")).is_err());
+    }
 
     #[test]
     fn every_strategy_parses() {
-        let Ok(rd) = fs::read_dir("/home/claude/flowseal/zdy") else { return };
+        // стратегии Flowseal, если рядом есть их копия (в CI её нет, тогда проверяются только тесты выше)
+        let Some(dir) = ["/tmp/claude-0/fs/zdy", "/home/claude/flowseal/zdy"].into_iter().find(|d| Path::new(d).is_dir()) else { return };
+        let (opt, prof) = youtube_ws("ws-disorder", "L\\");
         let mut n = 0;
-        for e in rd.flatten() {
+        for e in fs::read_dir(dir).unwrap().flatten() {
             let name = e.file_name().to_string_lossy().to_string();
             if name.starts_with("general") && name.ends_with(".bat") {
                 let text = fs::read_to_string(e.path()).unwrap();
-                parse_bat(&text, "B\\", "L\\", "Lua\\", "12", "12").unwrap_or_else(|er| panic!("{name}: {er}"));
+                let p = parse_bat(&text, &vars(&opt, &prof)).unwrap_or_else(|er| panic!("{name}: {er}"));
+                assert!(p.args.len() > 10, "{name}: слишком мало аргументов");
                 n += 1;
             }
         }

@@ -726,7 +726,7 @@ const FOREIGN_AUTOSTART_VALUE: &str = "TgWsProxy";
 /// Чужие копии прокси: трей-приложение TgWsProxy*.exe и консольный python с модулем tg_ws_proxy вне папки Бунта.
 fn foreign_list() -> Vec<(u32, String)> {
     #[cfg_attr(not(windows), allow(unused_mut))]
-    let mut out: Vec<(u32, String)> = crate::zapret::list_procs("TgWsProxy*").into_iter().filter(|(_, p)| !crate::zapret::is_ours(p)).collect();
+    let mut out: Vec<(u32, String)> = crate::zapret::list_procs("TgWsProxy*").into_iter().filter(|(_, p)| crate::zapret::is_foreign(p)).collect();
     #[cfg(windows)]
     {
         let script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | Where-Object { $_.CommandLine -match 'tg_ws_proxy' } | ForEach-Object { \"$($_.ProcessId)|$($_.ExecutablePath)\" }";
@@ -734,7 +734,7 @@ fn foreign_list() -> Vec<(u32, String)> {
             for l in String::from_utf8_lossy(&o.stdout).lines() {
                 if let Some((id, path)) = l.trim().split_once('|') {
                     if let Ok(id) = id.parse::<u32>() {
-                        if !crate::zapret::is_ours(path) {
+                        if crate::zapret::is_foreign(path) {
                             out.push((id, format!("python: {path}")));
                         }
                     }

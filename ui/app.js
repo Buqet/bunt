@@ -57,7 +57,7 @@
   var S = {
     page: 'home',
     on: { discord: false, telegram: false, fptn: false, vless: false, proxy: false, wg: false },
-    discord: { mode: 'auto', strategy: 'general (ALT2)', game: 'disabled', tcpPorts: '1024-65535', udpPorts: '1024-65535', custom: [], ipset: 'none', results: {}, free: null, scanHours: '0', scanLast: 0, autoupd: true, ipsetUpdated: 'ещё не обновляли' },
+    discord: { mode: 'auto', strategy: 'general (ALT2)', game: 'disabled', tcpPorts: '1024-65535', udpPorts: '1024-65535', custom: [], ipset: 'none', ytws: 'ws-disorder', results: {}, free: null, scanHours: '0', scanLast: 0, autoupd: true, ipsetUpdated: 'ещё не обновляли' },
     telegram: { port: '1443', link: '' },
     fc: { token_in: '', bypass_method: 'sni-spoofing-yandex-26-4', strategy: 'rolling-tunnel', sni: 'google.com', mtu: '1420', preferred_server: '', tun_name: 'FPTN', tun_ip: '10.0.0.1', exclude_networks: '10.0.0.0/8,192.168.0.0/16', include_networks: '', split: false, split_mode: 'exclude', split_domains: '', adblock: true, blacklist: '', auto_gateway: true, remove_adapter: true, autostart: false },
     fptn: { tokenSet: false, hint: '', servers: [], ping: {}, pinging: '', pingAt: 0, tokenError: '', adapter: { exists: false, status: '', description: '' }, dirty: false, busy: false, repairMsg: '', logOpen: false, log: '' },
@@ -266,6 +266,7 @@
     $('#ipsetWarn').hidden = d.ipset !== 'any';
     $('#ipsetDesc').textContent = { none: 'none: IP-адреса не проверяются', loaded: 'loaded: IP проверяется по списку ipset-all.txt', any: 'any: любой IP попадает под фильтр' }[d.ipset];
     $('#ipsetUpd').textContent = d.ipsetUpdated;
+    $('#ytwsDesc').textContent = { disabled: 'disabled: отдельный профиль для googlevideo.com выключен', 'ws-fake': 'ws-fake: fake-пакет и разделение ClientHello', 'ws-disorder': 'ws-disorder: разделение ClientHello (по умолчанию)', 'ws-disorder2': 'ws-disorder2: разделение ClientHello в нескольких местах' }[d.ytws] || '';
     $('#gameDesc').textContent = { disabled: 'Обход для игр и других сервисов выключен', all: 'Обход для игр на TCP и UDP, порты из полей ниже', tcp: 'Обход только для TCP-соединений', udp: 'Обход только для UDP-соединений' }[d.game] + '. После переключения запрет перезапускается.';
     $('#gamePorts').hidden = d.game === 'disabled';
     $('#gpTcp').hidden = d.game === 'udp';
@@ -717,7 +718,7 @@
   function askTakeOver(f) {
     var what = [];
     if (f.service) what.push('служба <b class="mono">zapret</b> (она будет остановлена и удалена из автозапуска Windows)');
-    if (f.procs.length) what.push('процесс <b class="mono">winws.exe</b>: <span class="mono">' + esc(f.procs[0]) + '</span>' + (f.procs.length > 1 ? ' и ещё ' + (f.procs.length - 1) : ''));
+    if (f.procs.length) what.push('процесс <b class="mono">winws</b>: <span class="mono">' + esc(f.procs[0]) + '</span>' + (f.procs.length > 1 ? ' и ещё ' + (f.procs.length - 1) : ''));
     openModal('Запрет работает не из Бунта',
       '<p>Найдено: ' + what.join('; ') + '.</p>' +
       '<p class="note">Оба запрета сразу работать не могут, они мешают друг другу. Бунт остановит чужой запрет и запустит свой со стратегией <b class="mono">' + esc(S.discord.strategy) + '</b>. Файлы Flowseal на диске останутся.</p>',
@@ -2657,6 +2658,10 @@
       renderAll();
       if (seg.dataset.seg === 'discord.game') addLog({ svc: 'Zapret (Discord)', m: 'Game Filter: ' + d.v + '.' });
       if (seg.dataset.seg === 'discord.ipset' || seg.dataset.seg === 'discord.game') restartDiscord();
+      if (seg.dataset.seg === 'discord.ytws') {
+        addLog({ svc: 'Zapret (Discord)', m: 'YouTube WS: ' + d.v + '.' });
+        if (inTauri) T.core.invoke('zapret_ws_set', { mode: d.v }).then(function () { restartDiscord(); }).catch(function (err) { toast(String(err).slice(0, 200), 'warn'); });
+      }
       return;
     }
     if (d.act && ACT[d.act]) ACT[d.act](d.arg);
@@ -2817,6 +2822,7 @@
       if (!comp('discord').cur) return;
       /* запрет мог остаться включённым (обновление Бунта) или быть включён пользователем до выхода */
       refreshDiscordExtras();
+      T.core.invoke('zapret_ws_get').then(function (m) { S.discord.ytws = m; renderAll(); }).catch(function () {});
       T.core.invoke('zapret_status').then(function (st) {
         var d = S.discord;
         if (st.strategy && STRATS.indexOf(st.strategy) >= 0) { d.strategy = st.strategy; d.mode = 'manual'; }

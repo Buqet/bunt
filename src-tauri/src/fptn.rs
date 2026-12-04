@@ -697,7 +697,7 @@ pub struct Foreign {
 fn foreign_procs() -> Vec<(u32, String)> {
     let mut out = Vec::new();
     for name in ["fptn-client", CLI_PROC] {
-        out.extend(crate::zapret::list_procs(name).into_iter().filter(|(_, p)| !crate::zapret::is_ours(p)));
+        out.extend(crate::zapret::list_procs(name).into_iter().filter(|(_, p)| crate::zapret::is_foreign(p)));
     }
     out
 }
