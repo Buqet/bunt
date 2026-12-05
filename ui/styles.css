@@ -161,7 +161,7 @@ button { font: inherit; color: inherit; }
   .nav.nav-animating .shield-mark,
   .nav.nav-animating .shield-spark,
   .nav.nav-animating .discord-mark,
-  .nav.nav-animating .discord-dot { animation: none !important; }
+  .nav.nav-animating .discord-dot { animation-duration: .55s !important; }
 }
 .side-foot { margin-top: auto; display: grid; gap: 8px; padding-top: 16px; }
 .pill { display: flex; align-items: center; gap: 8px; font-size: 11.5px; padding: 7px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(47, 227, 165, 0.25); }
@@ -418,7 +418,12 @@ section[data-soon] > :not(.soon) { display: none !important; }
   .titlebar .wctl { display: none; }
   h1 { font-size: 21px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  *:not(.nav-animating):not(.nav-animating *),
+  *:not(.nav-animating):not(.nav-animating *)::before,
+  *:not(.nav-animating):not(.nav-animating *)::after { animation: none !important; }
+}
 
 /* --- сброс, который в превью добавляла платформа --- */
 html, body { margin: 0; }
