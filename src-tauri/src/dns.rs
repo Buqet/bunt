@@ -390,7 +390,7 @@ fn apply_blocking(req: ApplyReq) -> Result<Done, String> {
                 ));
             } else {
                 script.push_str(&format!(
-                    "try {{ if (Get-Command Set-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {{ $existing = @(Get-DnsClientDohServerAddress -ServerAddress '{ip}' -ErrorAction SilentlyContinue); if ($existing.Count -gt 0) {{ Set-DnsClientDohServerAddress -ServerAddress '{ip}' -AllowFallbackToUdp $false -AutoUpgrade $false -ErrorAction Stop | Out-Null }} }}; 'dohok|{ip}' }} catch {{ 'doherr|{ip}|' + ($_.Exception.Message -replace '[\\r\\n|]+',' ') }}\n"
+                    "try {{ if (Get-Command Set-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {{ $existing = @(Get-DnsClientDohServerAddress -ServerAddress '{ip}' -ErrorAction SilentlyContinue); if ($existing.Count -gt 0) {{ Set-DnsClientDohServerAddress -ServerAddress '{ip}' -AutoUpgrade $false -ErrorAction Stop | Out-Null }} }}; 'dohok|{ip}' }} catch {{ 'doherr|{ip}|' + ($_.Exception.Message -replace '[\\r\\n|]+',' ') }}\n"
                 ));
             }
         }
