@@ -2617,6 +2617,54 @@
     }
   };
 
+  var coreVersionPicker = $('#zapretCorePicker');
+  var coreVersionButton = $('#zapretCoreVersion');
+  var coreVersionMenu = $('#zapretCoreVersionMenu');
+  var coreVersionOptions = function () { return $$('#zapretCoreVersionMenu [role="option"]'); };
+  var setCoreVersionMenu = function (open, focusSelected) {
+    coreVersionMenu.hidden = !open;
+    coreVersionButton.setAttribute('aria-expanded', String(open));
+    if (open && focusSelected) {
+      var selected = coreVersionMenu.querySelector('[aria-selected="true"]') || coreVersionOptions()[0];
+      if (selected) selected.focus();
+    }
+  };
+  coreVersionButton.addEventListener('click', function () {
+    var open = coreVersionMenu.hidden;
+    setCoreVersionMenu(open, open);
+  });
+  coreVersionButton.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setCoreVersionMenu(true, true); }
+  });
+  coreVersionMenu.addEventListener('click', function (e) {
+    var option = e.target.closest('[role="option"]');
+    if (!option) return;
+    coreVersionOptions().forEach(function (item) { item.setAttribute('aria-selected', String(item === option)); });
+    $('#zapretCoreVersionValue').textContent = option.querySelector('.core-version-option-label').textContent;
+    setCoreVersionMenu(false, false);
+    coreVersionButton.focus();
+  });
+  coreVersionMenu.addEventListener('keydown', function (e) {
+    var options = coreVersionOptions();
+    var index = options.indexOf(e.target.closest('[role="option"]'));
+    if (index < 0) return;
+    var next = index;
+    if (e.key === 'ArrowDown') next = (index + 1) % options.length;
+    else if (e.key === 'ArrowUp') next = (index - 1 + options.length) % options.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = options.length - 1;
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setCoreVersionMenu(false, false); coreVersionButton.focus(); return; }
+    else return;
+    e.preventDefault();
+    options[next].focus();
+  });
+  coreVersionPicker.addEventListener('focusout', function (e) {
+    if (!coreVersionPicker.contains(e.relatedTarget)) setCoreVersionMenu(false, false);
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (!coreVersionPicker.contains(e.target)) setCoreVersionMenu(false, false);
+  });
+
   document.addEventListener('click', function (e) {
     var hl = e.target.closest('.hl-pulse');
     if (hl) hl.classList.remove('hl-pulse');

@@ -121,11 +121,16 @@
               <div class="head-sw with-core-selector">
                 <div class="core-version-picker">
                   <label for="zapretCoreVersion">Версия ядра</label>
-                  <select class="field core-version-select" id="zapretCoreVersion" aria-label="Версия ядра Zapret" title="Макет: выбор не меняет установленное ядро">
-                    <option value="demo-1.8.5" selected>v1.8.5 · текущая</option>
-                    <option value="demo-1.8.4">v1.8.4</option>
-                    <option value="demo-1.8.3">v1.8.3</option>
-                  </select>
+                  <div class="core-version-dropdown" id="zapretCorePicker">
+                    <button class="core-version-select" id="zapretCoreVersion" type="button" aria-label="Версия ядра Zapret" aria-haspopup="listbox" aria-expanded="false" aria-controls="zapretCoreVersionMenu" title="Макет: выбор не меняет установленное ядро">
+                      <span id="zapretCoreVersionValue">v1.8.5 · текущая</span><span class="core-version-chevron" aria-hidden="true"></span>
+                    </button>
+                    <div class="core-version-menu" id="zapretCoreVersionMenu" role="listbox" aria-label="Доступные версии ядра" hidden>
+                      <button class="core-version-option" type="button" role="option" aria-selected="true"><span class="core-version-option-label">v1.8.5 · текущая</span></button>
+                      <button class="core-version-option" type="button" role="option" aria-selected="false"><span class="core-version-option-label">v1.8.4</span></button>
+                      <button class="core-version-option" type="button" role="option" aria-selected="false"><span class="core-version-option-label">v1.8.3</span></button>
+                    </div>
+                  </div>
                 </div>
                 <span class="state" data-state="discord"></span><button class="sw" role="switch" data-svc="discord" aria-label="Zapret для Discord и YouTube"></button>
               </div>
