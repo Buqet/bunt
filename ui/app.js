@@ -661,18 +661,63 @@
     var button = $('#speedStart'), status = $('#speedStatus');
     if (!button || !status) return;
     var result = speedTestState.result;
+    var activity = $('#speedActivity'), details = $('#speedDetails');
     button.disabled = speedTestState.running;
     button.setAttribute('aria-busy', String(speedTestState.running));
     button.classList.toggle('is-running', speedTestState.running);
+    if (activity) activity.hidden = !speedTestState.running;
+    if (details) details.hidden = !result;
     var label = $('#speedStartLabel');
     if (label) label.textContent = speedTestState.running ? 'Проверяем…' : result ? 'Ещё раз' : 'Старт';
     status.textContent = speedTestState.error || (speedTestState.running
-      ? 'Измеряем задержку, загрузку и отдачу…'
-      : result ? 'Проверка завершена.' : 'Нажмите «Старт», чтобы начать проверку.');
+      ? 'Проверяем задержку, затем загрузку и отдачу…'
+      : result ? 'Готово. Показаны медианы повторных замеров.' : 'Нажмите «Старт», чтобы начать проверку.');
     var latency = $('#speedLatency'), download = $('#speedDownload'), upload = $('#speedUpload');
     if (latency) latency.textContent = result ? String(Math.round(result.latency_ms)) : '—';
-    if (download) download.textContent = result ? Number(result.download_mbps).toFixed(1) : '—';
-    if (upload) upload.textContent = result ? Number(result.upload_mbps).toFixed(1) : '—';
+    if (download) download.textContent = result && isFinite(Number(result.download_mbps)) ? Number(result.download_mbps).toFixed(1) : '—';
+    if (upload) upload.textContent = result && isFinite(Number(result.upload_mbps)) ? Number(result.upload_mbps).toFixed(1) : '—';
+
+    function value(value, digits) {
+      var n = Number(value);
+      return isFinite(n) ? n.toFixed(digits) : '—';
+    }
+    function setText(id, text) {
+      var element = $(id);
+      if (element) element.textContent = text;
+    }
+    setText('#speedLatencyRange', result ? value(result.latency_min_ms, 0) + '–' + value(result.latency_max_ms, 0) + ' мс' : '—');
+    setText('#speedDownloadRange', result ? value(result.download_min_mbps, 1) + '–' + value(result.download_max_mbps, 1) + ' Мбит/с' : '—');
+    setText('#speedDownloadSpread', result ? value(result.download_spread_pct, 1) + '%' : '—');
+    setText('#speedUploadRange', result ? value(result.upload_min_mbps, 1) + '–' + value(result.upload_max_mbps, 1) + ' Мбит/с' : '—');
+    setText('#speedUploadSpread', result ? value(result.upload_spread_pct, 1) + '%' : '—');
+    setText('#speedDuration', result ? value(Number(result.duration_ms) / 1000, 1) + ' с' : '—');
+
+    var stability = $('#speedStability');
+    if (stability) {
+      stability.classList.remove('stable-high', 'stable-medium', 'stable-low');
+      if (!result) {
+        stability.textContent = '—';
+      } else {
+        var spread = Math.max(Number(result.download_spread_pct) || 0, Number(result.upload_spread_pct) || 0);
+        var level = spread <= 10 ? 'high' : spread <= 25 ? 'medium' : 'low';
+        stability.textContent = level === 'high' ? 'Высокая' : level === 'medium' ? 'Средняя' : 'Низкая';
+        stability.classList.add('stable-' + level);
+        setText('#speedStabilityMeta', 'разброс до ' + spread.toFixed(1) + '%');
+      }
+    }
+    if (!result) setText('#speedStabilityMeta', 'Разброс повторных проб');
+
+    if (result) {
+      var downBytes = Number(result.downloaded_bytes), upBytes = Number(result.uploaded_bytes);
+      if (isFinite(downBytes) && isFinite(upBytes)) {
+        var mib = 1024 * 1024;
+        setText('#speedTraffic', ((downBytes + upBytes) / mib).toFixed(2) + ' МиБ всего · ↓ ' + (downBytes / mib).toFixed(2) + ' · ↑ ' + (upBytes / mib).toFixed(2));
+      } else {
+        setText('#speedTraffic', '—');
+      }
+    } else {
+      setText('#speedTraffic', '—');
+    }
   }
 
   function runSpeedTest() {

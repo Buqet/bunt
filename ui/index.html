@@ -692,14 +692,32 @@
             <div class="panel speed-check">
               <div class="speed-start-wrap">
                 <button class="speed-start" id="speedStart" type="button" data-act="speedTest" aria-describedby="speedDisclosure" aria-busy="false"><span id="speedStartLabel">Старт</span></button>
+                <div class="speed-activity" id="speedActivity" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <p class="note" id="speedStatus" role="status" aria-live="polite">Нажмите «Старт», чтобы начать проверку.</p>
               </div>
               <div class="speed-metrics" aria-label="Результаты проверки скорости">
-                <div class="speed-metric"><span>Задержка</span><strong id="speedLatency">—</strong><small>мс</small></div>
-                <div class="speed-metric"><span>Загрузка</span><strong id="speedDownload">—</strong><small>Мбит/с</small></div>
-                <div class="speed-metric"><span>Отдача</span><strong id="speedUpload">—</strong><small>Мбит/с</small></div>
+                <div class="speed-metric"><span>Задержка</span><strong id="speedLatency">—</strong><small>мс · медиана 7 проб</small></div>
+                <div class="speed-metric"><span>Загрузка</span><strong id="speedDownload">—</strong><small>Мбит/с · медиана 3 проб</small></div>
+                <div class="speed-metric"><span>Отдача</span><strong id="speedUpload">—</strong><small>Мбит/с · медиана 3 проб</small></div>
+                <div class="speed-metric"><span>Сходимость</span><strong id="speedStability">—</strong><small id="speedStabilityMeta">Разброс повторных проб</small></div>
               </div>
-              <p class="note speed-note" id="speedDisclosure">За один тест используется до примерно 8 МБ (максимум 5 МБ загрузки и 2,5 МБ отправки). Запросы идут к Cloudflare. Если включён FPTN или другой VPN, проверяется текущий маршрут через него.</p>
+              <div class="speed-details" id="speedDetails" hidden>
+                <h3>Подробности результата</h3>
+                <div class="speed-detail-grid">
+                  <div class="speed-detail"><span>Задержка, минимум–максимум</span><strong id="speedLatencyRange">—</strong></div>
+                  <div class="speed-detail"><span>Загрузка, минимум–максимум</span><strong id="speedDownloadRange">—</strong></div>
+                  <div class="speed-detail"><span>Разброс загрузки</span><strong id="speedDownloadSpread">—</strong></div>
+                  <div class="speed-detail"><span>Отдача, минимум–максимум</span><strong id="speedUploadRange">—</strong></div>
+                  <div class="speed-detail"><span>Разброс отдачи</span><strong id="speedUploadSpread">—</strong></div>
+                  <div class="speed-detail"><span>Передано данных</span><strong id="speedTraffic">—</strong></div>
+                  <div class="speed-detail"><span>Длительность теста</span><strong id="speedDuration">—</strong></div>
+                </div>
+              </div>
+              <details class="speed-method">
+                <summary>Как считаются результаты и что влияет на точность</summary>
+                <p class="note">Задержка — медиана 7 HTTP-запросов, скорость загрузки и отдачи — медиана по 3 последовательным пробам. Диапазон показывает минимум и максимум. Сходимость показывает больший разброс загрузки и отдачи: (максимум − минимум) / медиана; до 10% — высокая, до 25% — средняя, выше — низкая. Для быстрых каналов объём пробы увеличивается после первого замера; максимум — около 7,5 МиБ полезных данных. Это оценка стабильности повторов, а не лабораторная гарантия точности. На результат влияют Wi‑Fi, VPN, расстояние до узла Cloudflare, загрузка канала и фоновые приложения. Для сравнения повторите тест в одинаковых условиях; по возможности используйте кабель и остановите другие загрузки.</p>
+              </details>
+              <p class="note speed-note" id="speedDisclosure">Запросы идут к Cloudflare. Если включён FPTN или другой VPN, проверяется текущий маршрут через него.</p>
             </div>
           </section>
 
