@@ -34,7 +34,7 @@
   if (appMode) document.body.classList.add('app');
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
-  var PAGES = ['home', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'security', 'updates', 'settings'];
+  var PAGES = ['home', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'speed', 'security', 'updates', 'settings'];
   var SUFFIX = ['', 'ALT'];
   for (var q = 2; q <= 13; q++) SUFFIX.push('ALT' + q);
   SUFFIX = SUFFIX.concat(['EXP', 'FAKE TLS AUTO', 'FAKE TLS AUTO ALT', 'FAKE TLS AUTO ALT2', 'FAKE TLS AUTO ALT3', 'SIMPLE FAKE', 'SIMPLE FAKE ALT', 'SIMPLE FAKE ALT2']);
@@ -53,6 +53,7 @@
     { id: 'video', label: 'YouTube: видео', host: 'redirector.googlevideo.com' }
   ];
   var scanning = null, flash = null, testing = false, probing = false, testRan = [], testCancel = false;
+  var speedTestState = { running: false, result: null, error: '' };
 
   var S = {
     page: 'home',
@@ -653,7 +654,46 @@
   function renderAll() {
     renderSide(); renderCards(); renderTray(); renderHeads(); renderLog();
     renderInstall(); renderDiscord(); renderTelegram(); renderFptn(); renderWg(); renderDn(); renderVless(); renderProxy();
-    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); syncTray();
+    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); syncTray(); renderSpeedTest();
+  }
+
+  function renderSpeedTest() {
+    var button = $('#speedStart'), status = $('#speedStatus');
+    if (!button || !status) return;
+    var result = speedTestState.result;
+    button.disabled = speedTestState.running;
+    button.setAttribute('aria-busy', String(speedTestState.running));
+    button.classList.toggle('is-running', speedTestState.running);
+    var label = $('#speedStartLabel');
+    if (label) label.textContent = speedTestState.running ? 'Проверяем…' : result ? 'Ещё раз' : 'Старт';
+    status.textContent = speedTestState.error || (speedTestState.running
+      ? 'Измеряем задержку, загрузку и отдачу…'
+      : result ? 'Проверка завершена.' : 'Нажмите «Старт», чтобы начать проверку.');
+    var latency = $('#speedLatency'), download = $('#speedDownload'), upload = $('#speedUpload');
+    if (latency) latency.textContent = result ? String(Math.round(result.latency_ms)) : '—';
+    if (download) download.textContent = result ? Number(result.download_mbps).toFixed(1) : '—';
+    if (upload) upload.textContent = result ? Number(result.upload_mbps).toFixed(1) : '—';
+  }
+
+  function runSpeedTest() {
+    if (speedTestState.running) return;
+    if (!inTauri) {
+      speedTestState.error = 'Проверка доступна в установленном приложении Бунт.';
+      renderSpeedTest();
+      return;
+    }
+    speedTestState.running = true;
+    speedTestState.result = null;
+    speedTestState.error = '';
+    renderSpeedTest();
+    T.core.invoke('speed_test').then(function (result) {
+      speedTestState.result = result;
+    }).catch(function (error) {
+      speedTestState.error = 'Не удалось выполнить проверку: ' + String(error).slice(0, 220);
+    }).then(function () {
+      speedTestState.running = false;
+      renderSpeedTest();
+    });
   }
 
   /* жёлтая подсветка пункта настроек: гаснет по таймеру или как только пользователь нажал на пункт */
@@ -2617,6 +2657,7 @@
     vSubAdd: vSubAdd, vSubRefresh: function (a) { vSubRefresh(a); }, vSubRemove: function (a) { vSubRemove(a); },
     pickWg: function () { $('#wgFile').click(); },
     dToggle: function () { dToggle(); }, dApply: function (a) { dApply(a); }, dApplyCustom: function () { dApply('custom'); }, dReset: function (a) { dReset(a); }, dPing: dPing, dAd: function (a) { dAd(a); },
+    speedTest: runSpeedTest,
     vpnSwitch: function (a) { vpnSwitch(a); },
     wPaste: function () { S.w.paste = !S.w.paste; renderAll(); },
     wImportText: wImportText, wRepair: wRepair, wLog: wLog,

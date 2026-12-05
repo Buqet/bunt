@@ -67,6 +67,7 @@
             <button class="nav" data-go="wg"><svg class="ic"><use href="#i-vpn"/></svg>WireGuard<span class="beta">beta</span></button>
             <button class="nav" data-go="dns"><svg class="ic"><use href="#i-globe"/></svg>DNS</button>
             <button class="nav" data-go="fptn"><svg class="ic"><use href="#i-tunnel"/></svg>FPTN<span class="beta">beta</span></button>
+            <button class="nav" data-go="speed"><svg class="ic"><use href="#i-wifi"/></svg>Проверка скорости</button>
             <button class="nav" data-go="security"><svg class="ic"><use href="#i-shield"/></svg>Безопасность</button>
             <button class="nav" data-go="updates"><svg class="ic"><use href="#i-download"/></svg>Обновления<span class="nav-dot" id="navDot" hidden></span></button>
             <button class="nav" data-go="settings"><svg class="ic"><use href="#i-sliders"/></svg>Настройки</button>
@@ -677,6 +678,27 @@
                 </div>
               </div>
             </div>
+            </div>
+          </section>
+
+          <section data-page="speed" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Проверка скорости</h1>
+                <p class="sub">Измерьте задержку, загрузку и отдачу через текущий интернет-маршрут.</p>
+              </div>
+            </div>
+            <div class="panel speed-check">
+              <div class="speed-start-wrap">
+                <button class="speed-start" id="speedStart" type="button" data-act="speedTest" aria-describedby="speedDisclosure" aria-busy="false"><span id="speedStartLabel">Старт</span></button>
+                <p class="note" id="speedStatus" role="status" aria-live="polite">Нажмите «Старт», чтобы начать проверку.</p>
+              </div>
+              <div class="speed-metrics" aria-label="Результаты проверки скорости">
+                <div class="speed-metric"><span>Задержка</span><strong id="speedLatency">—</strong><small>мс</small></div>
+                <div class="speed-metric"><span>Загрузка</span><strong id="speedDownload">—</strong><small>Мбит/с</small></div>
+                <div class="speed-metric"><span>Отдача</span><strong id="speedUpload">—</strong><small>Мбит/с</small></div>
+              </div>
+              <p class="note speed-note" id="speedDisclosure">За один тест используется до примерно 8 МБ (максимум 5 МБ загрузки и 2,5 МБ отправки). Запросы идут к Cloudflare. Если включён FPTN или другой VPN, проверяется текущий маршрут через него.</p>
             </div>
           </section>
 
