@@ -669,6 +669,26 @@
       hlTimer = setTimeout(function () { r.classList.remove('hl-pulse'); }, 3300);
     }, 120);
   }
+  function animateNavIcon(button) {
+    var page = button.dataset.go;
+    if (page !== 'home' && page !== 'dns' && page !== 'updates' && page !== 'settings') return;
+    if (page === 'dns') {
+      var from = button.dataset.planetAngle || '-20deg';
+      var to = from === '-20deg' ? '20deg' : '-20deg';
+      button.dataset.planetAngle = to;
+      button.style.setProperty('--planet-from', from);
+      button.style.setProperty('--planet-to', to);
+      button.style.setProperty('--planet-angle', to);
+    }
+    if (button._navAnimationTimer) clearTimeout(button._navAnimationTimer);
+    button.classList.remove('nav-animating');
+    void button.offsetWidth;
+    button.classList.add('nav-animating');
+    button._navAnimationTimer = setTimeout(function () {
+      button.classList.remove('nav-animating');
+      button._navAnimationTimer = null;
+    }, 1200);
+  }
   function go(page) {
     if (PAGES.indexOf(page) < 0) page = 'home';
     S.page = page;
@@ -2672,7 +2692,7 @@
     if (!el) return;
     var d = el.dataset;
     if (d.url) { openUrl(d.url); return; }
-    if (d.go) { go(d.go); return; }
+    if (d.go) { if (el.classList.contains('nav')) animateNavIcon(el); go(d.go); return; }
     if (d.strat) { pickStrat(d.strat); return; }
     if (d.svc) { setSvc(d.svc, !S.on[d.svc]); return; }
     if (d.sw) {
