@@ -4,11 +4,13 @@ use std::time::{Duration, Instant};
 
 const DOWNLOAD_URL: &str = "https://speed.cloudflare.com/__down";
 const UPLOAD_URL: &str = "https://speed.cloudflare.com/__up";
-const LATENCY_SAMPLES: usize = 5;
+const LATENCY_SAMPLES: usize = 7;
+const DOWNLOAD_SAMPLES: usize = 3;
+const UPLOAD_SAMPLES: usize = 3;
 const DOWNLOAD_BASE_BYTES: usize = 1024 * 1024;
-const DOWNLOAD_RAMP_BYTES: usize = 4 * 1024 * 1024;
+const DOWNLOAD_RAMP_BYTES: usize = 2 * 1024 * 1024;
 const UPLOAD_BASE_BYTES: usize = 512 * 1024;
-const UPLOAD_RAMP_BYTES: usize = 2 * 1024 * 1024;
+const UPLOAD_RAMP_BYTES: usize = 1024 * 1024;
 const RAMP_THRESHOLD_MBPS: f64 = 8.0;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const LATENCY_TIMEOUT: Duration = Duration::from_secs(8);
@@ -16,8 +18,19 @@ const LATENCY_TIMEOUT: Duration = Duration::from_secs(8);
 #[derive(Serialize)]
 pub struct SpeedTestResult {
     latency_ms: u32,
+    latency_min_ms: u32,
+    latency_max_ms: u32,
     download_mbps: f64,
+    download_min_mbps: f64,
+    download_max_mbps: f64,
+    download_spread_pct: f64,
     upload_mbps: f64,
+    upload_min_mbps: f64,
+    upload_max_mbps: f64,
+    upload_spread_pct: f64,
+    downloaded_bytes: u64,
+    uploaded_bytes: u64,
+    duration_ms: u64,
 }
 
 fn median(mut values: Vec<f64>) -> Option<f64> {
@@ -31,6 +44,24 @@ fn median(mut values: Vec<f64>) -> Option<f64> {
     } else {
         Some(values[middle])
     }
+}
+
+fn min_max(values: &[f64]) -> Option<(f64, f64)> {
+    if values.is_empty() {
+        return None;
+    }
+    let min = values.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    Some((min, max))
+}
+
+fn spread_percent(values: &[f64]) -> Option<f64> {
+    let center = median(values.to_vec())?;
+    if center <= 0.0 {
+        return None;
+    }
+    let (min, max) = min_max(values)?;
+    Some((max - min) / center * 100.0)
 }
 
 async fn consume_limited(
@@ -52,7 +83,7 @@ async fn consume_limited(
     Ok(received)
 }
 
-async fn measure_latency(client: &reqwest::Client) -> Result<u32, String> {
+async fn measure_latency(client: &reqwest::Client) -> Result<Vec<f64>, String> {
     let mut samples = Vec::with_capacity(LATENCY_SAMPLES);
     for _ in 0..LATENCY_SAMPLES {
         let started = Instant::now();
@@ -67,12 +98,10 @@ async fn measure_latency(client: &reqwest::Client) -> Result<u32, String> {
         consume_limited(response, 1024, "измерении задержки").await?;
         samples.push(started.elapsed().as_secs_f64() * 1000.0);
     }
-    median(samples)
-        .map(|ms| ms.round().max(0.0) as u32)
-        .ok_or_else(|| "Не удалось измерить задержку.".into())
+    Ok(samples)
 }
 
-async fn measure_download(client: &reqwest::Client, bytes: usize) -> Result<f64, String> {
+async fn measure_download(client: &reqwest::Client, bytes: usize) -> Result<(f64, u64), String> {
     let started = Instant::now();
     let response = client
         .get(format!("{DOWNLOAD_URL}?bytes={bytes}"))
@@ -83,14 +112,19 @@ async fn measure_download(client: &reqwest::Client, bytes: usize) -> Result<f64,
         .error_for_status()
         .map_err(|e| format!("Ошибка сервера при измерении загрузки: {e}"))?;
     let received = consume_limited(response, bytes, "измерении загрузки").await?;
-    if received == 0 {
-        return Err("Сервер не передал данные для измерения загрузки.".into());
+    if received != bytes {
+        return Err(format!(
+            "Неполная загрузка: получено {received} байт из {bytes}."
+        ));
     }
     let seconds = started.elapsed().as_secs_f64().max(f64::EPSILON);
-    Ok(received as f64 * 8.0 / seconds / 1_000_000.0)
+    Ok((
+        received as f64 * 8.0 / seconds / 1_000_000.0,
+        received as u64,
+    ))
 }
 
-async fn measure_upload(client: &reqwest::Client, bytes: usize) -> Result<f64, String> {
+async fn measure_upload(client: &reqwest::Client, bytes: usize) -> Result<(f64, u64), String> {
     let started = Instant::now();
     let response = client
         .post(UPLOAD_URL)
@@ -104,11 +138,12 @@ async fn measure_upload(client: &reqwest::Client, bytes: usize) -> Result<f64, S
         .map_err(|e| format!("Ошибка сервера при измерении отдачи: {e}"))?;
     consume_limited(response, 64 * 1024, "получении ответа после отправки").await?;
     let seconds = started.elapsed().as_secs_f64().max(f64::EPSILON);
-    Ok(bytes as f64 * 8.0 / seconds / 1_000_000.0)
+    Ok((bytes as f64 * 8.0 / seconds / 1_000_000.0, bytes as u64))
 }
 
 #[tauri::command]
 pub async fn speed_test() -> Result<SpeedTestResult, String> {
+    let test_started = Instant::now();
     let client = reqwest::Client::builder()
         .user_agent(concat!("Bunt/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(LATENCY_TIMEOUT)
@@ -116,35 +151,61 @@ pub async fn speed_test() -> Result<SpeedTestResult, String> {
         .build()
         .map_err(|e| format!("Не удалось подготовить проверку скорости: {e}"))?;
 
-    let latency_ms = measure_latency(&client).await?;
-    let first_download = measure_download(&client, DOWNLOAD_BASE_BYTES).await?;
-    let next_download_bytes = if first_download >= RAMP_THRESHOLD_MBPS {
-        DOWNLOAD_RAMP_BYTES
-    } else {
-        DOWNLOAD_BASE_BYTES
-    };
-    let second_download = measure_download(&client, next_download_bytes).await?;
+    let latency_samples = measure_latency(&client).await?;
+    let latency_median = median(latency_samples.clone()).ok_or("Не удалось измерить задержку.")?;
+    let (latency_min, latency_max) =
+        min_max(&latency_samples).ok_or("Не удалось измерить задержку.")?;
 
-    let first_upload = measure_upload(&client, UPLOAD_BASE_BYTES).await?;
-    let next_upload_bytes = if first_upload >= RAMP_THRESHOLD_MBPS {
-        UPLOAD_RAMP_BYTES
-    } else {
-        UPLOAD_BASE_BYTES
-    };
-    let second_upload = measure_upload(&client, next_upload_bytes).await?;
+    let mut download_samples: Vec<(f64, u64)> = Vec::with_capacity(DOWNLOAD_SAMPLES);
+    for index in 0..DOWNLOAD_SAMPLES {
+        let bytes = if index > 0 && download_samples[0].0 >= RAMP_THRESHOLD_MBPS {
+            DOWNLOAD_RAMP_BYTES
+        } else {
+            DOWNLOAD_BASE_BYTES
+        };
+        download_samples.push(measure_download(&client, bytes).await?);
+    }
+
+    let mut upload_samples: Vec<(f64, u64)> = Vec::with_capacity(UPLOAD_SAMPLES);
+    for index in 0..UPLOAD_SAMPLES {
+        let bytes = if index > 0 && upload_samples[0].0 >= RAMP_THRESHOLD_MBPS {
+            UPLOAD_RAMP_BYTES
+        } else {
+            UPLOAD_BASE_BYTES
+        };
+        upload_samples.push(measure_upload(&client, bytes).await?);
+    }
+
+    let download_rates: Vec<f64> = download_samples.iter().map(|sample| sample.0).collect();
+    let upload_rates: Vec<f64> = upload_samples.iter().map(|sample| sample.0).collect();
+    let (download_min_mbps, download_max_mbps) =
+        min_max(&download_rates).ok_or("Не удалось измерить загрузку.")?;
+    let (upload_min_mbps, upload_max_mbps) =
+        min_max(&upload_rates).ok_or("Не удалось измерить отдачу.")?;
 
     Ok(SpeedTestResult {
-        latency_ms,
-        download_mbps: median(vec![first_download, second_download])
-            .ok_or("Не удалось измерить загрузку.")?,
-        upload_mbps: median(vec![first_upload, second_upload])
-            .ok_or("Не удалось измерить отдачу.")?,
+        latency_ms: latency_median.round().max(0.0) as u32,
+        latency_min_ms: latency_min.round().max(0.0) as u32,
+        latency_max_ms: latency_max.round().max(0.0) as u32,
+        download_mbps: median(download_rates.clone()).ok_or("Не удалось измерить загрузку.")?,
+        download_min_mbps,
+        download_max_mbps,
+        download_spread_pct: spread_percent(&download_rates)
+            .ok_or("Не удалось оценить разброс загрузки.")?,
+        upload_mbps: median(upload_rates.clone()).ok_or("Не удалось измерить отдачу.")?,
+        upload_min_mbps,
+        upload_max_mbps,
+        upload_spread_pct: spread_percent(&upload_rates)
+            .ok_or("Не удалось оценить разброс отдачи.")?,
+        downloaded_bytes: download_samples.iter().map(|sample| sample.1).sum(),
+        uploaded_bytes: upload_samples.iter().map(|sample| sample.1).sum(),
+        duration_ms: test_started.elapsed().as_millis() as u64,
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::median;
+    use super::{median, min_max, spread_percent};
 
     #[test]
     fn median_uses_middle_value() {
@@ -154,5 +215,12 @@ mod tests {
     #[test]
     fn median_averages_middle_values_for_even_count() {
         assert_eq!(median(vec![8.0, 2.0]), Some(5.0));
+    }
+
+    #[test]
+    fn reports_min_max_and_full_sample_spread() {
+        let values = vec![10.0, 12.0, 11.0];
+        assert_eq!(min_max(&values), Some((10.0, 12.0)));
+        assert!((spread_percent(&values).unwrap() - 18.181818).abs() < 0.0001);
     }
 }
