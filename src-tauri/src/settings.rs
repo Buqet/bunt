@@ -27,11 +27,13 @@ pub struct Settings {
     pub tray: bool,
     pub notify: bool,
     pub autoupdate: bool,
+    /// Анимации значков и эффекты интерфейса
+    pub animations: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { autostart: false, autostart_admin: false, tray: true, notify: true, autoupdate: true }
+        Settings { autostart: false, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true }
     }
 }
 

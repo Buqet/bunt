@@ -104,8 +104,11 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true }
   };
+  if (!inTauri) {
+    try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
+  }
   if (!inTauri) {   /* в обычном браузере показываем примерные серверы */
     S.fptn.tokenSet = true; S.fptn.hint = 'fptnb…demo';
     S.v.profiles = [
@@ -641,6 +644,7 @@
 
 
   function sync() {
+    document.documentElement.classList.toggle('animations-disabled', S.settings.animations === false);
     $$('.sw[data-svc]').forEach(function (b) { b.setAttribute('aria-checked', String(!!S.on[b.dataset.svc])); });
     $$('[data-sw]').forEach(function (b) { b.setAttribute('aria-checked', String(!!get(b.dataset.sw))); });
     $$('[data-seg]').forEach(function (g) {
@@ -2697,6 +2701,9 @@
     if (d.svc) { setSvc(d.svc, !S.on[d.svc]); return; }
     if (d.sw) {
       set(d.sw, !get(d.sw));
+      if (d.sw === 'settings.animations' && !inTauri) {
+        try { localStorage.setItem('bunt-ui-animations', String(S.settings.animations)); } catch (_) {}
+      }
       if (d.sw === 'settings.autostart_admin') {
         if (inTauri && S.admin === false) { S.settings.autostart_admin = !S.settings.autostart_admin; adminNeeded(); sync(); return; }
         if (S.settings.autostart_admin) S.settings.autostart = false;
