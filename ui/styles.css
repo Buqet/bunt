@@ -114,7 +114,21 @@ button { font: inherit; color: inherit; }
 .nav .planet-orbit,
 .nav .update-arrow,
 .nav .update-tray,
-.nav .settings-gear { transform-box: view-box; }
+.nav .settings-gear,
+.nav .shield-mark,
+.nav .discord-mark { transform-box: view-box; }
+.nav[data-go="security"] .shield-mark { transform-origin: 12px 12px; }
+.nav[data-go="security"] .shield-spark { opacity: 0; transform: scale(0); transform-box: fill-box; transform-origin: center; }
+.nav.nav-animating[data-go="security"] .shield-mark { animation: nav-shield-move .8s ease-in-out 1; }
+.nav.nav-animating[data-go="security"] .shield-spark { animation: nav-shield-spark .8s ease-out 1; }
+.nav.nav-animating[data-go="security"] .shield-spark.s2 { animation-delay: .14s; }
+.nav.nav-animating[data-go="security"] .shield-spark.s3 { animation-delay: .28s; }
+.nav[data-go="discord"] .discord-mark { transform-origin: 12px 20px; }
+.nav.nav-animating[data-go="discord"] .discord-mark { animation: nav-discord-pop .7s cubic-bezier(.3, 1.4, .5, 1) 1; }
+.nav[data-go="discord"] .discord-dot { transform-box: fill-box; transform-origin: center; }
+.nav.nav-animating[data-go="discord"] .discord-dot { animation: nav-discord-dot .5s ease-in-out 1; }
+.nav.nav-animating[data-go="discord"] .discord-dot.d2 { animation-delay: .12s; }
+.nav.nav-animating[data-go="discord"] .discord-dot.d3 { animation-delay: .24s; }
 .nav[data-go="home"] .home-mark { transform-origin: 12px 20.5px; }
 .nav.nav-animating[data-go="home"] .home-mark { animation: nav-home-hop .7s cubic-bezier(.3, 1.2, .5, 1) 1; }
 .nav[data-go="dns"] .planet-ring { transform-origin: 12px 12px; transform: rotate(var(--planet-angle, -20deg)); }
@@ -133,13 +147,21 @@ button { font: inherit; color: inherit; }
 @keyframes nav-update-arrow { 0% { transform: translateY(0); opacity: 1; } 32% { transform: translateY(5.5px); opacity: 1; } 40% { transform: translateY(6.5px); opacity: 0; } 41% { transform: translateY(-8px); opacity: 0; } 52% { transform: translateY(-4px); opacity: 1; } 72% { transform: translateY(1.2px); } 86% { transform: translateY(-.5px); } 100% { transform: translateY(0); opacity: 1; } }
 @keyframes nav-update-tray { 0%, 30% { transform: scale(1); } 40% { transform: scale(1.07, .86); } 55% { transform: scale(.98, 1.05); } 70%, 100% { transform: scale(1); } }
 @keyframes nav-settings-turn { from { transform: rotate(0); } to { transform: rotate(60deg); } }
+@keyframes nav-shield-move { 0% { transform: scale(1) rotate(0); } 25% { transform: scale(.96) rotate(-2deg); } 55% { transform: scale(1.04) rotate(1.5deg); } 80% { transform: scale(.99) rotate(-.5deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes nav-shield-spark { 0% { opacity: 0; transform: scale(0) rotate(-45deg); } 40% { opacity: 1; transform: scale(1.15) rotate(0); } 100% { opacity: 0; transform: scale(0) rotate(45deg); } }
+@keyframes nav-discord-pop { 0% { transform: scale(1); } 30% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes nav-discord-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-2.8px); } }
 @media (prefers-reduced-motion: reduce) {
   .nav.nav-animating .home-mark,
   .nav.nav-animating .planet-ring,
   .nav.nav-animating .planet-orbit,
   .nav.nav-animating .update-arrow,
   .nav.nav-animating .update-tray,
-  .nav.nav-animating .settings-gear { animation: none !important; }
+  .nav.nav-animating .settings-gear,
+  .nav.nav-animating .shield-mark,
+  .nav.nav-animating .shield-spark,
+  .nav.nav-animating .discord-mark,
+  .nav.nav-animating .discord-dot { animation: none !important; }
 }
 .side-foot { margin-top: auto; display: grid; gap: 8px; padding-top: 16px; }
 .pill { display: flex; align-items: center; gap: 8px; font-size: 11.5px; padding: 7px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(47, 227, 165, 0.25); }

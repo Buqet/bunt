@@ -671,7 +671,7 @@
   }
   function animateNavIcon(button) {
     var page = button.dataset.go;
-    if (page !== 'home' && page !== 'dns' && page !== 'updates' && page !== 'settings') return;
+    if (page !== 'home' && page !== 'dns' && page !== 'updates' && page !== 'settings' && page !== 'discord' && page !== 'security') return;
     if (page === 'dns') {
       var from = button.dataset.planetAngle || '-20deg';
       var to = from === '-20deg' ? '20deg' : '-20deg';
