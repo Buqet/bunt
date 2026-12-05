@@ -638,12 +638,7 @@ body.app .view { height: 100vh; overflow-y: auto; }
 
 /* beta-плашка в боковом меню */
 .beta { margin-left: auto; padding: 1px 6px; border-radius: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #ffb454; background: rgba(255, 159, 28, 0.14); border: 1px solid rgba(255, 159, 28, 0.35); line-height: 1.5; }
-.nav[aria-current="page"] .beta { position: relative; z-index: 0; }
-.nav[aria-current="page"] .beta::before,
-.nav[aria-current="page"] .beta::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 2px; height: 2px; border-radius: 50%; pointer-events: none; opacity: 0; }
-.nav[aria-current="page"] .beta::before { background: #ffe3a1; box-shadow: -4px 1px 0 #ffb454, 4px -1px 0 #ffd27a, -2px -4px 0 #fff0c2; animation: beta-sparks-rise 1.05s ease-out infinite; }
-.nav[aria-current="page"] .beta::after { background: #fff0c2; box-shadow: -3px 0 0 #ffd27a, 4px 1px 0 #ffb454, 1px -4px 0 #ffe3a1; animation: beta-sparks-rise 1.05s ease-out .52s infinite; }
-@keyframes beta-sparks-rise { 0% { opacity: 0; transform: translate3d(-1px, 1px, 0) scale(.5); } 14% { opacity: 1; } 72% { opacity: .85; } 100% { opacity: 0; transform: translate3d(2px, -18px, 0) scale(.25); } }
+
 :root.animations-disabled *,
 :root.animations-disabled *::before,
 :root.animations-disabled *::after { animation: none !important; transition: none !important; }
