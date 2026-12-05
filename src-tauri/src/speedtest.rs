@@ -5,8 +5,10 @@ use std::time::{Duration, Instant};
 const DOWNLOAD_URL: &str = "https://speed.cloudflare.com/__down";
 const UPLOAD_URL: &str = "https://speed.cloudflare.com/__up";
 const LATENCY_SAMPLES: usize = 7;
-const DOWNLOAD_SAMPLES: usize = 3;
-const UPLOAD_SAMPLES: usize = 3;
+const DOWNLOAD_SAMPLES: usize = 5;
+const UPLOAD_SAMPLES: usize = 5;
+const LATENCY_SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
+const THROUGHPUT_SAMPLE_INTERVAL: Duration = Duration::from_millis(800);
 const DOWNLOAD_BASE_BYTES: usize = 1024 * 1024;
 const DOWNLOAD_RAMP_BYTES: usize = 2 * 1024 * 1024;
 const UPLOAD_BASE_BYTES: usize = 512 * 1024;
@@ -20,14 +22,20 @@ pub struct SpeedTestResult {
     latency_ms: u32,
     latency_min_ms: u32,
     latency_max_ms: u32,
+    latency_samples_ms: Vec<f64>,
+    latency_sample_times_ms: Vec<u64>,
     download_mbps: f64,
     download_min_mbps: f64,
     download_max_mbps: f64,
     download_spread_pct: f64,
+    download_samples_mbps: Vec<f64>,
+    download_sample_times_ms: Vec<u64>,
     upload_mbps: f64,
     upload_min_mbps: f64,
     upload_max_mbps: f64,
     upload_spread_pct: f64,
+    upload_samples_mbps: Vec<f64>,
+    upload_sample_times_ms: Vec<u64>,
     downloaded_bytes: u64,
     uploaded_bytes: u64,
     duration_ms: u64,
@@ -83,9 +91,12 @@ async fn consume_limited(
     Ok(received)
 }
 
-async fn measure_latency(client: &reqwest::Client) -> Result<Vec<f64>, String> {
+async fn measure_latency(
+    client: &reqwest::Client,
+    test_started: Instant,
+) -> Result<Vec<(f64, u64)>, String> {
     let mut samples = Vec::with_capacity(LATENCY_SAMPLES);
-    for _ in 0..LATENCY_SAMPLES {
+    for index in 0..LATENCY_SAMPLES {
         let started = Instant::now();
         let response = client
             .get(format!("{DOWNLOAD_URL}?bytes=0"))
@@ -96,7 +107,13 @@ async fn measure_latency(client: &reqwest::Client) -> Result<Vec<f64>, String> {
             .error_for_status()
             .map_err(|e| format!("Ошибка сервера при измерении задержки: {e}"))?;
         consume_limited(response, 1024, "измерении задержки").await?;
-        samples.push(started.elapsed().as_secs_f64() * 1000.0);
+        samples.push((
+            started.elapsed().as_secs_f64() * 1000.0,
+            test_started.elapsed().as_millis() as u64,
+        ));
+        if index + 1 < LATENCY_SAMPLES {
+            tokio::time::sleep(LATENCY_SAMPLE_INTERVAL).await;
+        }
     }
     Ok(samples)
 }
@@ -151,12 +168,15 @@ pub async fn speed_test() -> Result<SpeedTestResult, String> {
         .build()
         .map_err(|e| format!("Не удалось подготовить проверку скорости: {e}"))?;
 
-    let latency_samples = measure_latency(&client).await?;
-    let latency_median = median(latency_samples.clone()).ok_or("Не удалось измерить задержку.")?;
+    let latency_samples = measure_latency(&client, test_started).await?;
+    let latency_values: Vec<f64> = latency_samples.iter().map(|sample| sample.0).collect();
+    let latency_sample_times_ms: Vec<u64> = latency_samples.iter().map(|sample| sample.1).collect();
+    let latency_median = median(latency_values.clone()).ok_or("Не удалось измерить задержку.")?;
     let (latency_min, latency_max) =
-        min_max(&latency_samples).ok_or("Не удалось измерить задержку.")?;
+        min_max(&latency_values).ok_or("Не удалось измерить задержку.")?;
 
     let mut download_samples: Vec<(f64, u64)> = Vec::with_capacity(DOWNLOAD_SAMPLES);
+    let mut download_sample_times_ms = Vec::with_capacity(DOWNLOAD_SAMPLES);
     for index in 0..DOWNLOAD_SAMPLES {
         let bytes = if index > 0 && download_samples[0].0 >= RAMP_THRESHOLD_MBPS {
             DOWNLOAD_RAMP_BYTES
@@ -164,9 +184,14 @@ pub async fn speed_test() -> Result<SpeedTestResult, String> {
             DOWNLOAD_BASE_BYTES
         };
         download_samples.push(measure_download(&client, bytes).await?);
+        download_sample_times_ms.push(test_started.elapsed().as_millis() as u64);
+        if index + 1 < DOWNLOAD_SAMPLES {
+            tokio::time::sleep(THROUGHPUT_SAMPLE_INTERVAL).await;
+        }
     }
 
     let mut upload_samples: Vec<(f64, u64)> = Vec::with_capacity(UPLOAD_SAMPLES);
+    let mut upload_sample_times_ms = Vec::with_capacity(UPLOAD_SAMPLES);
     for index in 0..UPLOAD_SAMPLES {
         let bytes = if index > 0 && upload_samples[0].0 >= RAMP_THRESHOLD_MBPS {
             UPLOAD_RAMP_BYTES
@@ -174,6 +199,10 @@ pub async fn speed_test() -> Result<SpeedTestResult, String> {
             UPLOAD_BASE_BYTES
         };
         upload_samples.push(measure_upload(&client, bytes).await?);
+        upload_sample_times_ms.push(test_started.elapsed().as_millis() as u64);
+        if index + 1 < UPLOAD_SAMPLES {
+            tokio::time::sleep(THROUGHPUT_SAMPLE_INTERVAL).await;
+        }
     }
 
     let download_rates: Vec<f64> = download_samples.iter().map(|sample| sample.0).collect();
@@ -187,16 +216,22 @@ pub async fn speed_test() -> Result<SpeedTestResult, String> {
         latency_ms: latency_median.round().max(0.0) as u32,
         latency_min_ms: latency_min.round().max(0.0) as u32,
         latency_max_ms: latency_max.round().max(0.0) as u32,
+        latency_samples_ms: latency_values,
+        latency_sample_times_ms,
         download_mbps: median(download_rates.clone()).ok_or("Не удалось измерить загрузку.")?,
         download_min_mbps,
         download_max_mbps,
         download_spread_pct: spread_percent(&download_rates)
             .ok_or("Не удалось оценить разброс загрузки.")?,
+        download_samples_mbps: download_rates,
+        download_sample_times_ms,
         upload_mbps: median(upload_rates.clone()).ok_or("Не удалось измерить отдачу.")?,
         upload_min_mbps,
         upload_max_mbps,
         upload_spread_pct: spread_percent(&upload_rates)
             .ok_or("Не удалось оценить разброс отдачи.")?,
+        upload_samples_mbps: upload_rates,
+        upload_sample_times_ms,
         downloaded_bytes: download_samples.iter().map(|sample| sample.1).sum(),
         uploaded_bytes: upload_samples.iter().map(|sample| sample.1).sum(),
         duration_ms: test_started.elapsed().as_millis() as u64,

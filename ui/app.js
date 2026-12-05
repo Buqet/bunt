@@ -661,16 +661,23 @@
     var button = $('#speedStart'), status = $('#speedStatus');
     if (!button || !status) return;
     var result = speedTestState.result;
-    var activity = $('#speedActivity'), details = $('#speedDetails');
+    var activity = $('#speedActivity'), details = $('#speedDetails'), chart = $('#speedChart');
+    var chartHint = $('#speedChartHint');
     button.disabled = speedTestState.running;
     button.setAttribute('aria-busy', String(speedTestState.running));
     button.classList.toggle('is-running', speedTestState.running);
     if (activity) activity.hidden = !speedTestState.running;
     if (details) details.hidden = !result;
+    if (chartHint) chartHint.hidden = !result;
+    if (chart && !result) chart.hidden = true;
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.disabled = !result;
+    });
     var label = $('#speedStartLabel');
     if (label) label.textContent = speedTestState.running ? 'Проверяем…' : result ? 'Ещё раз' : 'Старт';
     status.textContent = speedTestState.error || (speedTestState.running
-      ? 'Проверяем задержку, затем загрузку и отдачу…'
+      ? 'Проверяем задержку, загрузку и отдачу серией проб. Обычно это занимает около 8–15 секунд…'
       : result ? 'Готово. Показаны медианы повторных замеров.' : 'Нажмите «Старт», чтобы начать проверку.');
     var latency = $('#speedLatency'), download = $('#speedDownload'), upload = $('#speedUpload');
     if (latency) latency.textContent = result ? String(Math.round(result.latency_ms)) : '—';
@@ -685,6 +692,27 @@
       var element = $(id);
       if (element) element.textContent = text;
     }
+    function setQuality(cardId, qualityId, kind, rawValue) {
+      var card = $('#' + cardId), labelElement = $('#' + qualityId);
+      if (!card || !labelElement) return;
+      ['quality-poor', 'quality-average', 'quality-good', 'quality-excellent'].forEach(function (name) { card.classList.remove(name); });
+      if (!result) { labelElement.textContent = '—'; return; }
+      var n = Number(rawValue), level, text;
+      if (!isFinite(n)) { labelElement.textContent = '—'; return; }
+      if (kind === 'latency') {
+        level = n <= 20 ? 'excellent' : n <= 50 ? 'good' : n <= 100 ? 'average' : 'poor';
+      } else if (kind === 'download') {
+        level = n >= 100 ? 'excellent' : n >= 25 ? 'good' : n >= 5 ? 'average' : 'poor';
+      } else {
+        level = n >= 20 ? 'excellent' : n >= 5 ? 'good' : n >= 1 ? 'average' : 'poor';
+      }
+      text = level === 'excellent' ? 'Отлично' : level === 'good' ? 'Хорошо' : level === 'average' ? 'Средне' : 'Плохо';
+      card.classList.add('quality-' + level);
+      labelElement.textContent = text;
+    }
+    setQuality('speedLatencyCard', 'speedLatencyQuality', 'latency', result && result.latency_ms);
+    setQuality('speedDownloadCard', 'speedDownloadQuality', 'download', result && result.download_mbps);
+    setQuality('speedUploadCard', 'speedUploadQuality', 'upload', result && result.upload_mbps);
     setText('#speedLatencyRange', result ? value(result.latency_min_ms, 0) + '–' + value(result.latency_max_ms, 0) + ' мс' : '—');
     setText('#speedDownloadRange', result ? value(result.download_min_mbps, 1) + '–' + value(result.download_max_mbps, 1) + ' Мбит/с' : '—');
     setText('#speedDownloadSpread', result ? value(result.download_spread_pct, 1) + '%' : '—');
@@ -718,6 +746,112 @@
     } else {
       setText('#speedTraffic', '—');
     }
+
+    var componentList = $('#speedComponentsList');
+    if (componentList && result) {
+      var components = speedTestState.enabledComponents || [];
+      componentList.innerHTML = components.length
+        ? components.map(function (name) { return '<li>' + esc(name) + '</li>'; }).join('')
+        : '<li class="is-empty">По данным Бунта, сетевые компоненты выключены</li>';
+    }
+
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.setAttribute('aria-expanded', String(!!(chart && !chart.hidden && speedTestState.chartMetric && card.dataset.arg === speedTestState.chartMetric)));
+    });
+  }
+
+  function speedProfileName(profiles, id) {
+    if (!id || !profiles) return '';
+    for (var i = 0; i < profiles.length; i++) {
+      if (profiles[i].id === id) return profiles[i].name || profiles[i].label || profiles[i].address || '';
+    }
+    return '';
+  }
+
+  function speedComponentsSnapshot() {
+    var items = [];
+    if (S.on.discord) items.push('Zapret для Discord и YouTube');
+    if (S.on.telegram) items.push('Zapret для Telegram');
+    if (S.on.fptn) items.push('FPTN');
+    if (S.on.vless) items.push('VLESS' + (speedProfileName(S.v.profiles, S.v.config.active) ? ' · ' + speedProfileName(S.v.profiles, S.v.config.active) : ''));
+    if (S.on.proxy) items.push('Proxy' + (speedProfileName(S.p.profiles, S.p.config.active) ? ' · ' + speedProfileName(S.p.profiles, S.p.config.active) : ''));
+    if (S.on.wg) items.push('WireGuard / AmneziaWG' + (S.w.tunnel ? ' · ' + S.w.tunnel : speedProfileName(S.w.profiles, S.w.config.active) ? ' · ' + speedProfileName(S.w.profiles, S.w.config.active) : ''));
+    if (S.dn && S.dn.config && S.dn.config.doh) items.push('DNS-over-HTTPS (DoH)');
+    if (typeof dnOn === 'function' && dnOn()) {
+      var dnsId = S.dn.config.last || '';
+      var dnsPreset = (S.dn.presets || []).filter(function (preset) { return preset.id === dnsId; })[0];
+      items.push('Выбранный DNS' + (dnsPreset ? ' · ' + (dnsPreset.name || dnsPreset.label || dnsPreset.id) : dnsId === 'custom' ? ' · пользовательский' : ''));
+    }
+    return items;
+  }
+
+  function openSpeedChart(metric) {
+    var result = speedTestState.result;
+    var chart = $('#speedChart'), canvas = $('#speedChartCanvas');
+    if (!result || !chart || !canvas) return;
+    var config = {
+      latency: { title: 'Задержка', values: result.latency_samples_ms, times: result.latency_sample_times_ms, unit: 'мс', median: result.latency_ms, decimals: 0 },
+      download: { title: 'Скорость загрузки', values: result.download_samples_mbps, times: result.download_sample_times_ms, unit: 'Мбит/с', median: result.download_mbps, decimals: 1 },
+      upload: { title: 'Скорость отдачи', values: result.upload_samples_mbps, times: result.upload_sample_times_ms, unit: 'Мбит/с', median: result.upload_mbps, decimals: 1 }
+    }[metric];
+    if (!config) return;
+    var values = (config.values || []).map(Number).filter(function (n) { return isFinite(n); });
+    if (!values.length) return;
+    var times = config.times || [], width = 640, height = 280, left = 56, right = 18, top = 20, bottom = 48;
+    var plotWidth = width - left - right, plotHeight = height - top - bottom;
+    var low = Math.min.apply(Math, values), high = Math.max.apply(Math, values);
+    var padding = (high - low) * 0.18 || Math.max(Math.abs(high) * 0.15, 1);
+    var minY = Math.max(0, low - padding), maxY = high + padding;
+    if (maxY <= minY) maxY = minY + 1;
+    function xAt(index) { return values.length < 2 ? left + plotWidth / 2 : left + index * plotWidth / (values.length - 1); }
+    function yAt(value) { return top + (maxY - value) * plotHeight / (maxY - minY); }
+    function pointTime(index) {
+      var stamp = Number(times[index]);
+      return isFinite(stamp) ? (stamp / 1000).toFixed(1) + 'с' : String(index + 1);
+    }
+    var svg = '<svg class="speed-chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="График изменения: ' + config.title + '"><title>' + config.title + ' по отдельным пробам</title>';
+    svg += '<text class="speed-chart-label" x="' + left + '" y="12">' + config.unit + '</text>';
+    for (var tick = 0; tick <= 4; tick++) {
+      var y = top + tick * plotHeight / 4, tickValue = maxY - tick * (maxY - minY) / 4;
+      svg += '<line class="speed-chart-grid" x1="' + left + '" y1="' + y.toFixed(1) + '" x2="' + (width - right) + '" y2="' + y.toFixed(1) + '"></line>';
+      svg += '<text class="speed-chart-label" x="' + (left - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + tickValue.toFixed(config.decimals) + '</text>';
+    }
+    svg += '<line class="speed-chart-axis" x1="' + left + '" y1="' + top + '" x2="' + left + '" y2="' + (top + plotHeight) + '"></line>';
+    svg += '<line class="speed-chart-axis" x1="' + left + '" y1="' + (top + plotHeight) + '" x2="' + (width - right) + '" y2="' + (top + plotHeight) + '"></line>';
+    var medianValue = Number(config.median);
+    if (isFinite(medianValue)) {
+      var medianY = yAt(medianValue);
+      svg += '<line class="speed-chart-median" x1="' + left + '" y1="' + medianY.toFixed(1) + '" x2="' + (width - right) + '" y2="' + medianY.toFixed(1) + '"></line>';
+    }
+    var points = values.map(function (v, index) { return xAt(index).toFixed(1) + ',' + yAt(v).toFixed(1); }).join(' ');
+    svg += '<polyline class="speed-chart-line" points="' + points + '"></polyline>';
+    values.forEach(function (v, index) {
+      var x = xAt(index), y = yAt(v);
+      svg += '<circle class="speed-chart-point" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"><title>Проба ' + (index + 1) + ': ' + v.toFixed(config.decimals) + ' ' + config.unit + '</title></circle>';
+      svg += '<text class="speed-chart-label" x="' + x.toFixed(1) + '" y="' + (top + plotHeight + 18) + '" text-anchor="middle">' + pointTime(index) + '</text>';
+    });
+    svg += '<text class="speed-chart-label" x="' + (left + plotWidth / 2) + '" y="' + (height - 5) + '" text-anchor="middle">Время от начала теста · секунды</text></svg>';
+    canvas.innerHTML = svg;
+    $('#speedChartTitle').textContent = config.title + ' по пробам';
+    $('#speedChartCaption').textContent = 'Показаны ' + values.length + ' отдельные пробы; пунктиром отмечена итоговая медиана ' + Number(config.median).toFixed(config.decimals) + ' ' + config.unit + '. Нажмите на другую карточку, чтобы сменить график.';
+    chart.className = 'speed-chart chart-' + metric;
+    chart.hidden = false;
+    speedTestState.chartMetric = metric;
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.setAttribute('aria-expanded', String(card.dataset.arg === metric));
+    });
+  }
+
+  function closeSpeedChart() {
+    var chart = $('#speedChart');
+    if (chart) chart.hidden = true;
+    speedTestState.chartMetric = null;
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.setAttribute('aria-expanded', 'false');
+    });
   }
 
   function runSpeedTest() {
@@ -730,6 +864,10 @@
     speedTestState.running = true;
     speedTestState.result = null;
     speedTestState.error = '';
+    speedTestState.enabledComponents = speedComponentsSnapshot();
+    speedTestState.chartMetric = null;
+    var chart = $('#speedChart');
+    if (chart) chart.hidden = true;
     renderSpeedTest();
     T.core.invoke('speed_test').then(function (result) {
       speedTestState.result = result;
@@ -2703,6 +2841,7 @@
     pickWg: function () { $('#wgFile').click(); },
     dToggle: function () { dToggle(); }, dApply: function (a) { dApply(a); }, dApplyCustom: function () { dApply('custom'); }, dReset: function (a) { dReset(a); }, dPing: dPing, dAd: function (a) { dAd(a); },
     speedTest: runSpeedTest,
+    speedChart: function (a) { openSpeedChart(a); }, speedChartClose: closeSpeedChart,
     vpnSwitch: function (a) { vpnSwitch(a); },
     wPaste: function () { S.w.paste = !S.w.paste; renderAll(); },
     wImportText: wImportText, wRepair: wRepair, wLog: wLog,
