@@ -118,7 +118,17 @@
                 <h1>Zapret для Discord и YouTube</h1>
                 <p class="sub">Один раздел вместо bat-файлов и service.bat. Стратегии и обновления берутся из репозитория Flowseal.</p>
               </div>
-              <div class="head-sw"><span class="state" data-state="discord"></span><button class="sw" role="switch" data-svc="discord" aria-label="Zapret для Discord и YouTube"></button></div>
+              <div class="head-sw with-core-selector">
+                <div class="core-version-picker">
+                  <label for="zapretCoreVersion">Версия ядра</label>
+                  <select class="field core-version-select" id="zapretCoreVersion" aria-label="Версия ядра Zapret" title="Макет: выбор не меняет установленное ядро">
+                    <option value="demo-1.8.5" selected>v1.8.5 · текущая</option>
+                    <option value="demo-1.8.4">v1.8.4</option>
+                    <option value="demo-1.8.3">v1.8.3</option>
+                  </select>
+                </div>
+                <span class="state" data-state="discord"></span><button class="sw" role="switch" data-svc="discord" aria-label="Zapret для Discord и YouTube"></button>
+              </div>
             </div>
             <div class="panel install" id="inst-discord" hidden>
               <span class="badge b-discord" id="instBadge-discord"></span>

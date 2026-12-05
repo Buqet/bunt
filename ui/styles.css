@@ -122,6 +122,11 @@ h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: bala
 .chip strong { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .chip .good { color: var(--accent); }
 .head-sw { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; }
+.head-sw.with-core-selector { gap: 10px; flex-wrap: wrap; }
+.core-version-picker { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.core-version-picker label { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.core-version-select { width: 158px; height: 30px; padding: 0 8px; font-size: 12px; }
+@media (max-width: 560px) { .head-sw.with-core-selector { width: 100%; justify-content: space-between; } .core-version-picker { flex: 1 1 100%; } .core-version-select { width: auto; flex: 1; } }
 
 .sw { width: 40px; height: 22px; border-radius: 11px; border: 0; background: #26384a; position: relative; cursor: pointer; flex: none; padding: 0; transition: background 0.18s; }
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #9db0c1; transition: transform 0.18s, background 0.18s; }
