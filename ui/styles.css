@@ -159,6 +159,20 @@ h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: bala
 .stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
 .panel h3 { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.speed-check { display: grid; justify-items: center; gap: 22px; padding: 28px; }
+.speed-start-wrap { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.speed-start { width: 156px; height: 156px; border: 1px solid rgba(47, 227, 165, 0.45); border-radius: 50%; background: radial-gradient(circle at 35% 25%, rgba(47, 227, 165, 0.16), var(--panel) 70%); box-shadow: 0 0 0 8px rgba(47, 227, 165, 0.08), inset 0 0 24px rgba(47, 227, 165, 0.08); color: var(--accent); cursor: pointer; display: grid; place-items: center; font: inherit; font-size: 20px; font-weight: 600; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.speed-start:hover:not(:disabled) { transform: scale(1.03); box-shadow: 0 0 0 10px rgba(47, 227, 165, 0.11), inset 0 0 28px rgba(47, 227, 165, 0.12); }
+.speed-start:disabled { cursor: wait; opacity: 0.72; }
+.speed-start.is-running { box-shadow: 0 0 0 10px rgba(47, 227, 165, 0.11), inset 0 0 30px rgba(47, 227, 165, 0.16); }
+.speed-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.speed-metric { display: grid; gap: 4px; min-width: 0; padding: 14px 10px; text-align: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.speed-metric span { color: var(--muted); font-size: 12px; }
+.speed-metric strong { color: var(--fg); font-size: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.speed-metric small { color: var(--faint); font-size: 11px; }
+.speed-note { max-width: 720px; text-align: center; line-height: 1.5; }
+@media (max-width: 600px) { .speed-check { padding: 20px 14px; } .speed-metrics { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .speed-start { transition: none; } }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .panel-head h3 { margin: 0; }
 .mt { margin-top: 14px; }
