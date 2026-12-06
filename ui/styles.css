@@ -504,6 +504,9 @@ body.app,
 body.app .stage,
 body.app .desk,
 body.app .window { border-radius: 0; }
+html.app-shell body.app .stage { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; margin: 0; }
+html.app-shell body.app .window { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-height: none; }
+html.app-shell body.app.custom-titlebar .shell { height: calc(100% - 38px); }
 
 /* ссылки в «О программе», вкладка обновлений, заметки о релизе */
 .links .link { background: none; border: 0; padding: 0; color: var(--info); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
