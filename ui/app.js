@@ -30,26 +30,11 @@
   /* внутри Tauri доступны настоящие команды, в обычном браузере остаётся макет */
   var T = window.__TAURI__;
   var inTauri = !!(T && T.core && T.core.invoke);
-  var appWindow = inTauri && T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
-  function syncWindowMaximized() {
-    var btn = $('#wc');
-    if (!btn || !appWindow || !appWindow.isMaximized) return;
-    appWindow.isMaximized().then(function (max) {
-      btn.classList.toggle('is-max', max);
-      btn.setAttribute('aria-label', max ? 'Восстановить' : 'Развернуть');
-    }).catch(function () {});
-  }
-  var windowControl = $('#wc');
-  if (windowControl) {
-    windowControl.addEventListener('click', function () {
-      if (appWindow && appWindow.toggleMaximize) appWindow.toggleMaximize().then(syncWindowMaximized).catch(failToast);
-      else toast('В настоящем приложении окно развернётся.');
-    });
-    if (appWindow && appWindow.onResized) appWindow.onResized(syncWindowMaximized).catch(function () {});
-    syncWindowMaximized();
-  }
   var appMode = inTauri || /[?&]app\b/.test(location.search);
-  if (appMode) document.body.classList.add('app');
+  if (appMode) {
+    document.body.classList.add('app');
+    document.documentElement.classList.add('app-shell');
+  }
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
   var PAGES = ['home', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'security', 'updates', 'settings'];

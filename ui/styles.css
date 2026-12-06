@@ -112,11 +112,6 @@ button { font: inherit; color: inherit; }
 .wc.close:hover { background: var(--bad); color: #fff; }
 .wc .x { transform-box: view-box; transform-origin: 12px 12px; transition: transform .25s cubic-bezier(.2,.8,.3,1); }
 .wc.close:hover .x { transform: rotate(90deg) scale(1.12); transition: transform .35s cubic-bezier(.3,1.5,.5,1); }
-.wc .fr { transform-box: view-box; transform-origin: 6px 18px; vector-effect: non-scaling-stroke; transition: transform .4s cubic-bezier(.3,1.5,.5,1); }
-.wc .bk { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .3s ease .08s, opacity .01s linear .08s; }
-.wc.is-max .fr { transform: scale(.75); }
-.wc.is-max .bk { stroke-dashoffset: 0; opacity: 1; }
-.wc:not(.is-max) .bk { transition: stroke-dashoffset .2s ease, opacity .01s linear .2s; }
 .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 680px; }
 .side { padding: 14px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; background: #08111a; }
 .side nav { display: grid; gap: 3px; }
@@ -444,11 +439,13 @@ section[data-soon] > :not(.soon) { display: none !important; }
 
 /* --- сброс, который в превью добавляла платформа --- */
 html, body { margin: 0; }
+html.app-shell,
+html.app-shell body { background: var(--win); }
 [hidden] { display: none !important; }
 .strong { font-weight: 600; }
 
 /* --- режим окна приложения: само окно и есть приложение, без рамки-макета --- */
-body.app { padding: 0; background: var(--win); background-image: none; }
+body.app { min-width: 100vw; min-height: 100vh; overflow: hidden; padding: 0; background: var(--win); background-image: none; }
 body.app .stage { max-width: none; gap: 0; }
 body.app .bar, body.app .tray-wrap { display: none; }
 body.app:not(.custom-titlebar) .titlebar { display: none; }
@@ -459,6 +456,10 @@ body.app.custom-titlebar .window { height: 100vh; min-height: 0; }
 body.app.custom-titlebar .shell { height: calc(100vh - 38px); min-height: 0; }
 body.app.custom-titlebar .side,
 body.app.custom-titlebar .view { height: calc(100vh - 38px); }
+body.app .stage,
+body.app .desk,
+body.app .window { width: 100%; }
+body.app.custom-titlebar .titlebar .wctl { display: flex; }
 
 /* компонент не установлен */
 .install { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 48px 20px; border-style: dashed; border-color: var(--line-2); }
@@ -664,6 +665,10 @@ body.app .view { height: 100vh; overflow-y: auto; }
 :root.animations-disabled *,
 :root.animations-disabled *::before,
 :root.animations-disabled *::after { animation: none !important; transition: none !important; }
+:root.animations-disabled .wc,
+:root.animations-disabled .wc * { transition: background .15s, color .15s, transform .35s cubic-bezier(.3,1.5,.5,1) !important; }
+:root.animations-disabled .wc:hover .ln { animation: dip .5s cubic-bezier(.3,1.4,.5,1) 1 both !important; }
+:root.animations-disabled .wc.close:hover .x { transform: rotate(90deg) scale(1.12) !important; }
 
 /* оранжевая плашка с инструкцией */
 .notice { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; margin-bottom: 16px; }
