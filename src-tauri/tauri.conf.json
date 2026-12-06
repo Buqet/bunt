@@ -12,8 +12,8 @@
       {
         "label": "main",
         "title": "Бунт",
-        "width": 1140,
-        "height": 750,
+        "width": 1040,
+        "height": 550,
         "backgroundColor": "#0a121a",
         "resizable": false,
         "maximizable": false,
