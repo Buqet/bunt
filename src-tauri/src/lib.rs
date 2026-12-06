@@ -211,7 +211,9 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn window_set_decorations(window: WebviewWindow, decorations: bool) -> Result<(), String> {
-    window.set_decorations(decorations).map_err(|e| e.to_string())
+    window.set_decorations(decorations).map_err(|e| e.to_string())?;
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    window.set_size(size).map_err(|e| e.to_string())
 }
 
 pub fn run() {
