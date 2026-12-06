@@ -212,13 +212,13 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
 #[cfg(windows)]
 fn round_corners(window: &WebviewWindow) {
     #[link(name = "dwmapi")]
-    unsafe extern "system" {
-        fn DwmSetWindowAttribute(hwnd: mut std::ffi::c_void, attr: u32, value: const std::ffi::c_void, size: u32) -> i32;
+    extern "system" {
+        fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: &u32, size: u32) -> i32;
     }
     if let Ok(hwnd) = window.hwnd() {
         let round: u32 = 2; // DWMWCP_ROUND
         // 33 = DWMWA_WINDOW_CORNER_PREFERENCE
-        unsafe { DwmSetWindowAttribute(hwnd.0 as _, 33, (&round as *const u32).cast(), 4) };
+        unsafe { DwmSetWindowAttribute(hwnd.0 as isize, 33, &round, 4) };
     }
 }
 
