@@ -455,6 +455,10 @@ body.app:not(.custom-titlebar) .titlebar { display: none; }
 body.app .desk { display: block; }
 body.app .window { border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; }
 body.app .shell { min-height: 100vh; }
+body.app.custom-titlebar .window { height: 100vh; min-height: 0; }
+body.app.custom-titlebar .shell { height: calc(100vh - 38px); min-height: 0; }
+body.app.custom-titlebar .side,
+body.app.custom-titlebar .view { height: calc(100vh - 38px); }
 
 /* компонент не установлен */
 .install { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 48px 20px; border-style: dashed; border-color: var(--line-2); }

@@ -553,6 +553,7 @@
   function applyTitlebarStyle(style, persist) {
     style = style === 'custom' ? 'custom' : 'classic';
     S.settings.titlebar_style = style;
+    document.body.classList.toggle('custom-titlebar', style === 'custom');
     document.documentElement.classList.toggle('custom-titlebar', style === 'custom');
     if (inTauri) {
       T.core.invoke('window_set_decorations', { decorations: style === 'classic' }).catch(function (e) { toast(String(e), 'warn'); });
