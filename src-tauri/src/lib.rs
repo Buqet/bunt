@@ -209,10 +209,25 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|e| e.to_string())
 }
 
+#[cfg(windows)]
+fn round_corners(window: &WebviewWindow) {
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(hwnd: mut std::ffi::c_void, attr: u32, value: const std::ffi::c_void, size: u32) -> i32;
+    }
+    if let Ok(hwnd) = window.hwnd() {
+        let round: u32 = 2; // DWMWCP_ROUND
+        // 33 = DWMWA_WINDOW_CORNER_PREFERENCE
+        unsafe { DwmSetWindowAttribute(hwnd.0 as _, 33, (&round as *const u32).cast(), 4) };
+    }
+}
+
 #[tauri::command]
 fn window_set_decorations(window: WebviewWindow, decorations: bool) -> Result<(), String> {
     window.set_decorations(decorations).map_err(|e| e.to_string())?;
     window.set_shadow(decorations).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    round_corners(&window);
     let size = window.inner_size().map_err(|e| e.to_string())?;
     window.set_size(size).map_err(|e| e.to_string())
 }
