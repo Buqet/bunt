@@ -45,7 +45,8 @@
   }
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
-  var PAGES = ['home', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'security', 'updates', 'settings'];
+  var PAGES = ['home', 'modules', 'journal', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'security', 'updates', 'settings'];
+  var MODULE_PAGES = ['discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn'];
   var SUFFIX = ['', 'ALT'];
   for (var q = 2; q <= 13; q++) SUFFIX.push('ALT' + q);
   SUFFIX = SUFFIX.concat(['EXP', 'FAKE TLS AUTO', 'FAKE TLS AUTO ALT', 'FAKE TLS AUTO ALT2', 'FAKE TLS AUTO ALT3', 'SIMPLE FAKE', 'SIMPLE FAKE ALT', 'SIMPLE FAKE ALT2']);
@@ -174,7 +175,7 @@
       proxy: function () { var p = S.p.profiles.filter(function (x) { return x.id === S.p.config.active; })[0]; return [['Прокси', p ? p.name : 'Не выбран'], ['Режим', S.p.config.mode === 'proxy' ? 'Системный прокси' : 'TUN']]; },
       wg: function () { var a = S.w.config.active, p = S.w.profiles.filter(function (x) { return x.name === a; })[0]; return [['Профиль', a || 'Не выбран'], ['Тип', p ? (p.awg ? 'AmneziaWG' : 'WireGuard') : '–']]; }
     };
-    var host = $('#cards');
+    var host = $('#moduleCards');
     if (!host) return;
     host.innerHTML = IDS.map(function (id) {
       var on = S.on[id], s = SVC[id], ni = !SOON[id] && !installed(id);
@@ -187,7 +188,7 @@
         '<span class="who"><span class="card-name">' + s.name + '</span><span class="state ' + (on ? 'on' : '') + '">' + (on ? '<i class="dot"></i>Активен' : 'Отключен') + '</span></span></button>' +
         '<button class="sw" role="switch" data-svc="' + id + '" aria-label="' + s.name + '"></button></div>' +
         '<div class="meta">' + meta[id]().map(function (r) { return '<div>' + r[0] + ': <b>' + esc(r[1]) + '</b></div>'; }).join('') + '</div></article>';
-    }).join('');
+    }).join('') + '<article class="card"><div class="card-top"><button class="card-open" data-go="dns"><span class="badge b-dns">' + ico('globe') + '</span><span class="who"><span class="card-name">DNS</span><span class="state">Настройка DNS-серверов</span></span></button></div><div class="meta"><div>Выбор DNS и параметры защиты от утечек</div></div></article>';
   }
 
   function renderHeads() {
@@ -826,7 +827,8 @@
     if (page === 'discord') refreshDiscordExtras();
     if (page === 'telegram') refreshTgExtras(); else stopQr();
     $$('[data-page]').forEach(function (s) { s.hidden = s.dataset.page !== page; });
-    $$('.nav').forEach(function (n) { if (n.dataset.go === page) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+    var activeNavPage = MODULE_PAGES.indexOf(page) >= 0 ? 'modules' : page;
+    $$('.nav').forEach(function (n) { if (n.dataset.go === activeNavPage) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
     try { history.replaceState(null, '', '#' + page); } catch (e) { /* без адреса */ }
   }
 
