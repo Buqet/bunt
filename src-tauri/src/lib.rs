@@ -24,7 +24,7 @@ use std::sync::Mutex;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager,
+    AppHandle, Emitter, Manager, WebviewWindow,
 };
 use tauri_plugin_updater::UpdaterExt;
 
@@ -199,6 +199,21 @@ fn tray_set_discord(state: tauri::State<'_, TrayItems>, on: bool) {
     }
 }
 
+#[tauri::command]
+fn window_minimize(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_close(window: WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_set_decorations(window: WebviewWindow, decorations: bool) -> Result<(), String> {
+    window.set_decorations(decorations).map_err(|e| e.to_string())
+}
+
 pub fn run() {
     // Служебный запуск из установщика: пересоздать задачу автозапуска и выйти
     if settings::restore_task_from_args() {
@@ -235,6 +250,9 @@ pub fn run() {
             settings::is_admin,
             settings::relaunch_as_admin,
             tray_set_discord,
+            window_minimize,
+            window_close,
+            window_set_decorations,
             zapret::zapret_strategies,
             zapret::zapret_start,
             zapret::zapret_stop,

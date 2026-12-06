@@ -30,6 +30,24 @@
   /* внутри Tauri доступны настоящие команды, в обычном браузере остаётся макет */
   var T = window.__TAURI__;
   var inTauri = !!(T && T.core && T.core.invoke);
+  var appWindow = inTauri && T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
+  function syncWindowMaximized() {
+    var btn = $('#wc');
+    if (!btn || !appWindow || !appWindow.isMaximized) return;
+    appWindow.isMaximized().then(function (max) {
+      btn.classList.toggle('is-max', max);
+      btn.setAttribute('aria-label', max ? 'Восстановить' : 'Развернуть');
+    }).catch(function () {});
+  }
+  var windowControl = $('#wc');
+  if (windowControl) {
+    windowControl.addEventListener('click', function () {
+      if (appWindow && appWindow.toggleMaximize) appWindow.toggleMaximize().then(syncWindowMaximized).catch(failToast);
+      else toast('В настоящем приложении окно развернётся.');
+    });
+    if (appWindow && appWindow.onResized) appWindow.onResized(syncWindowMaximized).catch(function () {});
+    syncWindowMaximized();
+  }
   var appMode = inTauri || /[?&]app\b/.test(location.search);
   if (appMode) document.body.classList.add('app');
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
@@ -104,10 +122,11 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic' }
   };
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
+    try { if (localStorage.getItem('bunt-titlebar-style') === 'custom') S.settings.titlebar_style = 'custom'; } catch (_) {}
   }
   if (!inTauri) {   /* в обычном браузере показываем примерные серверы */
     S.fptn.tokenSet = true; S.fptn.hint = 'fptnb…demo';
@@ -530,6 +549,17 @@
   function openUrl(u) {
     if (inTauri) T.core.invoke('open_url', { url: u }).catch(function (e) { toast(String(e), 'warn'); });
     else window.open(u, '_blank', 'noopener');
+  }
+  function applyTitlebarStyle(style, persist) {
+    style = style === 'custom' ? 'custom' : 'classic';
+    S.settings.titlebar_style = style;
+    document.documentElement.classList.toggle('custom-titlebar', style === 'custom');
+    if (inTauri) {
+      T.core.invoke('window_set_decorations', { decorations: style === 'classic' }).catch(function (e) { toast(String(e), 'warn'); });
+    } else {
+      try { localStorage.setItem('bunt-titlebar-style', style); } catch (_) {}
+    }
+    if (persist) saveSettings();
   }
   /* настройки сохраняются сразу при переключении */
   function saveSettings() {
@@ -2630,6 +2660,12 @@
     reinstallDo: reinstallDo,
     uninstallAsk: uninstallAsk,
     uninstallDo: uninstallDo,
+    windowMinimize: function () {
+      if (inTauri) T.core.invoke('window_minimize').catch(failToast); else toast('В настоящем приложении окно свернётся.');
+    },
+    windowClose: function () {
+      if (inTauri) T.core.invoke('window_close').catch(failToast); else toast('В настоящем приложении окно закроется.');
+    },
     exitApp: function () { toast('В настоящем приложении здесь закроется Бунт.'); },
     stub: function (a) { toast(a || 'Скоро'); },
     toggleTray: function () {
@@ -2753,6 +2789,7 @@
     var el = e.target;
     if (el.id === 'themeSelect') { applyTheme(el.value, true); return; }
     if (el.dataset && el.dataset.bind) {
+      if (el.dataset.bind === 'settings.titlebar_style') { applyTitlebarStyle(el.value, true); renderAll(); return; }
       set(el.dataset.bind, el.value); renderAll();
       var bn = el.dataset.bind;
       if (bn.indexOf('tgc.') === 0) { tgAuto(); return; }
@@ -2932,7 +2969,7 @@
     });
     T.event.listen('update-installing', function () { toast('Устанавливаем обновление. Бунт перезапустится.'); });
     T.event.listen('navigate', function (e) { go(String(e.payload)); });
-    T.core.invoke('settings_get').then(function (s) { S.settings = s; }).catch(function () {}).then(function () {
+    T.core.invoke('settings_get').then(function (s) { S.settings = s; applyTitlebarStyle(s.titlebar_style, false); }).catch(function () {}).then(function () {
       startPending = false;
       sync();
       renderAutostart();

@@ -98,8 +98,25 @@ button { font: inherit; color: inherit; }
 .titlebar { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: #080f16; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .titlebar .ttl { display: flex; align-items: center; gap: 8px; }
 .titlebar .ttl .ic { width: 15px; height: 15px; color: var(--accent); }
-.wctl { display: flex; gap: 14px; color: var(--muted); }
-.wctl .ic { width: 14px; height: 14px; }
+.wctl { display: flex; align-items: center; height: 100%; color: var(--muted); }
+.wc { width: 46px; height: 32px; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background .15s, color .15s; }
+.wc:hover { background: var(--panel-2); color: var(--fg); }
+.wc svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.wc .ln { transform-origin: 12px 12px; transform-box: view-box; }
+.wc:hover .ln { animation: dip .5s cubic-bezier(.3,1.4,.5,1) 1 both; }
+@keyframes dip {
+  0% { transform: translateY(0) scaleX(1); }
+  40% { transform: translateY(4px) scaleX(1.18); }
+  100% { transform: translateY(2px) scaleX(1); }
+}
+.wc.close:hover { background: var(--bad); color: #fff; }
+.wc .x { transform-box: view-box; transform-origin: 12px 12px; transition: transform .25s cubic-bezier(.2,.8,.3,1); }
+.wc.close:hover .x { transform: rotate(90deg) scale(1.12); transition: transform .35s cubic-bezier(.3,1.5,.5,1); }
+.wc .fr { transform-box: view-box; transform-origin: 6px 18px; vector-effect: non-scaling-stroke; transition: transform .4s cubic-bezier(.3,1.5,.5,1); }
+.wc .bk { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .3s ease .08s, opacity .01s linear .08s; }
+.wc.is-max .fr { transform: scale(.75); }
+.wc.is-max .bk { stroke-dashoffset: 0; opacity: 1; }
+.wc:not(.is-max) .bk { transition: stroke-dashoffset .2s ease, opacity .01s linear .2s; }
 .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 680px; }
 .side { padding: 14px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; background: #08111a; }
 .side nav { display: grid; gap: 3px; }
@@ -433,7 +450,8 @@ html, body { margin: 0; }
 /* --- режим окна приложения: само окно и есть приложение, без рамки-макета --- */
 body.app { padding: 0; background: var(--win); background-image: none; }
 body.app .stage { max-width: none; gap: 0; }
-body.app .bar, body.app .tray-wrap, body.app .titlebar { display: none; }
+body.app .bar, body.app .tray-wrap { display: none; }
+body.app:not(.custom-titlebar) .titlebar { display: none; }
 body.app .desk { display: block; }
 body.app .window { border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; }
 body.app .shell { min-height: 100vh; }
