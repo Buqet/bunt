@@ -30,10 +30,18 @@
   /* внутри Tauri доступны настоящие команды, в обычном браузере остаётся макет */
   var T = window.__TAURI__;
   var inTauri = !!(T && T.core && T.core.invoke);
+  var appWindow = inTauri && T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
   var appMode = inTauri || /[?&]app\b/.test(location.search);
   if (appMode) {
     document.body.classList.add('app');
     document.documentElement.classList.add('app-shell');
+  }
+  var titlebar = document.querySelector('.titlebar');
+  if (titlebar && appWindow && appWindow.startDragging) {
+    titlebar.addEventListener('pointerdown', function (event) {
+      if (event.button !== 0 || event.target.closest('.wctl')) return;
+      appWindow.startDragging().catch(function () {});
+    });
   }
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
