@@ -508,6 +508,14 @@ html.app-shell body.app .stage { position: fixed; inset: 0; width: 100vw; height
 html.app-shell body.app .window { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-height: none; }
 html.app-shell body.app.custom-titlebar .shell { height: calc(100% - 38px); }
 
+/* Управление окном должно оставаться отзывчивым даже при системном reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .wc,
+  .wc svg * { transition: background .15s, color .15s, transform .25s cubic-bezier(.2,.8,.3,1) !important; }
+  .wc.close:hover .x { transition: background .15s, color .15s, transform .35s cubic-bezier(.3,1.5,.5,1) !important; }
+  .wc:hover .ln { animation: dip .5s cubic-bezier(.3,1.4,.5,1) 1 both !important; }
+}
+
 /* ссылки в «О программе», вкладка обновлений, заметки о релизе */
 .links .link { background: none; border: 0; padding: 0; color: var(--info); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .links .link:hover { color: var(--accent); }
