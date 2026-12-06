@@ -211,6 +211,23 @@ h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: bala
 :root[data-theme="light"] .core-version-menu { box-shadow: 0 10px 28px rgba(31, 54, 66, 0.16); }
 @media (max-width: 560px) { .head-sw.with-core-selector { width: 100%; justify-content: space-between; } .core-version-picker { flex: 1 1 100%; } .core-version-dropdown { flex: 1; } .core-version-select { width: 100%; } }
 
+/* Общий выпадающий список: тот же внешний вид, что у выбора версии Zapret. */
+.ui-select { position: relative; display: inline-block; min-width: 0; z-index: 20; }
+.ui-select-button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 36px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel-2); color: var(--fg); padding: 0 10px; font: 13px var(--font-ui); text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.ui-select-button:hover, .ui-select-button[aria-expanded="true"] { border-color: var(--accent); }
+.ui-select-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ui-select-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-select-chevron { width: 7px; height: 7px; flex: none; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .16s ease; }
+.ui-select-button[aria-expanded="true"] .ui-select-chevron { transform: rotate(225deg) translate(-1px, -1px); }
+.ui-select-menu { position: absolute; top: calc(100% + 6px); right: 0; width: 100%; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; padding: 5px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .26); }
+.ui-select-menu[hidden] { display: none; }
+.ui-select-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--fg); padding: 6px 9px; font: 13px var(--font-ui); text-align: left; cursor: pointer; }
+.ui-select-option:hover, .ui-select-option:focus-visible { outline: none; background: var(--accent-soft); }
+.ui-select-option[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+.ui-select-option[aria-selected="true"]::after { content: "✓"; color: var(--accent); font-size: 12px; }
+.ui-select-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
+:root[data-theme="light"] .ui-select-menu { box-shadow: 0 10px 28px rgba(31, 54, 66, .16); }
+
 .sw { width: 40px; height: 22px; border-radius: 11px; border: 0; background: #26384a; position: relative; cursor: pointer; flex: none; padding: 0; transition: background 0.18s; }
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #9db0c1; transition: transform 0.18s, background 0.18s; }
 .sw[aria-checked="true"] { background: var(--accent); }

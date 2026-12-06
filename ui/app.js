@@ -678,10 +678,109 @@
     $$('[data-bind]').forEach(function (el) { if (document.activeElement !== el) el.value = get(el.dataset.bind); });
   }
 
+  function enhanceSelect(select) {
+    if (!select || select.dataset.uiSelect === 'true') return;
+    select.dataset.uiSelect = 'true';
+    var wrap = document.createElement('div');
+    wrap.className = 'ui-select';
+    wrap.style.width = select.style.width || '100%';
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    select.classList.add('ui-select-native');
+
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ui-select-button';
+    button.setAttribute('aria-haspopup', 'listbox');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-label', select.getAttribute('aria-label') || 'Выбор');
+    var label = document.createElement('span');
+    label.className = 'ui-select-label';
+    var chevron = document.createElement('span');
+    chevron.className = 'ui-select-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    button.appendChild(label);
+    button.appendChild(chevron);
+    wrap.appendChild(button);
+
+    var menu = document.createElement('div');
+    menu.className = 'ui-select-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+    wrap.appendChild(menu);
+
+    var setOpen = function (open, focusOption) {
+      menu.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+      if (open && focusOption) {
+        var active = menu.querySelector('[aria-selected="true"]') || menu.querySelector('.ui-select-option:not([aria-disabled="true"])');
+        if (active) active.focus();
+      }
+    };
+    var rebuild = function () {
+      menu.innerHTML = '';
+      Array.prototype.forEach.call(select.options, function (option, index) {
+        var item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'ui-select-option';
+        item.textContent = option.textContent;
+        item.dataset.value = option.value;
+        item.dataset.index = String(index);
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(option.selected));
+        if (option.disabled) {
+          item.disabled = true;
+          item.setAttribute('aria-disabled', 'true');
+        }
+        menu.appendChild(item);
+      });
+    };
+    var syncLabel = function () {
+      var option = select.options[select.selectedIndex];
+      label.textContent = option ? option.textContent : '';
+      rebuild();
+      button.disabled = select.disabled;
+    };
+    button.addEventListener('click', function () { setOpen(menu.hidden, menu.hidden); });
+    button.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true, true); }
+      else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(menu.hidden, menu.hidden); }
+    });
+    menu.addEventListener('click', function (event) {
+      var item = event.target.closest('.ui-select-option');
+      if (!item || item.disabled) return;
+      select.value = item.dataset.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      syncLabel();
+      setOpen(false, false);
+      button.focus();
+    });
+    menu.addEventListener('keydown', function (event) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll('.ui-select-option:not([disabled])'));
+      var index = items.indexOf(event.target);
+      if (event.key === 'Escape') { event.preventDefault(); setOpen(false, false); button.focus(); return; }
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.target.click(); return; }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        var next = event.key === 'ArrowDown' ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
+        items[next].focus();
+      }
+    });
+    document.addEventListener('pointerdown', function (event) {
+      if (!wrap.contains(event.target)) setOpen(false, false);
+    });
+    rebuild();
+    syncLabel();
+  }
+
+  function enhanceSelects() {
+    $$('select.field:not([data-ui-select="true"])').forEach(enhanceSelect);
+  }
+
   function renderAll() {
     renderSide(); renderCards(); renderTray(); renderHeads(); renderLog();
     renderInstall(); renderDiscord(); renderTelegram(); renderFptn(); renderWg(); renderDn(); renderVless(); renderProxy();
-    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); syncTray();
+    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); enhanceSelects(); syncTray();
   }
 
   /* жёлтая подсветка пункта настроек: гаснет по таймеру или как только пользователь нажал на пункт */
