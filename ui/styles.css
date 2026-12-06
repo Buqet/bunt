@@ -458,7 +458,7 @@ body.app .shell { min-height: 100vh; }
 body.app.custom-titlebar .window { height: 100vh; min-height: 0; }
 body.app.custom-titlebar .shell { height: calc(100vh - 38px); min-height: 0; }
 body.app.custom-titlebar .side,
-body.app.custom-titlebar .view { height: calc(100vh - 38px); }
+body.app.custom-titlebar .view { height: 100%; min-height: 0; }
 body.app .stage,
 body.app .desk,
 body.app .window { width: 100%; }
