@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Бунт</title>
 <link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="styles.css?v=ui-redesign-3">
+<link rel="stylesheet" href="styles.css?v=ui-redesign-5">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -72,19 +72,21 @@
       <div class="shell">
         <aside class="side">
           <nav class="primary-nav" aria-label="Основные разделы">
-            <button class="nav" data-go="home"><svg class="ic"><use href="#i-home"/></svg><span>Главная</span></button>
-            <button class="nav" data-go="modules"><svg class="ic"><use href="#i-modules"/></svg><span>Модули</span></button>
+            <button type="button" class="nav" data-go="home"><svg class="ic"><use href="#i-home"/></svg><span>Главная</span></button>
+            <button type="button" class="nav" data-go="modules"><svg class="ic"><use href="#i-modules"/></svg><span>Модули</span></button>
           </nav>
+          <div class="side-footer-group">
           <div class="side-bottom">
-            <button class="nav journal-nav" data-go="journal"><svg class="ic"><use href="#i-doc"/></svg><span>Журнал</span></button>
+            <button type="button" class="nav journal-nav" data-go="journal"><svg class="ic"><use href="#i-doc"/></svg><span>Журнал</span></button>
             <div class="side-icon-nav" aria-label="Инструменты">
-              <button class="nav nav-icon" data-go="security" aria-label="Безопасность" title="Безопасность"><svg class="ic"><use href="#i-shield"/></svg></button>
-              <button class="nav nav-icon" data-go="settings" aria-label="Настройки" title="Настройки"><svg class="ic"><use href="#i-sliders"/></svg></button>
+              <button type="button" class="nav nav-icon" data-go="security" aria-label="Безопасность" title="Безопасность"><svg class="ic"><use href="#i-shield"/></svg></button>
+              <button type="button" class="nav nav-icon" data-go="settings" aria-label="Настройки" title="Настройки"><svg class="ic"><use href="#i-sliders"/></svg></button>
             </div>
           </div>
           <div class="side-foot">
             <div class="pill" id="sidePill"></div>
             <div class="ver">Версия: <span data-appver>0.1.0</span></div>
+          </div>
           </div>
         </aside>
 

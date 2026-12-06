@@ -2820,6 +2820,17 @@
     if (!coreVersionPicker.contains(e.target)) setCoreVersionMenu(false, false);
   });
 
+  /* Постоянные пункты боковой панели получают прямой обработчик навигации.
+     Это не зависит от делегирования кликов динамического содержимого страницы. */
+  $$('.side [data-go]').forEach(function (button) {
+    button.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      animateNavIcon(button);
+      go(button.dataset.go);
+    });
+  });
+
   document.addEventListener('click', function (e) {
     var hl = e.target.closest('.hl-pulse');
     if (hl) hl.classList.remove('hl-pulse');
