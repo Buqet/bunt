@@ -740,10 +740,10 @@ html.app-shell body.app.custom-titlebar .view { height: 100%; min-height: 0; }
 /* Навигация: два основных раздела и компактные постоянные инструменты снизу. */
 .side { gap: 12px; }
 .side .primary-nav { display: grid; gap: 4px; }
-.side-footer-group { margin-top: auto; display: grid; gap: 6px; }
+.side-footer-group { margin-top: auto; display: grid; gap: 8px; }
 .side-bottom { margin-top: 0; display: grid; gap: 8px; }
 .side-foot { margin-top: 0; border-top: 1px solid var(--line-2); padding-top: 8px; }
-.side-icon-nav { display: flex; align-items: center; gap: 6px; padding: 0 4px; }
+.side-icon-nav { display: flex; align-items: center; gap: 6px; padding: 0; }
 .nav.nav-icon { width: 38px; min-width: 38px; height: 38px; justify-content: center; padding: 0; }
 .nav.nav-icon .ic { width: 19px; height: 19px; }
 .nav.journal-nav { width: 100%; }
@@ -773,4 +773,33 @@ html.app-shell body.app.custom-titlebar .view { height: 100%; min-height: 0; }
 @media (max-width: 520px) {
   #moduleCards { grid-template-columns: minmax(0, 1fr); }
   #moduleCards .card-top > .card-open { flex: 1 1 0; }
+}
+/* красная точка у щита: в правом верхнем углу кнопки, а не на самой иконке */
+.nav.nav-icon.alert::after { right: 4px; top: 4px; margin-top: 0; }
+
+/* Журнал: карандаш появляется при наведении, по клику пишет две строки */
+.nav[data-go="journal"] .journal-pencil { transform-box: view-box; transform: translate(18.5px, 23px) scale(.7); opacity: 0; transition: opacity .4s ease, transform .5s cubic-bezier(.2, .8, .3, 1); pointer-events: none; fill: #08111a; }
+:root[data-theme="light"] .nav[data-go="journal"] .journal-pencil { fill: #eaf0f2; }
+.nav[data-go="journal"]:hover .journal-pencil,
+.nav[data-go="journal"]:focus-visible .journal-pencil { opacity: 1; transform: translate(15.5px, 20px) scale(.85); }
+.nav[data-go="journal"] .journal-line { stroke-dasharray: 6; stroke-dashoffset: 0; }
+.nav.nav-animating[data-go="journal"] .journal-pencil { opacity: 1; transition: none; animation: nav-journal-pencil 1.15s ease-in-out 1; }
+.nav.nav-animating[data-go="journal"] .journal-line.l1 { animation: nav-journal-l1 1.15s linear 1; }
+.nav.nav-animating[data-go="journal"] .journal-line.l2 { animation: nav-journal-l2 1.15s linear 1; }
+@keyframes nav-journal-pencil {
+  0%   { transform: translate(15.5px, 20px) scale(.85); }
+  12%  { transform: translate(9px, 12.9px) scale(.85); }
+  20%  { transform: translate(11px, 12.2px) scale(.85); }
+  28%  { transform: translate(12.8px, 13px) scale(.85); }
+  40%  { transform: translate(15px, 12.6px) scale(.85); }
+  52%  { transform: translate(9px, 16.9px) scale(.85); }
+  64%  { transform: translate(11px, 16.2px) scale(.85); }
+  85%  { transform: translate(13.5px, 16.6px) scale(.85); }
+  100% { transform: translate(15.5px, 20px) scale(.85); }
+}
+@keyframes nav-journal-l1 { 0%, 12% { stroke-dashoffset: 6; } 40%, 100% { stroke-dashoffset: 0; } }
+@keyframes nav-journal-l2 { 0%, 52% { stroke-dashoffset: 6; } 85%, 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .nav.nav-animating[data-go="journal"] .journal-pencil,
+  .nav.nav-animating[data-go="journal"] .journal-line { animation-duration: .8s !important; }
 }
