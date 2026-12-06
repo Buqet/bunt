@@ -741,6 +741,7 @@ html.app-shell body.app.custom-titlebar .view { height: 100%; min-height: 0; }
 .side { gap: 12px; }
 .side .primary-nav { display: grid; gap: 4px; }
 .side-bottom { margin-top: auto; display: grid; gap: 8px; }
+.side > .side-foot { margin-top: 0; }
 .side-icon-nav { display: flex; align-items: center; gap: 6px; padding: 0 4px; }
 .nav.nav-icon { width: 38px; min-width: 38px; height: 38px; justify-content: center; padding: 0; }
 .nav.nav-icon .ic { width: 19px; height: 19px; }
