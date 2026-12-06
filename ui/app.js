@@ -2982,3 +2982,36 @@
   tick();
   setInterval(tick, 1000);
 })();
+
+
+/* Лёгкая плавная прокрутка основного окна колёсиком */
+(function () {
+  var view = document.getElementById('view');
+  if (!view) return;
+  var SPEED = 0.25; // больше = резче, меньше = плавнее
+  var target = 0, pos = 0, raf = 0;
+
+  function stop() { cancelAnimationFrame(raf); raf = 0; }
+
+  function step() {
+    // прокрутили чем-то другим (полоса, клавиши, смена раздела) — не мешаем
+    if (Math.abs(view.scrollTop - pos) > 2) { raf = 0; return; }
+    pos += (target - pos) * SPEED;
+    if (Math.abs(target - pos) < 0.5) pos = target;
+    view.scrollTop = pos;
+    raf = pos === target ? 0 : requestAnimationFrame(step);
+  }
+
+  view.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || e.deltaMode !== 0 || !e.deltaY) return;
+    // вложенные списки со своей прокруткой работают как обычно
+    for (var el = e.target; el && el !== view; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) { stop(); return; }
+    }
+    e.preventDefault();
+    if (!raf || Math.abs(view.scrollTop - pos) > 2) { stop(); target = pos = view.scrollTop; }
+    var max = view.scrollHeight - view.clientHeight;
+    target = Math.max(0, Math.min(max, target + e.deltaY));
+    if (!raf) raf = requestAnimationFrame(step);
+  }, { passive: false });
+})();
