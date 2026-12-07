@@ -1,6 +1,6 @@
 name: Отправить релиз в Discord
 
-# Ручной запуск: повторно отправить уже вышедший релиз (или проверить вебхуки)
+# Ручной запуск: повторно отправить уже вышедший релиз (или проверить вебхук)
 on:
   workflow_dispatch:
     inputs:
@@ -22,5 +22,4 @@ jobs:
           TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
           DISCORD_WEBHOOK_RELEASES: ${{ secrets.DISCORD_WEBHOOK_RELEASES }}
-          DISCORD_WEBHOOK_PATCHNOTES: ${{ secrets.DISCORD_WEBHOOK_PATCHNOTES }}
         run: bash .github/scripts/discord-notify.sh
