@@ -45,7 +45,8 @@
   }
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
-
+  var PAGES = ['home', 'modules', 'journal', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'security', 'updates', 'settings'];
+  var MODULE_PAGES = ['discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn'];
   var SUFFIX = ['', 'ALT'];
   for (var q = 2; q <= 13; q++) SUFFIX.push('ALT' + q);
   SUFFIX = SUFFIX.concat(['EXP', 'FAKE TLS AUTO', 'FAKE TLS AUTO ALT', 'FAKE TLS AUTO ALT2', 'FAKE TLS AUTO ALT3', 'SIMPLE FAKE', 'SIMPLE FAKE ALT', 'SIMPLE FAKE ALT2']);
@@ -64,7 +65,6 @@
     { id: 'video', label: 'YouTube: видео', host: 'redirector.googlevideo.com' }
   ];
   var scanning = null, flash = null, testing = false, probing = false, testRan = [], testCancel = false;
-  var speedTestState = { running: false, result: null, error: '' };
 
   var S = {
     page: 'home',
@@ -781,6 +781,7 @@
   function renderAll() {
     renderSide(); renderCards(); renderTray(); renderHeads(); renderLog();
     renderInstall(); renderDiscord(); renderTelegram(); renderFptn(); renderWg(); renderDn(); renderVless(); renderProxy();
+    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); enhanceSelects(); syncTray();
   }
 
   /* жёлтая подсветка пункта настроек: гаснет по таймеру или как только пользователь нажал на пункт */
@@ -798,7 +799,7 @@
   }
   function animateNavIcon(button) {
     var page = button.dataset.go;
-    if (page !== 'home' && page !== 'dns' && page !== 'updates' && page !== 'settings' && page !== 'discord' && page !== 'security') return;
+    if (page !== 'home' && page !== 'dns' && page !== 'updates' && page !== 'settings' && page !== 'discord' && page !== 'security' && page !== 'journal') return;
     if (page === 'dns') {
       var from = button.dataset.planetAngle || '-20deg';
       var to = from === '-20deg' ? '20deg' : '-20deg';
@@ -1538,7 +1539,6 @@
     if (last === 'custom' && (d.c1 || '').trim()) { dApply('custom'); return; }
     dApply(known ? last : (d.presets[0] ? d.presets[0].id : 'cloudflare'));
   }
-
   function dDohToggle() {
     var d = S.dn, enabled = !!d.config.doh;
     function reject(message) {
@@ -1557,7 +1557,6 @@
     if (adminNeeded()) { reject(''); return; }
     dApply(p.id);
   }
-
   function dApply(id) {
     var d = S.dn;
     if (!inTauri) { toast('Смена DNS работает в приложении Бунт.', 'warn'); return; }
@@ -2765,8 +2764,6 @@
     vSubAdd: vSubAdd, vSubRefresh: function (a) { vSubRefresh(a); }, vSubRemove: function (a) { vSubRemove(a); },
     pickWg: function () { $('#wgFile').click(); },
     dToggle: function () { dToggle(); }, dApply: function (a) { dApply(a); }, dApplyCustom: function () { dApply('custom'); }, dReset: function (a) { dReset(a); }, dPing: dPing, dAd: function (a) { dAd(a); },
-    speedTest: runSpeedTest,
-    speedChart: function (a) { openSpeedChart(a); }, speedChartClose: closeSpeedChart,
     vpnSwitch: function (a) { vpnSwitch(a); },
     wPaste: function () { S.w.paste = !S.w.paste; renderAll(); },
     wImportText: wImportText, wRepair: wRepair, wLog: wLog,
