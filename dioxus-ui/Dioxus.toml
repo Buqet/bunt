@@ -1,0 +1,16 @@
+[application]
+name = "bunt-dioxus-ui"
+asset_dir = "public"
+
+[web.app]
+title = "Бунт"
+
+[web.watcher]
+watch_path = ["src", "public"]
+reload_html = true
+
+[web.resource]
+style = ["./legacy/fonts.css", "./legacy/styles.css"]
+
+[web.resource.dev]
+style = ["./legacy/fonts.css", "./legacy/styles.css"]

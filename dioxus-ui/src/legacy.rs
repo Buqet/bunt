@@ -1,0 +1,4262 @@
+// Generated from ui/index.html by scripts/sync-dioxus-assets.mjs. Do not edit by hand.
+use dioxus::prelude::*;
+
+pub fn app_markup() -> Element {
+    rsx! {
+        icons::icon_0 {}
+        div { class: "stage",
+            header { class: "bar",
+                div { class: "brand",
+                    span { class: "mark", icons::icon_1 {} }
+                    div {
+                        div { class: "wordmark", "Бунт" }
+                        div { class: "tagline",
+                            "Прототип интерфейса. Данные в нём примерные, ничего не запускается."
+                        }
+                    }
+                }
+                button {
+                    aria_pressed: "true",
+                    class: "btn",
+                    "data-act": "toggleTray",
+                    id: "trayBtn",
+                    icons::icon_2 {}
+                    "Меню в трее"
+                }
+            }
+            div { class: "desk with-tray", id: "desk",
+                div { class: "window", id: "win",
+                    div { class: "titlebar",
+                        span { class: "ttl",
+                            icons::icon_3 {}
+                            span { "Бунт" }
+                            span { class: "ver",
+                                "v"
+                                span { "data-appver": "false", "0.9.0" }
+                            }
+                        }
+                        span { class: "wctl",
+                            button {
+                                aria_label: "Свернуть",
+                                class: "wc",
+                                "data-act": "windowMinimize",
+                                icons::icon_4 {}
+                            }
+                            button {
+                                aria_label: "Закрыть",
+                                class: "wc close",
+                                "data-act": "windowClose",
+                                icons::icon_5 {}
+                            }
+                        }
+                    }
+                    div { class: "shell",
+                        aside { class: "side",
+                            nav {
+                                aria_label: "Основные разделы",
+                                class: "primary-nav",
+                                button {
+                                    class: "nav",
+                                    "data-go": "home",
+                                    r#type: "button",
+                                    icons::icon_6 {}
+                                    span { "Главная" }
+                                }
+                                button {
+                                    class: "nav",
+                                    "data-go": "modules",
+                                    id: "mbtn",
+                                    r#type: "button",
+                                    icons::icon_7 {}
+                                    span { "Модули" }
+                                }
+                            }
+                            div { class: "side-footer-group",
+                                div { class: "side-bottom",
+                                    button {
+                                        class: "nav journal-nav",
+                                        "data-go": "journal",
+                                        id: "jbtn",
+                                        r#type: "button",
+                                        icons::icon_8 {}
+                                        span { "Журнал" }
+                                    }
+                                    div {
+                                        aria_label: "Инструменты",
+                                        class: "side-icon-nav",
+                                        button {
+                                            aria_label: "Безопасность",
+                                            class: "nav nav-icon",
+                                            "data-go": "security",
+                                            r#type: "button",
+                                            title: "Безопасность",
+                                            icons::icon_9 {}
+                                        }
+                                        button {
+                                            aria_label: "Настройки",
+                                            class: "nav nav-icon",
+                                            "data-go": "settings",
+                                            r#type: "button",
+                                            title: "Настройки",
+                                            icons::icon_10 {}
+                                        }
+                                    }
+                                }
+                                div { class: "side-foot",
+                                    div { class: "pill", id: "sidePill" }
+                                    div { class: "ver",
+                                        "Версия: "
+                                        span { "data-appver": "false", "0.1.0" }
+                                    }
+                                }
+                            }
+                        }
+                        main { class: "view", id: "view",
+                            div {
+                                class: "admin-banner",
+                                hidden: "false",
+                                id: "adminBanner",
+                                span {
+                                    icons::icon_11 {}
+                                    b {
+                                        "Бунт запущен без прав администратора."
+                                    }
+                                    " Запрет и установка компонентов без них не работают."
+                                }
+                                button {
+                                    class: "btn sm primary",
+                                    "data-act": "elevate",
+                                    "Дать права"
+                                }
+                            }
+                            section { "data-page": "home",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Добро пожаловать!" }
+                                        p { class: "sub",
+                                            "Ваш сетевой помощник всегда под рукой"
+                                        }
+                                    }
+                                    div { class: "chips",
+                                        div { class: "chip",
+                                            span { class: "ico", icons::icon_12 {} }
+                                            span {
+                                                small { "Подключение к интернету" }
+                                                strong { class: "good", "Стабильное" }
+                                            }
+                                        }
+                                        div { class: "chip",
+                                            span { class: "ico", icons::icon_13 {} }
+                                            span {
+                                                small { "Время работы" }
+                                                strong { id: "uptime" }
+                                            }
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "panel upd-banner",
+                                    hidden: "false",
+                                    id: "homeUpd",
+                                }
+                                div {
+                                    class: "notice warn",
+                                    hidden: "false",
+                                    id: "adminTaskNote",
+                                    role: "note",
+                                    icons::icon_14 {}
+                                    div { class: "nt",
+                                        strong {
+                                            "Автозапуск с правами администратора сломан"
+                                        }
+                                        span {
+                                            "Чтобы починить, нажмите на переключатель «Запускать с правами администратора»: выключите его и включите снова."
+                                        }
+                                    }
+                                    button {
+                                        class: "btn sm",
+                                        "data-act": "goAdminTask",
+                                        "Открыть настройки"
+                                    }
+                                }
+                                div {
+                                    class: "notice warn",
+                                    id: "tgFixNote",
+                                    role: "note",
+                                    icons::icon_15 {}
+                                    div { class: "nt",
+                                        strong { "Не работает запрет для Telegram?" }
+                                        span {
+                                            "Поставьте галочку напротив пункта «Выключить TLS для CF-прокси и CF-worker» и сохраните."
+                                        }
+                                    }
+                                    button { class: "btn sm", "data-act": "goTelegram",
+                                        "Открыть настройки Telegram"
+                                    }
+                                }
+                                div { id: "homeNotes" }
+                            }
+                            section { "data-page": "modules", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Модули" }
+                                        p { class: "sub",
+                                            "Все инструменты для настройки сети — в одном месте. Выберите модуль, чтобы открыть его настройки."
+                                        }
+                                    }
+                                    div { class: "btnrow",
+                                        button { class: "btn sm", "data-go": "speed",
+                                            "Проверка скорости"
+                                        }
+                                        button { class: "btn sm", "data-go": "updates",
+                                            icons::icon_16 {}
+                                            "Обновления"
+                                        }
+                                    }
+                                }
+                                div { class: "cards", id: "moduleCards" }
+                            }
+                            section { "data-page": "journal", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Журнал" }
+                                        p { class: "sub",
+                                            "Последние события и изменения состояния модулей."
+                                        }
+                                    }
+                                }
+                                div { class: "panel journal-panel",
+                                    div { class: "panel-head",
+                                        h3 { "События" }
+                                        span { class: "note", "Последние 80 записей" }
+                                    }
+                                    ul {
+                                        aria_live: "polite",
+                                        class: "event-log",
+                                        id: "log",
+                                    }
+                                }
+                            }
+                            section { "data-page": "discord", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Zapret для Discord и YouTube" }
+                                        p { class: "sub",
+                                            "Один раздел вместо bat-файлов и service.bat. Стратегии и обновления берутся из репозитория Flowseal."
+                                        }
+                                    }
+                                    div { class: "head-sw with-core-selector",
+                                        div { class: "core-version-picker",
+                                            label { r#for: "zapretCoreVersion", "Версия ядра" }
+                                            div {
+                                                class: "core-version-dropdown",
+                                                id: "zapretCorePicker",
+                                                button {
+                                                    aria_controls: "zapretCoreVersionMenu",
+                                                    aria_expanded: "false",
+                                                    aria_haspopup: "listbox",
+                                                    aria_label: "Версия ядра Zapret",
+                                                    class: "core-version-select",
+                                                    id: "zapretCoreVersion",
+                                                    r#type: "button",
+                                                    title: "Макет: выбор не меняет установленное ядро",
+                                                    span { id: "zapretCoreVersionValue",
+                                                        "v1.8.5 · текущая"
+                                                    }
+                                                    span {
+
+                                                        class: "core-version-chevron",
+                                                    }
+                                                }
+                                                div {
+                                                    aria_label: "Доступные версии ядра",
+                                                    class: "core-version-menu",
+                                                    hidden: "false",
+                                                    id: "zapretCoreVersionMenu",
+                                                    role: "listbox",
+                                                    button {
+                                                        aria_selected: "true",
+                                                        class: "core-version-option",
+                                                        r#type: "button",
+                                                        role: "option",
+                                                        span { class: "core-version-option-label",
+                                                            "v1.8.5 · текущая"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_selected: "false",
+                                                        class: "core-version-option",
+                                                        r#type: "button",
+                                                        role: "option",
+                                                        span { class: "core-version-option-label",
+                                                            "v1.8.4"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_selected: "false",
+                                                        class: "core-version-option",
+                                                        r#type: "button",
+                                                        role: "option",
+                                                        span { class: "core-version-option-label",
+                                                            "v1.8.3"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        span {
+                                            class: "state",
+                                            "data-state": "discord",
+                                        }
+                                        button {
+                                            aria_label: "Zapret для Discord и YouTube",
+                                            class: "sw",
+                                            "data-svc": "discord",
+                                            role: "switch",
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "panel install",
+                                    hidden: "false",
+                                    id: "inst-discord",
+                                    span {
+                                        class: "badge b-discord",
+                                        id: "instBadge-discord",
+                                    }
+                                    h3 { "Не установлено" }
+                                    p { class: "sub",
+                                        "Компонент не входит в состав Бунта и не установлен. Нажмите «Установить», и Бунт скачает его из репозитория, проверит файлы и подготовит к работе."
+                                    }
+                                    div { class: "inst-meta",
+                                        span {
+                                            "Источник: "
+                                            b { class: "mono", "Flowseal/zapret-discord-youtube" }
+                                        }
+                                        span {
+                                            "Версия на GitHub: "
+                                            b {
+                                                class: "mono",
+                                                "data-latest": "discord",
+                                                "…"
+                                            }
+                                        }
+                                    }
+                                    div {
+                                        class: "note mono",
+                                        "data-modpath": "false",
+                                        hidden: "false",
+                                    }
+                                    div { id: "instAct-discord" }
+                                }
+                                div { "data-body": "discord",
+                                    div { class: "panel",
+                                        div { class: "strat-bar",
+                                            div { class: "strat-info",
+                                                div { id: "stratLine",
+                                                    "Сейчас: "
+                                                    b {
+                                                        class: "mono",
+                                                        id: "stratNow",
+                                                    }
+                                                }
+                                                div {
+                                                    class: "note",
+                                                    id: "stratWhen",
+                                                }
+                                                div {
+                                                    hidden: "false",
+                                                    id: "testBox",
+                                                    div {
+                                                        class: "note",
+                                                        id: "testState",
+                                                    }
+                                                    div { class: "bar-track mt-s",
+                                                        span { class: "bar-fill" }
+                                                    }
+                                                }
+                                            }
+                                            div { class: "strat-btns",
+                                                button {
+                                                    class: "btn",
+                                                    "data-act": "testall",
+                                                    id: "btnCheck",
+                                                    title: "Проверить все стратегии по очереди и показать результаты. Текущая стратегия не меняется.",
+                                                    icons::icon_17 {}
+                                                    "Проверить стратегии"
+                                                }
+                                                button {
+                                                    class: "btn primary",
+                                                    "data-act": "autotest",
+                                                    id: "btnTest",
+                                                    title: "Проверять стратегии, пока не найдётся та, на которой открываются все сервисы, и включить её.",
+                                                    icons::icon_18 {}
+                                                    "Подобрать стратегию"
+                                                }
+                                                button {
+                                                    class: "btn",
+                                                    "data-act": "testcancel",
+                                                    hidden: "false",
+                                                    id: "btnCancel",
+                                                    "Остановить"
+                                                }
+                                            }
+                                        }
+                                        div { class: "strats", id: "strats" }
+                                    }
+                                    div { class: "cols mt",
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Доступность сервисов" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "probe",
+                                                        id: "btnProbe",
+                                                        icons::icon_19 {}
+                                                        "Проверить"
+                                                    }
+                                                }
+                                                div { class: "note", id: "tgtWho" }
+                                                div { id: "targets" }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Фильтры" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Game Filter"
+                                                        small { id: "gameDesc" }
+                                                    }
+                                                    div {
+                                                        class: "seg",
+                                                        "data-seg": "discord.game",
+                                                        button { "data-v": "disabled", "Выкл" }
+                                                        button { "data-v": "all", "TCP и UDP" }
+                                                        button { "data-v": "tcp", "TCP" }
+                                                        button { "data-v": "udp", "UDP" }
+                                                    }
+                                                }
+                                                div {
+                                                    class: "row",
+                                                    hidden: "false",
+                                                    id: "gamePorts",
+                                                    div { class: "lbl",
+                                                        "Порты Game Filter"
+                                                        small {
+                                                            "Числа и диапазоны через запятую, например 1024-65535 или 3478,50000-50100"
+                                                        }
+                                                    }
+                                                    div { class: "inl",
+                                                        input {
+                                                            aria_label: "Порты TCP",
+                                                            class: "field mono",
+                                                            "data-bind": "discord.tcpPorts",
+                                                            id: "gpTcp",
+                                                            placeholder: "TCP",
+                                                            style: "width:140px",
+                                                        }
+                                                        input {
+                                                            aria_label: "Порты UDP",
+                                                            class: "field mono",
+                                                            "data-bind": "discord.udpPorts",
+                                                            id: "gpUdp",
+                                                            placeholder: "UDP",
+                                                            style: "width:140px",
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "IPSet Filter"
+                                                        small { id: "ipsetDesc" }
+                                                    }
+                                                    div {
+                                                        class: "seg",
+                                                        "data-seg": "discord.ipset",
+                                                        button { "data-v": "none", "none" }
+                                                        button { "data-v": "loaded", "loaded" }
+                                                        button { "data-v": "any", "any" }
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "YouTube WS"
+                                                        small { id: "ytwsDesc" }
+                                                    }
+                                                    div {
+                                                        class: "seg",
+                                                        "data-seg": "discord.ytws",
+                                                        button { "data-v": "disabled", "disabled" }
+                                                        button { "data-v": "ws-fake", "ws-fake" }
+                                                        button { "data-v": "ws-disorder", "ws-disorder" }
+                                                        button { "data-v": "ws-disorder2",
+                                                            "ws-disorder2"
+                                                        }
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note warn",
+                                                    hidden: "false",
+                                                    id: "ipsetWarn",
+                                                    "Режим any затрагивает все сайты. Включайте его на время проверки."
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Свои списки" }
+                                                    span { class: "note",
+                                                        "Применяются при следующем запуске запрета"
+                                                    }
+                                                }
+                                                div { id: "lists" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Список IP из репозитория Flowseal"
+                                                        small {
+                                                            "Обновлён: "
+                                                            span { id: "ipsetUpd" }
+                                                            ". Используется в режиме IPSet loaded"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "updIpset",
+                                                        icons::icon_20 {}
+                                                        "Обновить"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Служба Windows" }
+                                                    span {
+                                                        class: "tag",
+                                                        id: "svcTag",
+                                                    }
+                                                }
+                                                p { class: "note", id: "svcDesc" }
+                                                div {
+                                                    class: "inl mt-s",
+                                                    id: "svcBtns",
+                                                    style: "justify-content:flex-start",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Инструменты" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Фейки"
+                                                        small { id: "fakeDesc",
+                                                            "Какой образец маскирует голос и игры Discord"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "fakes",
+                                                        "Настроить"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Записи hosts"
+                                                        small { id: "hostsDesc" }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "hosts",
+                                                        "Настроить"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Свои сайты для проверки"
+                                                        small { id: "customDesc" }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "customTargets",
+                                                        "Изменить"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Диагностика"
+                                                        small {
+                                                            "Ищет частые причины, почему запрет не работает, и чистит кэш Discord"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "diag",
+                                                        "Запустить"
+                                                    }
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Компонент" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Версия" }
+                                                    span { class: "val", id: "dVer" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Источник" }
+                                                    span { class: "val", "Flowseal/zapret-discord-youtube" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Лицензия" }
+                                                    span { class: "val", "MIT" }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Автопроверка обновлений"
+                                                        small {
+                                                            "Проверять новые релизы при запуске"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Автопроверка обновлений",
+                                                        class: "sw",
+                                                        "data-sw": "discord.autoupd",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Автопроверка стратегий"
+                                                        small { id: "scanInfo" }
+                                                    }
+                                                    select {
+                                                        aria_label: "Как часто проверять стратегии",
+                                                        class: "field",
+                                                        "data-bind": "discord.scanHours",
+                                                        style: "width:150px",
+                                                        option { value: "0", "Выключена" }
+                                                        option { value: "1", "Каждый час" }
+                                                        option { value: "3", "Раз в 3 часа" }
+                                                        option { value: "6", "Раз в 6 часов" }
+                                                        option { value: "12", "Раз в 12 часов" }
+                                                        option { value: "24", "Раз в сутки" }
+                                                        option { value: "72", "Раз в 3 дня" }
+                                                        option { value: "168", "Раз в неделю" }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            section { "data-page": "telegram", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Zapret для Telegram" }
+                                        p { class: "sub",
+                                            "Локальный прокси для Telegram Desktop. Включили здесь, один раз добавили адрес в Telegram."
+                                        }
+                                    }
+                                    div { class: "head-sw",
+                                        span {
+                                            class: "state",
+                                            "data-state": "telegram",
+                                        }
+                                        button {
+                                            aria_label: "Zapret для Telegram",
+                                            class: "sw",
+                                            "data-svc": "telegram",
+                                            role: "switch",
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "panel install",
+                                    hidden: "false",
+                                    id: "inst-telegram",
+                                    span {
+                                        class: "badge b-telegram",
+                                        id: "instBadge-telegram",
+                                    }
+                                    h3 { "Не установлено" }
+                                    p { class: "sub",
+                                        "Компонент не входит в состав Бунта и не установлен. Нажмите «Установить», и Бунт скачает его из репозитория, проверит файлы и подготовит к работе."
+                                    }
+                                    div { class: "inst-meta",
+                                        span {
+                                            "Источник: "
+                                            b { class: "mono", "Flowseal/tg-ws-proxy" }
+                                        }
+                                        span {
+                                            "Версия на GitHub: "
+                                            b {
+                                                class: "mono",
+                                                "data-latest": "telegram",
+                                                "…"
+                                            }
+                                        }
+                                    }
+                                    div {
+                                        class: "note mono",
+                                        "data-modpath": "false",
+                                        hidden: "false",
+                                    }
+                                    div { id: "instAct-telegram" }
+                                }
+                                div { "data-body": "telegram",
+                                    div { class: "cols",
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                h3 { "Подключение MTProto" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Доступ из локальной сети"
+                                                        small { id: "tgLanDesc" }
+                                                    }
+                                                    button {
+                                                        aria_label: "Доступ из локальной сети",
+                                                        class: "sw",
+                                                        "data-act": "tgLan",
+                                                        id: "tgLanSw",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "IP-адрес"
+                                                        small {
+                                                            "Адрес, на котором прокси принимает подключения. Обычно 127.0.0.1 — локальная сеть, 0.0.0.0 - все интерфейсы"
+                                                        }
+                                                    }
+                                                    input {
+                                                        aria_label: "IP-адрес",
+                                                        class: "field mono",
+                                                        "data-bind": "tgc.host",
+                                                        style: "width:150px",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Порт"
+                                                        small {
+                                                            "В Telegram Desktop в настройках прокси должен быть указан тот же порт"
+                                                        }
+                                                    }
+                                                    input {
+                                                        aria_label: "Порт",
+                                                        class: "field mono",
+                                                        "data-bind": "tgc.port",
+                                                        inputmode: "numeric",
+                                                        maxlength: "5",
+                                                        style: "width:110px",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Ключ"
+                                                        small {
+                                                            "Секретный ключ для авторизации клиентов"
+                                                        }
+                                                    }
+                                                    div { class: "inl",
+                                                        input {
+                                                            aria_label: "Ключ",
+                                                            class: "field mono",
+                                                            "data-bind": "tgc.secret",
+                                                            maxlength: "32",
+                                                            style: "width:270px",
+                                                        }
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "tgSecret",
+                                                            "Новый"
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "field-row mt",
+                                                    input {
+                                                        aria_label: "Ссылка для Telegram",
+                                                        class: "field mono",
+                                                        id: "tgLink",
+                                                        readonly: "false",
+                                                    }
+                                                    button {
+                                                        class: "btn",
+                                                        "data-act": "copyTg",
+                                                        icons::icon_21 {}
+                                                        "Копировать"
+                                                    }
+                                                    button {
+                                                        class: "btn",
+                                                        "data-act": "tgOpen",
+                                                        "Открыть в Telegram"
+                                                    }
+                                                }
+                                                p { class: "note mt",
+                                                    "Включите запрет, затем вставьте ссылку в любой чат Telegram (например, в «Избранное») и нажмите на неё: Telegram предложит добавить прокси. Это нужно сделать один раз. Ссылка обновляется после «Сохранить»."
+                                                }
+                                            }
+                                            div { class: "panel", id: "tgPhone",
+                                                div { class: "panel-head",
+                                                    h3 { "Телефон в той же сети" }
+                                                }
+                                                p {
+                                                    class: "note",
+                                                    id: "tgPhoneHint",
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Порты в брандмауэре Windows"
+                                                        small { id: "tgFwDesc" }
+                                                    }
+                                                    div { class: "inl",
+                                                        span {
+                                                            class: "tag",
+                                                            id: "tgFwTag",
+                                                        }
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "tgFw",
+                                                            id: "tgFwBtn",
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "QR-код для телефона"
+                                                        small {
+                                                            "Откроет страницу со ссылкой и кнопкой «Копировать»"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "tgQr",
+                                                        id: "tgQrBtn",
+                                                        "Показать QR-код"
+                                                    }
+                                                }
+                                                div {
+                                                    class: "qr-box",
+                                                    hidden: "false",
+                                                    id: "tgQrBox",
+                                                    div {
+                                                        class: "qr-img",
+                                                        id: "tgQrImg",
+                                                    }
+                                                    div { class: "qr-info",
+                                                        div {
+                                                            class: "mono",
+                                                            id: "tgQrUrl",
+                                                        }
+                                                        p {
+                                                            class: "note",
+                                                            id: "tgQrNote",
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Датацентры Telegram (DC → IP)" }
+                                                p { class: "note",
+                                                    "По одному правилу на строку, формат: номер:IP. Если у вас не работают медиа и работает CF-прокси, то попробуйте убрать строку 2:149.154.167.220"
+                                                }
+                                                textarea {
+                                                    aria_label: "Дата-центры",
+                                                    class: "field mono mt",
+                                                    "data-bind": "tgc.dc_ip",
+                                                    rows: "3",
+                                                    spellcheck: "false",
+                                                    style: "height:auto;padding:8px 10px",
+                                                }
+                                            }
+                                        }
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                h3 { "Cloudflare Proxy" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Включить CF-прокси"
+                                                        small {
+                                                            "Использовать Cloudflare прокси для недоступных датацентров"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Включить CF-прокси",
+                                                        class: "sw",
+                                                        "data-sw": "tgc.cfproxy",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Мультиплексирование медиа (HTTP/2)"
+                                                        small {
+                                                            "Объединять загрузку медиа через Cloudflare в общее HTTP/2-соединение для каждого датацентра и домена. Требуется включённый CF-прокси и включённый TLS."
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Мультиплексирование медиа (HTTP/2)",
+                                                        class: "sw",
+                                                        "data-sw": "tgc.h2",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Свой домен"
+                                                        small {
+                                                            "Указать свои домены вместо автоматического выбора. Несколько доменов указывайте через запятую"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Свой домен",
+                                                        class: "sw",
+                                                        "data-sw": "tgc.cf_domain_on",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                input {
+                                                    aria_label: "Свой домен",
+                                                    class: "field mono mt-s",
+                                                    "data-bind": "tgc.cf_domain",
+                                                    placeholder: "example.com, второй.example.com",
+                                                    spellcheck: "false",
+                                                }
+                                                h3 { class: "mt", "Cloudflare Worker" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Cloudflare Worker домены (через запятую)"
+                                                        small {
+                                                            "Например, name.account.workers.dev. Прокси передаёт через них подключение к Telegram DC по IP"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Cloudflare Worker домены",
+                                                        class: "sw",
+                                                        "data-sw": "tgc.cf_worker_on",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                input {
+                                                    aria_label: "Cloudflare Worker домены",
+                                                    class: "field mono mt-s",
+                                                    "data-bind": "tgc.cf_worker",
+                                                    placeholder: "worker.example.workers.dev",
+                                                    spellcheck: "false",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Состояние" }
+                                                    div { class: "inl",
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "tgCheck",
+                                                            id: "tgCheckBtn",
+                                                            "Проверить"
+                                                        }
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "tgRestart",
+                                                            "Перезапустить"
+                                                        }
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "tgLog",
+                                                            "Лог"
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "note", id: "tgStats" }
+                                                div { id: "tgChecks" }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Логи и производительность" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Подробное логирование (verbose)"
+                                                        small {
+                                                            "Если включено, в файл логов пишется больше подробностей — необходимо при поиске неполадок"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Подробное логирование (verbose)",
+                                                        class: "sw",
+                                                        "data-sw": "tgc.verbose",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div {
+                                                    class: "row",
+                                                    id: "tgNoSecureRow",
+                                                    div { class: "lbl",
+                                                        "Выключить TLS для CF-прокси и CF-worker"
+                                                        small {
+                                                            "Если включено, прокси будет использовать 80 порт для CF-прокси и CF-worker подключений"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Выключить TLS для CF-прокси и CF-worker",
+                                                        class: "sw",
+                                                        "data-sw": "tgc.no_secure",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Буфер, КБ (по умолчанию 256)"
+                                                        small {
+                                                            "Размер буфера приёма/передачи в килобайтах. Больше значение — больше выделение памяти на сокет"
+                                                        }
+                                                    }
+                                                    input {
+                                                        aria_label: "Буфер, КБ",
+                                                        class: "field mono",
+                                                        "data-bind": "tgc.buf_kb",
+                                                        inputmode: "numeric",
+                                                        style: "width:100px",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Пул WebSocket-сессий (по умолчанию 4)"
+                                                        small {
+                                                            "Сколько готовых WebSocket-соединений держать для каждого датацентра. 0 отключает прямой DC->IP WebSocket-маршрут"
+                                                        }
+                                                    }
+                                                    input {
+                                                        aria_label: "Пул WebSocket-сессий",
+                                                        class: "field mono",
+                                                        "data-bind": "tgc.pool_size",
+                                                        inputmode: "numeric",
+                                                        style: "width:100px",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Макс. размер лога, МБ (по умолчанию 5)"
+                                                        small {
+                                                            "При достижении лимита файл перезаписывается"
+                                                        }
+                                                    }
+                                                    input {
+                                                        aria_label: "Макс. размер лога, МБ",
+                                                        class: "field mono",
+                                                        "data-bind": "tgc.log_max_mb",
+                                                        inputmode: "numeric",
+                                                        style: "width:100px",
+                                                    }
+                                                }
+                                                h3 { class: "mt", "Запуск Windows" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Автозапуск при включении компьютера"
+                                                        small {
+                                                            "Если переместить программу в другую папку, запись автозапуска может сброситься."
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Автозапуск при включении компьютера",
+                                                        class: "sw",
+                                                        "data-sw": "tgc.autostart",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                details { class: "mt",
+                                                    summary {
+                                                        class: "note",
+                                                        style: "cursor:pointer",
+                                                        "Только в Бунте (в оригинале нет)"
+                                                    }
+                                                    div { class: "row",
+                                                        div { class: "lbl",
+                                                            "Тестовые дата-центры"
+                                                            small {
+                                                                "Весь трафик на тестовые DC Telegram"
+                                                            }
+                                                        }
+                                                        button {
+                                                            aria_label: "Тестовые дата-центры",
+                                                            class: "sw",
+                                                            "data-sw": "tgc.force_test_dc",
+                                                            role: "switch",
+                                                        }
+                                                    }
+                                                    div { class: "row",
+                                                        div { class: "lbl",
+                                                            "Fake TLS, домен"
+                                                            small {
+                                                                "Маскировка под обычный HTTPS. Пусто: выключено"
+                                                            }
+                                                        }
+                                                        input {
+                                                            aria_label: "Fake TLS",
+                                                            class: "field mono",
+                                                            "data-bind": "tgc.fake_tls_domain",
+                                                            placeholder: "example.com",
+                                                            spellcheck: "false",
+                                                            style: "width:190px",
+                                                        }
+                                                    }
+                                                    div { class: "row",
+                                                        div { class: "lbl",
+                                                            "Старых логов"
+                                                            small {
+                                                                "Сколько файлов хранить после ротации, от 1 до 20"
+                                                            }
+                                                        }
+                                                        input {
+                                                            aria_label: "Старых логов",
+                                                            class: "field mono",
+                                                            "data-bind": "tgc.log_backups",
+                                                            inputmode: "numeric",
+                                                            style: "width:110px",
+                                                        }
+                                                    }
+                                                }
+                                                div {
+                                                    class: "row",
+                                                    style: "justify-content:flex-end;gap:8px",
+                                                    button {
+                                                        class: "btn",
+                                                        "data-act": "tgReset",
+                                                        title: "Вернуть все настройки Telegram к значениям по умолчанию (ключ останется прежним)",
+                                                        "Сбросить по умолчанию"
+                                                    }
+                                                    button {
+                                                        class: "btn primary",
+                                                        "data-act": "tgSave",
+                                                        "Сохранить"
+                                                    }
+                                                }
+                                                p { class: "note mt-s",
+                                                    "Если запрет включён, при «Сохранить» прокси перезапустится."
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Компонент" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Версия" }
+                                                    span { class: "val", id: "tVer", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Источник" }
+                                                    span { class: "val", "Flowseal/tg-ws-proxy" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Лог" }
+                                                    span { class: "val mono",
+                                                        "modules\\telegram\\data\\proxy.log"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            section { "data-page": "vless", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "VLESS" }
+                                        p { class: "sub",
+                                            "Серверы и подписки VLESS на ядре Xray-core. Можно пустить через сервер весь трафик или только нужные приложения и сайты."
+                                        }
+                                    }
+                                    div { class: "head-sw",
+                                        span { class: "state", "data-state": "vless" }
+                                        button {
+                                            aria_label: "VLESS",
+                                            class: "sw",
+                                            "data-svc": "vless",
+                                            role: "switch",
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "panel install",
+                                    hidden: "false",
+                                    id: "inst-vless",
+                                    span {
+                                        class: "badge b-vless",
+                                        id: "instBadge-vless",
+                                    }
+                                    h3 { "Не установлено" }
+                                    p { class: "sub",
+                                        "Бунт скачает ядро Xray-core, проверит хеш и распакует его в папку "
+                                        span { class: "mono", "modules" }
+                                        ", ничего не устанавливая в систему. Для режима TUN рядом кладётся подписанный драйвер wintun."
+                                    }
+                                    div { class: "inst-meta",
+                                        span {
+                                            "Источник: "
+                                            b { class: "mono", "XTLS/Xray-core" }
+                                        }
+                                        span {
+                                            "Версия на GitHub: "
+                                            b {
+                                                class: "mono",
+                                                "data-latest": "vless",
+                                                "…"
+                                            }
+                                        }
+                                    }
+                                    div {
+                                        class: "note mono",
+                                        "data-modpath": "false",
+                                        hidden: "false",
+                                    }
+                                    div { id: "instAct-vless" }
+                                }
+                                div { "data-body": "vless",
+                                    div {
+                                        class: "sec-fix",
+                                        hidden: "false",
+                                        id: "vDirty",
+                                        span {
+                                            "Прошлая сессия не была закрыта. Маршруты, DNS или системный прокси могли остаться изменёнными."
+                                        }
+                                        button {
+                                            class: "btn sm primary",
+                                            "data-act": "vRepair",
+                                            "Починить сеть"
+                                        }
+                                    }
+                                    div { class: "cols",
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Серверы" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "vPing",
+                                                        id: "vPingBtn",
+                                                        title: "Проверить время ответа всех серверов",
+                                                        icons::icon_22 {}
+                                                        "Пинг"
+                                                    }
+                                                }
+                                                div { class: "field-row",
+                                                    input {
+                                                        aria_label: "Ссылка vless или подписка",
+                                                        class: "field mono",
+                                                        id: "vlessIn",
+                                                        placeholder: "vless://… или адрес подписки https://…",
+                                                    }
+                                                    button {
+                                                        class: "btn primary",
+                                                        "data-act": "vImport",
+                                                        icons::icon_23 {}
+                                                        "Добавить"
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note mt-s",
+                                                    id: "vlessMsg",
+                                                    "Вставьте ссылку vless:// (можно несколько, по одной в строке) или адрес подписки. Подписка покажет остаток трафика и срок, если сервис их сообщает."
+                                                }
+                                                div { id: "vGroups" }
+                                            }
+                                        }
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                h3 { "Режим" }
+                                                div { class: "row",
+                                                    span { class: "lbl",
+                                                        "Как пускать трафик"
+                                                    }
+                                                    span {
+                                                        aria_label: "Режим",
+                                                        class: "seg",
+                                                        role: "group",
+                                                        button {
+                                                            "data-act": "vMode",
+                                                            "data-arg": "tun",
+                                                            id: "vModeTun",
+                                                            "TUN"
+                                                        }
+                                                        button {
+                                                            "data-act": "vMode",
+                                                            "data-arg": "proxy",
+                                                            id: "vModeProxy",
+                                                            "Прокси"
+                                                        }
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note",
+                                                    id: "vModeNote",
+                                                }
+                                                div { id: "vPorts",
+                                                    div { class: "row",
+                                                        span { class: "lbl",
+                                                            "Порт SOCKS"
+                                                            small { "Локальный адрес 127.0.0.1" }
+                                                        }
+                                                        input {
+                                                            aria_label: "Порт SOCKS",
+                                                            class: "field mono",
+                                                            "data-bind": "v.socks",
+                                                            inputmode: "numeric",
+                                                            style: "width:100px",
+                                                        }
+                                                    }
+                                                    div { class: "row",
+                                                        span { class: "lbl",
+                                                            "Порт HTTP"
+                                                            small {
+                                                                "Его получает системный прокси Windows"
+                                                            }
+                                                        }
+                                                        input {
+                                                            aria_label: "Порт HTTP",
+                                                            class: "field mono",
+                                                            "data-bind": "v.http",
+                                                            inputmode: "numeric",
+                                                            style: "width:100px",
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "row", id: "vDnsRow",
+                                                    span { class: "lbl",
+                                                        "DNS в режиме TUN"
+                                                        small {
+                                                            "Через запятую. Запросы идут через ядро по общим правилам"
+                                                        }
+                                                    }
+                                                    input {
+                                                        aria_label: "DNS в режиме TUN",
+                                                        class: "field mono",
+                                                        "data-bind": "v.dns_text",
+                                                        spellcheck: "false",
+                                                        style: "width:190px",
+                                                    }
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Правила" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "vQuick",
+                                                        "Российские сайты напрямую"
+                                                    }
+                                                }
+                                                p { class: "note",
+                                                    "Правила проверяются сверху вниз. Что не подошло ни под одно правило, идёт по варианту «по умолчанию»."
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl",
+                                                        "По умолчанию"
+                                                        small {
+                                                            "Для всего остального трафика"
+                                                        }
+                                                    }
+                                                    span {
+                                                        aria_label: "По умолчанию",
+                                                        class: "seg",
+                                                        role: "group",
+                                                        button {
+                                                            "data-act": "vDefault",
+                                                            "data-arg": "proxy",
+                                                            id: "vDefProxy",
+                                                            "Через VLESS"
+                                                        }
+                                                        button {
+                                                            "data-act": "vDefault",
+                                                            "data-arg": "direct",
+                                                            id: "vDefDirect",
+                                                            "Напрямую"
+                                                        }
+                                                    }
+                                                }
+                                                div { id: "vRules" }
+                                                div { class: "rule-add",
+                                                    select {
+                                                        aria_label: "Тип правила",
+                                                        class: "field",
+                                                        "data-bind": "v.rule.kind",
+                                                        option { value: "app", "Приложение" }
+                                                        option { value: "domain", "Домен" }
+                                                        option { value: "ip", "IP или сеть" }
+                                                    }
+                                                    input {
+                                                        aria_label: "Значение правила",
+                                                        class: "field mono",
+                                                        "data-bind": "v.rule.value",
+                                                        id: "vRuleVal",
+                                                        placeholder: "chrome.exe",
+                                                        spellcheck: "false",
+                                                    }
+                                                    select {
+                                                        aria_label: "Действие",
+                                                        class: "field",
+                                                        "data-bind": "v.rule.action",
+                                                        option { value: "proxy", "Через VLESS" }
+                                                        option { value: "direct", "Напрямую" }
+                                                        option { value: "block", "Блокировать" }
+                                                    }
+                                                    button {
+                                                        class: "btn primary",
+                                                        "data-act": "vRuleAdd",
+                                                        icons::icon_24 {}
+                                                        "Добавить"
+                                                    }
+                                                }
+                                                div {
+                                                    class: "row",
+                                                    style: "justify-content:flex-start;gap:8px;flex-wrap:wrap",
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "vProcs",
+                                                        "Выбрать из запущенных приложений"
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note mt-s",
+                                                    id: "vRuleHint",
+                                                    "Приложение: имя процесса (chrome.exe), полный путь или папка со слэшем на конце. Домен: example.com (с поддоменами), full:a.example.com, regexp:…, geosite:google. Сеть: 10.0.0.0/8 или geoip:ru. Изменения применяются при следующем подключении."
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Подписки" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Обновлять подписки сами"
+                                                        small {
+                                                            "Когда подходит срок (чаще всего раз в сутки). Если сервер из подписки включён, она обновится после отключения"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Обновлять подписки сами",
+                                                        class: "sw",
+                                                        "data-sw": "v.config.sub_auto",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                p { class: "note mt-s",
+                                                    "Серверы других протоколов (vmess, trojan и др.) из подписок пропускаются."
+                                                }
+                                            }
+                                            div {
+                                                class: "panel",
+                                                hidden: "false",
+                                                id: "vStatsBox",
+                                                h3 { "Соединение" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Режим" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "vRunMode",
+                                                        "–"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Сервер" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "vRunSrv",
+                                                        "–"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Адаптер TUN" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "vRunAd",
+                                                        "–"
+                                                    }
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Защита сети" }
+                                                p { class: "note",
+                                                    "Перед подключением Бунт запоминает шлюз и DNS физических адаптеров и прежний системный прокси. После отключения или сбоя он убирает следы и всё возвращает. Сброс сети Windows не нужен. Локальная сеть (домашние устройства, Radmin VPN) по умолчанию идёт напрямую."
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Починить сеть"
+                                                        small {
+                                                            "Убрать следы вручную, пока VLESS отключён"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "vRepair",
+                                                        "Починить"
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note mt-s",
+                                                    hidden: "false",
+                                                    id: "vRepairMsg",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Дополнительно" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Локальную сеть напрямую"
+                                                        small {
+                                                            "Адреса 192.168.x.x, 10.x.x.x и другие частные идут мимо сервера"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Локальную сеть напрямую",
+                                                        class: "sw",
+                                                        "data-sw": "v.config.bypass_lan",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Подключать при запуске Бунта"
+                                                        small {
+                                                            "Выбранный сервер. Включите вместе с автозапуском Бунта в «Настройках»"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Подключать при запуске",
+                                                        class: "sw",
+                                                        "data-sw": "v.config.autoconnect",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Не отключать при выходе из Бунта"
+                                                        small {
+                                                            "Ядро останется работать, пока вы не отключите его в Бунте"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Не отключать при выходе",
+                                                        class: "sw",
+                                                        "data-sw": "v.config.keep_on_exit",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Журнал" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "vLog",
+                                                        "Показать"
+                                                    }
+                                                }
+                                                pre {
+                                                    class: "logbox",
+                                                    hidden: "false",
+                                                    id: "vLog",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Компонент" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Версия ядра" }
+                                                    span { class: "val", id: "vVer", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Источник" }
+                                                    span { class: "val", "XTLS/Xray-core" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Режим" }
+                                                    span { class: "val",
+                                                        "Скрытый процесс, без окна и трея"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            section { "data-page": "proxy", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Proxy" }
+                                        p { class: "sub",
+                                            "Обычные прокси: SOCKS5, HTTP и HTTPS, с логином и паролем или без. Работает отдельно от VLESS: свои прокси, настройки и подключение."
+                                        }
+                                    }
+                                    div { class: "head-sw",
+                                        span { class: "state", "data-state": "proxy" }
+                                        button {
+                                            aria_label: "Proxy",
+                                            class: "sw",
+                                            "data-svc": "proxy",
+                                            role: "switch",
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "panel install",
+                                    hidden: "false",
+                                    id: "inst-proxy",
+                                    span {
+                                        class: "badge b-proxy",
+                                        id: "instBadge-proxy",
+                                    }
+                                    h3 { "Не установлено" }
+                                    p { class: "sub",
+                                        "Бунт скачает ядро Xray-core, проверит хеш и распакует его в папку "
+                                        span { class: "mono", "modules" }
+                                        ", ничего не устанавливая в систему. Для режима TUN рядом кладётся подписанный драйвер wintun."
+                                    }
+                                    div { class: "inst-meta",
+                                        span {
+                                            "Источник: "
+                                            b { class: "mono", "XTLS/Xray-core" }
+                                        }
+                                        span {
+                                            "Версия на GitHub: "
+                                            b {
+                                                class: "mono",
+                                                "data-latest": "proxy",
+                                                "…"
+                                            }
+                                        }
+                                    }
+                                    div {
+                                        class: "note mono",
+                                        "data-modpath": "false",
+                                        hidden: "false",
+                                    }
+                                    div { id: "instAct-proxy" }
+                                }
+                                div { "data-body": "proxy",
+                                    div {
+                                        class: "sec-fix",
+                                        hidden: "false",
+                                        id: "pDirty",
+                                        span {
+                                            "Прошлая сессия не была закрыта. Маршруты, DNS или системный прокси могли остаться изменёнными."
+                                        }
+                                        button {
+                                            class: "btn sm primary",
+                                            "data-act": "pRepair",
+                                            "Починить сеть"
+                                        }
+                                    }
+                                    div { class: "cols",
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Прокси" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "pPing",
+                                                        id: "pPingBtn",
+                                                        title: "Проверить время ответа всех прокси",
+                                                        icons::icon_25 {}
+                                                        "Пинг"
+                                                    }
+                                                }
+                                                div { id: "pList" }
+                                            }
+                                        }
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                h3 { "Режим" }
+                                                div { class: "row",
+                                                    span { class: "lbl",
+                                                        "Как пускать трафик"
+                                                    }
+                                                    span {
+                                                        aria_label: "Режим",
+                                                        class: "seg",
+                                                        role: "group",
+                                                        button {
+                                                            "data-act": "pMode",
+                                                            "data-arg": "proxy",
+                                                            id: "pModeProxy",
+                                                            "Прокси"
+                                                        }
+                                                        button {
+                                                            "data-act": "pMode",
+                                                            "data-arg": "tun",
+                                                            id: "pModeTun",
+                                                            "TUN"
+                                                        }
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note",
+                                                    id: "pModeNote",
+                                                }
+                                                div { id: "pPorts",
+                                                    div { class: "row",
+                                                        span { class: "lbl",
+                                                            "Порт SOCKS"
+                                                            small { "Локальный адрес 127.0.0.1" }
+                                                        }
+                                                        input {
+                                                            aria_label: "Порт SOCKS",
+                                                            class: "field mono",
+                                                            "data-bind": "p.socks",
+                                                            inputmode: "numeric",
+                                                            style: "width:100px",
+                                                        }
+                                                    }
+                                                    div { class: "row",
+                                                        span { class: "lbl",
+                                                            "Порт HTTP"
+                                                            small {
+                                                                "Его получает системный прокси Windows"
+                                                            }
+                                                        }
+                                                        input {
+                                                            aria_label: "Порт HTTP",
+                                                            class: "field mono",
+                                                            "data-bind": "p.http",
+                                                            inputmode: "numeric",
+                                                            style: "width:100px",
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "row", id: "pDnsRow",
+                                                    span { class: "lbl",
+                                                        "DNS в режиме TUN"
+                                                        small { "Через запятую" }
+                                                    }
+                                                    input {
+                                                        aria_label: "DNS в режиме TUN",
+                                                        class: "field mono",
+                                                        "data-bind": "p.dns_text",
+                                                        spellcheck: "false",
+                                                        style: "width:190px",
+                                                    }
+                                                }
+                                            }
+                                            div {
+                                                class: "panel",
+                                                hidden: "false",
+                                                id: "pStatsBox",
+                                                h3 { "Соединение" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Режим" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "pRunMode",
+                                                        "–"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Прокси" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "pRunSrv",
+                                                        "–"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Адаптер TUN" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "pRunAd",
+                                                        "–"
+                                                    }
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Защита сети" }
+                                                p { class: "note",
+                                                    "Перед подключением Бунт запоминает шлюз и DNS физических адаптеров и прежний системный прокси. После отключения или сбоя он убирает следы и всё возвращает. Локальная сеть идёт напрямую."
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Починить сеть"
+                                                        small {
+                                                            "Убрать следы вручную, пока Proxy отключён"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "pRepair",
+                                                        "Починить"
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note mt-s",
+                                                    hidden: "false",
+                                                    id: "pRepairMsg",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Дополнительно" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Локальную сеть напрямую"
+                                                        small {
+                                                            "Адреса 192.168.x.x, 10.x.x.x и другие частные идут мимо прокси"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Локальную сеть напрямую",
+                                                        class: "sw",
+                                                        "data-sw": "p.config.bypass_lan",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Подключать при запуске Бунта"
+                                                        small {
+                                                            "Выбранный прокси. Включите вместе с автозапуском Бунта в «Настройках»"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Подключать при запуске",
+                                                        class: "sw",
+                                                        "data-sw": "p.config.autoconnect",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Не отключать при выходе из Бунта"
+                                                        small {
+                                                            "Ядро останется работать, пока вы не отключите его в Бунте"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Не отключать при выходе",
+                                                        class: "sw",
+                                                        "data-sw": "p.config.keep_on_exit",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Журнал" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "pLog",
+                                                        "Показать"
+                                                    }
+                                                }
+                                                pre {
+                                                    class: "logbox",
+                                                    hidden: "false",
+                                                    id: "pLog",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Компонент" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Версия ядра" }
+                                                    span { class: "val", id: "pVer", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Источник" }
+                                                    span { class: "val", "XTLS/Xray-core" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Режим" }
+                                                    span { class: "val",
+                                                        "Скрытый процесс, без окна и трея"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            section { "data-page": "wg", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "WireGuard и AmneziaWG" }
+                                        p { class: "sub",
+                                            "Профили из .conf, обычные и с обфускацией AmneziaWG. После отключения Бунт возвращает маршруты и DNS, сбрасывать сеть Windows не нужно."
+                                        }
+                                    }
+                                    div { class: "head-sw",
+                                        span { class: "state", "data-state": "wg" }
+                                        button {
+                                            aria_label: "WireGuard",
+                                            class: "sw",
+                                            "data-svc": "wg",
+                                            role: "switch",
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "panel install",
+                                    hidden: "false",
+                                    id: "inst-wg",
+                                    span { class: "badge b-wg", id: "instBadge-wg" }
+                                    h3 { "Не установлено" }
+                                    p { class: "sub",
+                                        "Бунт скачает клиент AmneziaWG, проверит хеш и распакует его в папку "
+                                        span { class: "mono", "modules" }
+                                        ", ничего не устанавливая в систему. Один клиент понимает и обычные конфиги WireGuard, и конфиги AmneziaWG. Нужны права администратора."
+                                    }
+                                    div { class: "inst-meta",
+                                        span {
+                                            "Источник: "
+                                            b { class: "mono", "amnezia-vpn/amneziawg-windows-client" }
+                                        }
+                                        span {
+                                            "Версия на GitHub: "
+                                            b {
+                                                class: "mono",
+                                                "data-latest": "wg",
+                                                "…"
+                                            }
+                                        }
+                                    }
+                                    div {
+                                        class: "note mono",
+                                        "data-modpath": "false",
+                                        hidden: "false",
+                                    }
+                                    div { id: "instAct-wg" }
+                                }
+                                div { "data-body": "wg",
+                                    div {
+                                        class: "sec-fix",
+                                        hidden: "false",
+                                        id: "wDirty",
+                                        span {
+                                            "Прошлая сессия не была закрыта. Маршруты или DNS могли остаться изменёнными."
+                                        }
+                                        button {
+                                            class: "btn sm primary",
+                                            "data-act": "wRepair",
+                                            "Починить сеть"
+                                        }
+                                    }
+                                    div { class: "cols",
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                div { class: "panel-head",
+                                                    h3 { "Профили" }
+                                                    span { class: "row-btns",
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "wPaste",
+                                                            "Вставить текст"
+                                                        }
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "pickWg",
+                                                            icons::icon_26 {}
+                                                            "Импорт .conf"
+                                                        }
+                                                    }
+                                                }
+                                                div {
+                                                    hidden: "false",
+                                                    id: "wPasteBox",
+                                                    div { class: "row",
+                                                        span { class: "lbl",
+                                                            "Имя профиля"
+                                                            small {
+                                                                "Латиница, цифры, - _ . до 15 знаков: это имя адаптера"
+                                                            }
+                                                        }
+                                                        input {
+                                                            aria_label: "Имя профиля",
+                                                            class: "field mono",
+                                                            "data-bind": "w.imp_name",
+                                                            spellcheck: "false",
+                                                            style: "width:170px",
+                                                        }
+                                                    }
+                                                    textarea {
+                                                        aria_label: "Текст конфига",
+                                                        class: "field mono",
+                                                        "data-bind": "w.imp_text",
+                                                        placeholder: "[Interface]&#10;PrivateKey = …&#10;Address = …&#10;&#10;[Peer]&#10;PublicKey = …&#10;Endpoint = …&#10;AllowedIPs = 0.0.0.0/0",
+                                                        rows: "8",
+                                                        spellcheck: "false",
+                                                    }
+                                                    div {
+                                                        class: "row",
+                                                        style: "justify-content:flex-end;gap:8px",
+                                                        button {
+                                                            class: "btn",
+                                                            "data-act": "wPaste",
+                                                            "Отмена"
+                                                        }
+                                                        button {
+                                                            class: "btn primary",
+                                                            "data-act": "wImportText",
+                                                            "Добавить"
+                                                        }
+                                                    }
+                                                }
+                                                div {
+                                                    aria_label: "Перетащить файл .conf или выбрать",
+                                                    class: "drop",
+                                                    "data-act": "pickWg",
+                                                    id: "wDrop",
+                                                    role: "button",
+                                                    tabindex: "0",
+                                                    icons::icon_27 {}
+                                                    span {
+                                                        b { "Перетащите сюда файл .conf" }
+                                                        small {
+                                                            "или нажмите, чтобы выбрать. Можно сразу несколько файлов"
+                                                        }
+                                                    }
+                                                }
+                                                div { id: "list-wg" }
+                                                input {
+                                                    accept: ".conf,text/plain",
+                                                    hidden: "false",
+                                                    id: "wgFile",
+                                                    multiple: "false",
+                                                    r#type: "file",
+                                                }
+                                                p { class: "note mt-s",
+                                                    "Ключи хранятся в "
+                                                    span { class: "mono", "modules\\wg\\data\\profiles" }
+                                                    " и доступны только администраторам. В интерфейсе они не показываются. Профили со сценариями PostUp и PreDown Бунт не принимает: такие сценарии запускаются от имени системы."
+                                                }
+                                                pre {
+                                                    class: "logbox",
+                                                    hidden: "false",
+                                                    id: "wView",
+                                                }
+                                            }
+                                            div {
+                                                class: "panel",
+                                                hidden: "false",
+                                                id: "wStatsBox",
+                                                h3 { "Соединение" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Туннель" }
+                                                    span { class: "val", id: "wTun", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl",
+                                                        "Последнее рукопожатие"
+                                                        small {
+                                                            "Появляется после первого трафика"
+                                                        }
+                                                    }
+                                                    span { class: "val", id: "wHs", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Получено" }
+                                                    span { class: "val", id: "wRx", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Отправлено" }
+                                                    span { class: "val", id: "wTx", "–" }
+                                                }
+                                            }
+                                        }
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                h3 { "Виртуальный адаптер" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Состояние" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "wAdState",
+                                                        "–"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Драйвер" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "wAdDesc",
+                                                        "–"
+                                                    }
+                                                }
+                                                div {
+                                                    class: "row",
+                                                    style: "justify-content:flex-end;gap:8px;flex-wrap:wrap",
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "wAdapter",
+                                                        "data-arg": "enable",
+                                                        id: "wAdOn",
+                                                        "Включить"
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "wAdapter",
+                                                        "data-arg": "disable",
+                                                        id: "wAdOff",
+                                                        "Отключить"
+                                                    }
+                                                    button {
+                                                        class: "btn sm danger",
+                                                        "data-act": "wAdapter",
+                                                        "data-arg": "remove",
+                                                        id: "wAdDel",
+                                                        "Удалить"
+                                                    }
+                                                }
+                                                p { class: "note mt-s",
+                                                    "Адаптер носит имя выбранного профиля и существует, пока туннель включён. Бунт управляет только им, чужие адаптеры (Radmin VPN и другие) не трогает."
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Защита сети" }
+                                                p { class: "note",
+                                                    "Перед подключением Бунт запоминает основной шлюз и DNS физических адаптеров. После отключения он убирает следы туннеля и возвращает DNS. Службе туннеля выставлен ручной запуск, поэтому после перезагрузки VPN сам не поднимется без Бунта. Сброс сети Windows не нужен."
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Починить сеть"
+                                                        small {
+                                                            "Убрать следы туннеля вручную, пока он отключён"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "wRepair",
+                                                        "Починить"
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note mt-s",
+                                                    hidden: "false",
+                                                    id: "wRepairMsg",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Дополнительно" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Не блокировать остальной трафик"
+                                                        small {
+                                                            "Совместимо с Radmin VPN, Hamachi и локальной сетью. Весь интернет идёт через туннель, но клиент не включает брандмауэр-«выключатель». Применяется при следующем подключении"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Не блокировать остальной трафик",
+                                                        class: "sw",
+                                                        "data-sw": "w.config.split_default",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Подключать при запуске Бунта"
+                                                        small {
+                                                            "Выбранный профиль. Включите вместе с автозапуском Бунта в «Настройках»"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Подключать при запуске",
+                                                        class: "sw",
+                                                        "data-sw": "w.config.autoconnect",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Не отключать при выходе из Бунта"
+                                                        small {
+                                                            "Туннель останется включённым, пока вы не отключите его в Бунте"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Не отключать при выходе",
+                                                        class: "sw",
+                                                        "data-sw": "w.config.keep_on_exit",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Журнал Бунта" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "wLog",
+                                                        "Показать"
+                                                    }
+                                                }
+                                                pre {
+                                                    class: "logbox",
+                                                    hidden: "false",
+                                                    id: "wLog",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Компонент" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Версия" }
+                                                    span { class: "val", id: "wVer", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Источник" }
+                                                    span { class: "val",
+                                                        "amnezia-vpn/amneziawg-windows-client"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Режим" }
+                                                    span { class: "val",
+                                                        "Служба туннеля, без окна и трея"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            section { "data-page": "dns", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "DNS" }
+                                        p { class: "sub",
+                                            "Быстрая смена DNS-серверов в Windows: Cloudflare, Google, Quad9 и другие. Бунт запоминает прежние настройки, их можно вернуть одной кнопкой."
+                                        }
+                                    }
+                                    div { class: "head-sw",
+                                        span { class: "tag", id: "dNow", "…" }
+                                        span { class: "state", id: "dState" }
+                                        button {
+                                            aria_label: "Использовать выбранный DNS",
+                                            class: "sw",
+                                            "data-act": "dToggle",
+                                            id: "dSw",
+                                            role: "switch",
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "sec-fix",
+                                    hidden: "false",
+                                    id: "dVpn",
+                                    span {
+                                        "Сейчас включён VPN (FPTN или WireGuard): он сам управляет DNS. Отключите его, чтобы менять DNS здесь."
+                                    }
+                                }
+                                div { class: "cols",
+                                    div { class: "stack",
+                                        div { class: "panel",
+                                            div { class: "panel-head",
+                                                h3 { "Выберите сервер" }
+                                                button {
+                                                    class: "btn sm",
+                                                    "data-act": "dPing",
+                                                    id: "dPingBtn",
+                                                    "Проверить скорость"
+                                                }
+                                            }
+                                            div { class: "dns-grid", id: "dGrid" }
+                                            p { class: "note mt-s",
+                                                "Скорость показывает, за сколько сервер отвечает вам. Чем меньше миллисекунд, тем лучше. Без включённого VPN результат точнее."
+                                            }
+                                        }
+                                        div { class: "panel",
+                                            h3 { "Свои адреса" }
+                                            div { class: "row",
+                                                span { class: "lbl",
+                                                    "Основной"
+                                                    small { "Например, 1.1.1.1" }
+                                                }
+                                                input {
+                                                    aria_label: "Основной DNS",
+                                                    class: "field mono",
+                                                    "data-bind": "dn.c1",
+                                                    placeholder: "1.1.1.1",
+                                                    spellcheck: "false",
+                                                    style: "width:190px",
+                                                }
+                                            }
+                                            div { class: "row",
+                                                span { class: "lbl",
+                                                    "Запасной"
+                                                    small { "Не обязателен" }
+                                                }
+                                                input {
+                                                    aria_label: "Запасной DNS",
+                                                    class: "field mono",
+                                                    "data-bind": "dn.c2",
+                                                    placeholder: "1.0.0.1",
+                                                    spellcheck: "false",
+                                                    style: "width:190px",
+                                                }
+                                            }
+                                            div {
+                                                class: "row",
+                                                style: "justify-content:flex-end",
+                                                button {
+                                                    class: "btn primary",
+                                                    "data-act": "dApplyCustom",
+                                                    id: "dCustomBtn",
+                                                    "Применить свои"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div { class: "stack",
+                                        div { class: "panel",
+                                            h3 { "Адаптеры" }
+                                            div { id: "dAdapters" }
+                                            p { class: "note mt-s",
+                                                "DNS меняется на отмеченных адаптерах. Виртуальные (VPN, Hyper-V, Radmin) Бунт не трогает."
+                                            }
+                                        }
+                                        div { class: "panel",
+                                            h3 { "Параметры" }
+                                            div { class: "row",
+                                                div { class: "lbl",
+                                                    "Менять и IPv6"
+                                                    small {
+                                                        "Если у сервера есть IPv6-адреса, они тоже будут заданы"
+                                                    }
+                                                }
+                                                button {
+                                                    aria_label: "Менять и IPv6",
+                                                    class: "sw",
+                                                    "data-sw": "dn.config.ipv6",
+                                                    role: "switch",
+                                                }
+                                            }
+                                            div { class: "row", id: "dDohRow",
+                                                div { class: "lbl",
+                                                    "Шифрование DoH"
+                                                    small {
+                                                        "Только Windows 11 и серверы с поддержкой. Запросы идут по HTTPS, провайдер их не видит"
+                                                    }
+                                                }
+                                                button {
+                                                    aria_label: "Шифрование DoH",
+                                                    class: "sw",
+                                                    "data-sw": "dn.config.doh",
+                                                    role: "switch",
+                                                }
+                                            }
+                                        }
+                                        div { class: "panel",
+                                            h3 { "Вернуть как было" }
+                                            div { class: "row",
+                                                div { class: "lbl",
+                                                    "Автоматически"
+                                                    small {
+                                                        "Адреса DNS выдаёт роутер или провайдер"
+                                                    }
+                                                }
+                                                button {
+                                                    class: "btn sm",
+                                                    "data-act": "dReset",
+                                                    "data-arg": "auto",
+                                                    "Автоматически"
+                                                }
+                                            }
+                                            div { class: "row",
+                                                div { class: "lbl",
+                                                    "Настройки до Бунта"
+                                                    small { id: "dSnapNote",
+                                                        "Появятся после первой смены DNS"
+                                                    }
+                                                }
+                                                button {
+                                                    class: "btn sm",
+                                                    "data-act": "dReset",
+                                                    "data-arg": "restore",
+                                                    id: "dRestore",
+                                                    "Вернуть"
+                                                }
+                                            }
+                                            p {
+                                                class: "note mt-s",
+                                                hidden: "false",
+                                                id: "dMsg",
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            section { "data-page": "fptn", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "FPTN" }
+                                        p { class: "sub",
+                                            "VPN-клиент FPTN под присмотром Бунта: после отключения или сбоя маршруты и DNS возвращаются сами, сбрасывать сеть Windows не нужно."
+                                        }
+                                    }
+                                    div { class: "head-sw",
+                                        span { class: "state", "data-state": "fptn" }
+                                        button {
+                                            aria_label: "FPTN",
+                                            class: "sw",
+                                            "data-svc": "fptn",
+                                            role: "switch",
+                                        }
+                                    }
+                                }
+                                div {
+                                    class: "panel install",
+                                    hidden: "false",
+                                    id: "inst-fptn",
+                                    span {
+                                        class: "badge b-fptn",
+                                        id: "instBadge-fptn",
+                                    }
+                                    h3 { "Не установлено" }
+                                    p { class: "sub",
+                                        "Бунт скачает официальный установщик FPTN, проверит его хеш и тихо установит клиент в папку "
+                                        span { class: "mono", "modules" }
+                                        ", без ярлыков и автозапуска. Нужны права администратора."
+                                    }
+                                    div { class: "inst-meta",
+                                        span {
+                                            "Источник: "
+                                            b { class: "mono", "fptn-project/fptn" }
+                                        }
+                                        span {
+                                            "Версия на GitHub: "
+                                            b {
+                                                class: "mono",
+                                                "data-latest": "fptn",
+                                                "…"
+                                            }
+                                        }
+                                    }
+                                    div {
+                                        class: "note mono",
+                                        "data-modpath": "false",
+                                        hidden: "false",
+                                    }
+                                    div { id: "instAct-fptn" }
+                                }
+                                div { "data-body": "fptn",
+                                    div {
+                                        class: "sec-fix",
+                                        hidden: "false",
+                                        id: "fDirty",
+                                        span {
+                                            "Прошлая сессия FPTN не была закрыта. Маршруты или DNS могли остаться изменёнными."
+                                        }
+                                        button {
+                                            class: "btn sm primary",
+                                            "data-act": "fRepair",
+                                            "Починить сеть"
+                                        }
+                                    }
+                                    div { class: "cols",
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                h3 { "Токен доступа" }
+                                                p { class: "note", id: "fToken",
+                                                    "Токен не добавлен."
+                                                }
+                                                div { class: "field-row mt-s",
+                                                    input {
+                                                        aria_label: "Токен",
+                                                        autocomplete: "off",
+                                                        class: "field mono",
+                                                        "data-bind": "fc.token_in",
+                                                        placeholder: "Вставьте токен целиком",
+                                                        r#type: "password",
+                                                        spellcheck: "false",
+                                                    }
+                                                    button {
+                                                        class: "btn primary",
+                                                        "data-act": "fSaveToken",
+                                                        "Сохранить"
+                                                    }
+                                                    button {
+                                                        class: "btn",
+                                                        "data-act": "fClearToken",
+                                                        "Удалить"
+                                                    }
+                                                }
+                                                p { class: "note mt-s",
+                                                    "Токен выдаёт Telegram-бот FPTN. Он хранится в папке "
+                                                    span { class: "mono", "modules\\fptn\\data" }
+                                                    " и в интерфейсе не показывается."
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Подключение" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Метод обхода"
+                                                        small {
+                                                            "Как трафик маскируется под обычный HTTPS"
+                                                        }
+                                                    }
+                                                    select {
+                                                        aria_label: "Метод обхода",
+                                                        class: "field",
+                                                        "data-bind": "fc.bypass_method",
+                                                        style: "width:210px",
+                                                        option { value: "obfuscation",
+                                                            "Обфускация TLS"
+                                                        }
+                                                        option { value: "sni-spoofing-chrome-149",
+                                                            "Chrome 149"
+                                                        }
+                                                        option { value: "sni-spoofing-chrome-148",
+                                                            "Chrome 148"
+                                                        }
+                                                        option { value: "sni-spoofing-chrome-147",
+                                                            "Chrome 147"
+                                                        }
+                                                        option { value: "sni-spoofing-chrome-146",
+                                                            "Chrome 146"
+                                                        }
+                                                        option { value: "sni-spoofing-chrome-145",
+                                                            "Chrome 145"
+                                                        }
+                                                        option { value: "sni-spoofing-firefox-151",
+                                                            "Firefox 151"
+                                                        }
+                                                        option { value: "sni-spoofing-firefox-150",
+                                                            "Firefox 150"
+                                                        }
+                                                        option { value: "sni-spoofing-firefox-149",
+                                                            "Firefox 149"
+                                                        }
+                                                        option { value: "sni-spoofing-yandex-26-4",
+                                                            "Яндекс Браузер 26.4"
+                                                        }
+                                                        option { value: "sni-spoofing-yandex-26-3",
+                                                            "Яндекс Браузер 26.3"
+                                                        }
+                                                        option { value: "sni-spoofing-yandex-25",
+                                                            "Яндекс Браузер 25"
+                                                        }
+                                                        option { value: "sni-spoofing-yandex-24",
+                                                            "Яндекс Браузер 24"
+                                                        }
+                                                        option { value: "sni-spoofing-safari-26-5",
+                                                            "Safari 26.5"
+                                                        }
+                                                        option { value: "sni-spoofing-safari-26-4",
+                                                            "Safari 26.4"
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Стратегия соединения"
+                                                        small {
+                                                            "Сколько туннелей держать одновременно"
+                                                        }
+                                                    }
+                                                    select {
+                                                        aria_label: "Стратегия",
+                                                        class: "field",
+                                                        "data-bind": "fc.strategy",
+                                                        style: "width:210px",
+                                                        option { value: "rolling-tunnel",
+                                                            "Один туннель"
+                                                        }
+                                                        option { value: "dual-rolling-tunnel",
+                                                            "Два туннеля"
+                                                        }
+                                                        option { value: "triple-rolling-tunnel",
+                                                            "Три туннеля"
+                                                        }
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Сервер"
+                                                        small { id: "fSrvNote",
+                                                            "Список берётся из токена. Нажмите на блок, чтобы выбрать сервер, можно несколько. Не выбран ни один: клиент сам берёт самый быстрый"
+                                                        }
+                                                    }
+                                                    div { class: "inl",
+                                                        button {
+                                                            class: "btn sm",
+                                                            "data-act": "fPing",
+                                                            id: "fPingBtn",
+                                                            title: "Проверить время ответа всех серверов",
+                                                            "Пинг"
+                                                        }
+                                                    }
+                                                }
+                                                div {
+                                                    class: "strats srvs",
+                                                    id: "fServers",
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "SNI"
+                                                        small { "Домен в TLS-рукопожатии" }
+                                                    }
+                                                    input {
+                                                        aria_label: "SNI",
+                                                        class: "field mono",
+                                                        "data-bind": "fc.sni",
+                                                        spellcheck: "false",
+                                                        style: "width:210px",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "MTU"
+                                                        small { "От 576 до 65535" }
+                                                    }
+                                                    input {
+                                                        aria_label: "MTU",
+                                                        class: "field mono",
+                                                        "data-bind": "fc.mtu",
+                                                        inputmode: "numeric",
+                                                        style: "width:110px",
+                                                    }
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Маршрутизация" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Мимо VPN"
+                                                        small {
+                                                            "Сети через запятую, трафик к ним идёт напрямую"
+                                                        }
+                                                    }
+                                                }
+                                                input {
+                                                    aria_label: "Исключаемые сети",
+                                                    class: "field mono",
+                                                    "data-bind": "fc.exclude_networks",
+                                                    placeholder: "10.0.0.0/8, 192.168.0.0/16",
+                                                    spellcheck: "false",
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Всегда через VPN"
+                                                        small { "Сети через запятую" }
+                                                    }
+                                                }
+                                                input {
+                                                    aria_label: "Сети через VPN",
+                                                    class: "field mono",
+                                                    "data-bind": "fc.include_networks",
+                                                    placeholder: "172.16.0.0/12",
+                                                    spellcheck: "false",
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Раздельный туннель"
+                                                        small {
+                                                            "Решать по доменам, что идёт через VPN"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Раздельный туннель",
+                                                        class: "sw",
+                                                        "data-sw": "fc.split",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Режим" }
+                                                    select {
+                                                        aria_label: "Режим раздельного туннеля",
+                                                        class: "field",
+                                                        "data-bind": "fc.split_mode",
+                                                        style: "width:250px",
+                                                        option { value: "exclude",
+                                                            "Перечисленные домены мимо VPN"
+                                                        }
+                                                        option { value: "include",
+                                                            "Только перечисленные через VPN"
+                                                        }
+                                                    }
+                                                }
+                                                input {
+                                                    aria_label: "Домены раздельного туннеля",
+                                                    class: "field mono mt-s",
+                                                    "data-bind": "fc.split_domains",
+                                                    placeholder: "ru, vk.com (пусто: список клиента)",
+                                                    spellcheck: "false",
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Блокировка рекламы"
+                                                        small { "На уровне DNS" }
+                                                    }
+                                                    button {
+                                                        aria_label: "Блокировка рекламы",
+                                                        class: "sw",
+                                                        "data-sw": "fc.adblock",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Заблокированные домены"
+                                                        small {
+                                                            "Пусто: список клиента по умолчанию"
+                                                        }
+                                                    }
+                                                }
+                                                input {
+                                                    aria_label: "Заблокированные домены",
+                                                    class: "field mono",
+                                                    "data-bind": "fc.blacklist",
+                                                    placeholder: "example.com, example.org",
+                                                    spellcheck: "false",
+                                                }
+                                            }
+                                        }
+                                        div { class: "stack",
+                                            div { class: "panel",
+                                                h3 { "Виртуальный адаптер" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Состояние" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "fAdState",
+                                                        "–"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Драйвер" }
+                                                    span {
+                                                        class: "val",
+                                                        id: "fAdDesc",
+                                                        "–"
+                                                    }
+                                                }
+                                                div {
+                                                    class: "row",
+                                                    style: "justify-content:flex-end;gap:8px;flex-wrap:wrap",
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "fAdapter",
+                                                        "data-arg": "enable",
+                                                        id: "fAdOn",
+                                                        "Включить"
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "fAdapter",
+                                                        "data-arg": "disable",
+                                                        id: "fAdOff",
+                                                        "Отключить"
+                                                    }
+                                                    button {
+                                                        class: "btn sm danger",
+                                                        "data-act": "fAdapter",
+                                                        "data-arg": "remove",
+                                                        id: "fAdDel",
+                                                        "Удалить"
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Имя адаптера"
+                                                        small {
+                                                            "Бунт управляет только им, чужие адаптеры не трогает"
+                                                        }
+                                                    }
+                                                    input {
+                                                        aria_label: "Имя адаптера",
+                                                        class: "field mono",
+                                                        "data-bind": "fc.tun_name",
+                                                        spellcheck: "false",
+                                                        style: "width:130px",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Адрес адаптера"
+                                                        small { "IPv4 внутри туннеля" }
+                                                    }
+                                                    input {
+                                                        aria_label: "Адрес адаптера",
+                                                        class: "field mono",
+                                                        "data-bind": "fc.tun_ip",
+                                                        spellcheck: "false",
+                                                        style: "width:130px",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Удалять адаптер после отключения"
+                                                        small {
+                                                            "Чтобы не копились «неопознанные сети»"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Удалять адаптер",
+                                                        class: "sw",
+                                                        "data-sw": "fc.remove_adapter",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Защита сети" }
+                                                p { class: "note",
+                                                    "Перед подключением Бунт запоминает основной шлюз и DNS. После отключения, сбоя или выхода из Бунта он убирает только маршруты FPTN, возвращает DNS и закрывает адаптер. Сброс сети Windows не нужен, Radmin VPN и другие адаптеры не затрагиваются."
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Искать шлюз автоматически"
+                                                        small {
+                                                            "Только среди Ethernet и Wi-Fi, в обход Radmin, Hamachi и других VPN"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Искать шлюз автоматически",
+                                                        class: "sw",
+                                                        "data-sw": "fc.auto_gateway",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Починить сеть"
+                                                        small {
+                                                            "Убрать следы FPTN вручную, пока он отключён"
+                                                        }
+                                                    }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "fRepair",
+                                                        "Починить"
+                                                    }
+                                                }
+                                                p {
+                                                    class: "note mt-s",
+                                                    hidden: "false",
+                                                    id: "fRepairMsg",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Дополнительно" }
+                                                div { class: "row",
+                                                    div { class: "lbl",
+                                                        "Подключаться при запуске Бунта"
+                                                        small {
+                                                            "Включите вместе с автозапуском Бунта в «Настройках»"
+                                                        }
+                                                    }
+                                                    button {
+                                                        aria_label: "Подключаться при запуске",
+                                                        class: "sw",
+                                                        "data-sw": "fc.autostart",
+                                                        role: "switch",
+                                                    }
+                                                }
+                                                div {
+                                                    class: "row",
+                                                    style: "justify-content:flex-end;gap:8px",
+                                                    button {
+                                                        class: "btn",
+                                                        "data-act": "fReset",
+                                                        "Сбросить"
+                                                    }
+                                                    button {
+                                                        class: "btn primary",
+                                                        "data-act": "fSave",
+                                                        "Применить"
+                                                    }
+                                                }
+                                                p { class: "note mt-s",
+                                                    "Настройки применяются при следующем подключении. Токен сохраняется отдельной кнопкой."
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Лог клиента" }
+                                                    button {
+                                                        class: "btn sm",
+                                                        "data-act": "fLog",
+                                                        "Показать"
+                                                    }
+                                                }
+                                                pre {
+                                                    class: "logbox",
+                                                    hidden: "false",
+                                                    id: "fLog",
+                                                }
+                                            }
+                                            div { class: "panel",
+                                                h3 { "Компонент" }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Версия" }
+                                                    span { class: "val", id: "fVer", "–" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Источник" }
+                                                    span { class: "val", "fptn-project/fptn" }
+                                                }
+                                                div { class: "row",
+                                                    span { class: "lbl", "Режим" }
+                                                    span { class: "val",
+                                                        "Консольный клиент, без окна"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            section { "data-page": "speed", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Проверка скорости" }
+                                        p { class: "sub",
+                                            "Измерьте задержку, загрузку и отдачу через текущий интернет-маршрут."
+                                        }
+                                    }
+                                }
+                                div { class: "panel speed-check",
+                                    div { class: "speed-start-wrap",
+                                        button {
+                                            aria_busy: "false",
+                                            aria_describedby: "speedDisclosure",
+                                            class: "speed-start",
+                                            "data-act": "speedTest",
+                                            id: "speedStart",
+                                            r#type: "button",
+                                            span { id: "speedStartLabel", "Старт" }
+                                        }
+                                        div {
+
+                                            class: "speed-activity",
+                                            hidden: "false",
+                                            id: "speedActivity",
+                                            i {}
+                                            i {}
+                                            i {}
+                                            i {}
+                                            i {}
+                                            i {}
+                                        }
+                                        p {
+                                            aria_live: "polite",
+                                            class: "note",
+                                            id: "speedStatus",
+                                            role: "status",
+                                            "Нажмите «Старт», чтобы начать проверку."
+                                        }
+                                    }
+                                    div {
+                                        aria_label: "Результаты проверки скорости",
+                                        class: "speed-metrics",
+                                        button {
+                                            aria_controls: "speedChart",
+                                            aria_expanded: "false",
+                                            class: "speed-metric speed-metric-click",
+                                            "data-act": "speedChart",
+                                            "data-arg": "latency",
+                                            disabled: "false",
+                                            id: "speedLatencyCard",
+                                            r#type: "button",
+                                            span { "Задержка" }
+                                            strong { id: "speedLatency", "—" }
+                                            small {
+                                                class: "speed-quality",
+                                                id: "speedLatencyQuality",
+                                                "—"
+                                            }
+                                            small { "мс · медиана 7 проб" }
+                                        }
+                                        button {
+                                            aria_controls: "speedChart",
+                                            aria_expanded: "false",
+                                            class: "speed-metric speed-metric-click",
+                                            "data-act": "speedChart",
+                                            "data-arg": "download",
+                                            disabled: "false",
+                                            id: "speedDownloadCard",
+                                            r#type: "button",
+                                            span { "Загрузка" }
+                                            strong { id: "speedDownload", "—" }
+                                            small {
+                                                class: "speed-quality",
+                                                id: "speedDownloadQuality",
+                                                "—"
+                                            }
+                                            small { "Мбит/с · медиана 5 проб" }
+                                        }
+                                        button {
+                                            aria_controls: "speedChart",
+                                            aria_expanded: "false",
+                                            class: "speed-metric speed-metric-click",
+                                            "data-act": "speedChart",
+                                            "data-arg": "upload",
+                                            disabled: "false",
+                                            id: "speedUploadCard",
+                                            r#type: "button",
+                                            span { "Отдача" }
+                                            strong { id: "speedUpload", "—" }
+                                            small {
+                                                class: "speed-quality",
+                                                id: "speedUploadQuality",
+                                                "—"
+                                            }
+                                            small { "Мбит/с · медиана 5 проб" }
+                                        }
+                                        div { class: "speed-metric",
+                                            span { "Сходимость" }
+                                            strong { id: "speedStability", "—" }
+                                            small { id: "speedStabilityMeta",
+                                                "Разброс повторных проб"
+                                            }
+                                        }
+                                    }
+                                    p {
+                                        class: "note speed-chart-hint",
+                                        hidden: "false",
+                                        id: "speedChartHint",
+                                        "Нажмите на задержку, загрузку или отдачу, чтобы открыть график отдельных проб."
+                                    }
+                                    section {
+                                        aria_live: "polite",
+                                        class: "speed-chart",
+                                        hidden: "false",
+                                        id: "speedChart",
+                                        div { class: "speed-chart-head",
+                                            h3 { id: "speedChartTitle", "График замеров" }
+                                            button {
+                                                class: "btn sm",
+                                                "data-act": "speedChartClose",
+                                                r#type: "button",
+                                                "Закрыть график"
+                                            }
+                                        }
+                                        div {
+                                            class: "speed-chart-canvas",
+                                            id: "speedChartCanvas",
+                                        }
+                                        p {
+                                            class: "note",
+                                            id: "speedChartCaption",
+                                        }
+                                    }
+                                    div {
+                                        class: "speed-details",
+                                        hidden: "false",
+                                        id: "speedDetails",
+                                        h3 { "Подробности результата" }
+                                        div { class: "speed-detail-grid",
+                                            div { class: "speed-detail",
+                                                span { "Задержка, минимум–максимум" }
+                                                strong { id: "speedLatencyRange", "—" }
+                                            }
+                                            div { class: "speed-detail",
+                                                span { "Загрузка, минимум–максимум" }
+                                                strong { id: "speedDownloadRange", "—" }
+                                            }
+                                            div { class: "speed-detail",
+                                                span { "Разброс загрузки" }
+                                                strong { id: "speedDownloadSpread", "—" }
+                                            }
+                                            div { class: "speed-detail",
+                                                span { "Отдача, минимум–максимум" }
+                                                strong { id: "speedUploadRange", "—" }
+                                            }
+                                            div { class: "speed-detail",
+                                                span { "Разброс отдачи" }
+                                                strong { id: "speedUploadSpread", "—" }
+                                            }
+                                            div { class: "speed-detail",
+                                                span { "Передано данных" }
+                                                strong { id: "speedTraffic", "—" }
+                                            }
+                                            div { class: "speed-detail",
+                                                span { "Длительность теста" }
+                                                strong { id: "speedDuration", "—" }
+                                            }
+                                        }
+                                        div { class: "speed-components-wrap",
+                                            h4 { "Что было включено в Бунте" }
+                                            ul {
+                                                class: "speed-components",
+                                                id: "speedComponentsList",
+                                            }
+                                            p { class: "note",
+                                                "Снимок состояния на момент запуска проверки. Внешние VPN и приложения, не управляемые Бунтом, программа определить не может."
+                                            }
+                                        }
+                                    }
+                                    details { class: "speed-method",
+                                        summary {
+                                            "Как считаются результаты и что влияет на точность"
+                                        }
+                                        p { class: "note",
+                                            "Задержка — медиана 7 HTTP-проб с паузой между запросами; загрузка и отдача — медиана 5 проб каждого направления, распределённых по времени. Нажмите на карточку результата, чтобы открыть график отдельных проб; итоговым значением остаётся медиана. Тест обычно занимает не менее 8 секунд. Для быстрых каналов объём передачи увеличивается после первой пробы; суммарный максимум — около 13,5 МиБ полезных данных. Цветовая оценка — ориентир: задержка до 20/50/100 мс — отлично/хорошо/средне; загрузка от 100/25/5 Мбит/с и отдача от 20/5/1 Мбит/с — отлично/хорошо/средне; меньшие скорости или большая задержка отмечаются как низкие. Сходимость показывает больший разброс загрузки и отдачи: (максимум − минимум) / медиана; до 10% — высокая, до 25% — средняя, выше — низкая. Это оценка повторяемости, а не лабораторная гарантия точности. На результат влияют Wi‑Fi, VPN, расстояние до узла Cloudflare, загрузка канала и фоновые приложения. Для сравнения повторите тест в одинаковых условиях; по возможности используйте кабель и остановите другие загрузки."
+                                        }
+                                    }
+                                    p {
+                                        class: "note speed-note",
+                                        id: "speedDisclosure",
+                                        "Запросы идут к Cloudflare через текущий системный маршрут, включая включённые VPN и прокси."
+                                    }
+                                }
+                            }
+                            section { "data-page": "security", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Безопасность" }
+                                        p { class: "sub",
+                                            "Бунт ловит подмену: вирусы любят менять .bat-скрипты и драйверы, подкладывать свои файлы, службы и записи автозапуска. Проверка сверяет файлы с хешами установки, ищет опасные команды в скриптах, проверяет подписи, службы и драйверы запрета, автозапуск и hosts."
+                                        }
+                                    }
+                                }
+                                div { class: "panel",
+                                    div { class: "sec-top",
+                                        span { class: "sec-ico", id: "secIco", icons::icon_28 {} }
+                                        div {
+                                            h2 {
+                                                id: "secTitle",
+                                                style: "font-size:18px;font-weight:600",
+                                            }
+                                            p { class: "note", id: "secText" }
+                                        }
+                                    }
+                                    div { class: "sec-list", id: "secList" }
+                                    div { id: "secFix" }
+                                    div { class: "btnrow",
+                                        button {
+                                            class: "btn primary",
+                                            "data-act": "runSec",
+                                            id: "btnSec",
+                                            icons::icon_29 {}
+                                            "Быстрая проверка"
+                                        }
+                                        button {
+                                            class: "btn",
+                                            "data-act": "runSecOnline",
+                                            id: "btnSecOnline",
+                                            icons::icon_30 {}
+                                            "Сверить с GitHub"
+                                        }
+                                        span {
+                                            class: "note",
+                                            style: "align-self:center",
+                                            "Последняя проверка: "
+                                            span { id: "secLast" }
+                                        }
+                                    }
+                                    p { class: "note mt",
+                                        "Быстрая проверка работает без интернета и запускается сама при старте Бунта и раз в шесть часов: о нарушении она сообщит сама, а у раздела «Безопасность» в меню появится красная точка. «Сверить с GitHub» скачивает оригинальные релизы (запрет Discord и Telegram, ядро Xray) и сверяет файлы с ними. Она ловит и подмену самого списка хешей, но качает архивы."
+                                    }
+                                }
+                            }
+                            section { "data-page": "updates", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Обновления" }
+                                        p { class: "sub",
+                                            "Версии Бунта и установленных компонентов. Ничего не скачивается, пока вы сами не нажмёте кнопку."
+                                        }
+                                    }
+                                }
+                                div { class: "panel", id: "verPanel",
+                                    div { class: "panel-head",
+                                        h3 { "Версии и обновления" }
+                                        div { class: "vhead",
+                                            span { class: "note",
+                                                "Проверено: "
+                                                span { id: "lastCheck" }
+                                            }
+                                            button {
+                                                class: "btn sm",
+                                                "data-act": "checkUpdates",
+                                                icons::icon_31 {}
+                                                "Проверить"
+                                            }
+                                        }
+                                    }
+                                    p {
+                                        class: "note warn",
+                                        hidden: "false",
+                                        id: "verErr",
+                                    }
+                                    div { id: "verList" }
+                                }
+                            }
+                            section { "data-page": "settings", hidden: "false",
+                                div { class: "page-head",
+                                    div {
+                                        h1 { "Настройки" }
+                                        p { class: "sub",
+                                            "Простой и понятный интерфейс."
+                                        }
+                                    }
+                                }
+                                div { class: "cols",
+                                    div { class: "stack",
+                                        div { class: "panel",
+                                            h3 { "Общие" }
+                                            div { class: "row",
+                                                div { class: "lbl",
+                                                    "Запускать при старте Windows"
+                                                    small { id: "autoInfo" }
+                                                }
+                                                button {
+                                                    aria_label: "Запускать при старте Windows",
+                                                    class: "sw",
+                                                    "data-sw": "settings.autostart",
+                                                    role: "switch",
+                                                }
+                                            }
+                                            div { class: "row", id: "autoAdminRow",
+                                                div { class: "lbl",
+                                                    "Запускать с правами администратора"
+                                                    small {
+                                                        "Бунт стартует при входе в Windows сразу от администратора и без запроса UAC, поэтому запрет и VPN работают без «Дать права». Заменяет обычный автозапуск. Включается и выключается из Бунта с правами администратора. Запись создаётся в планировщике заданий и удаляется вместе с программой."
+                                                    }
+                                                    small { id: "autoAdminInfo" }
+                                                }
+                                                button {
+                                                    aria_label: "Запускать с правами администратора",
+                                                    class: "sw",
+                                                    "data-sw": "settings.autostart_admin",
+                                                    role: "switch",
+                                                }
+                                            }
+                                            div { class: "row",
+                                                span { class: "lbl", "Сворачивать в трей" }
+                                                button {
+                                                    aria_label: "Сворачивать в трей",
+                                                    class: "sw",
+                                                    "data-sw": "settings.tray",
+                                                    role: "switch",
+                                                }
+                                            }
+                                            div { class: "row",
+                                                span { class: "lbl",
+                                                    "Показывать уведомления"
+                                                }
+                                                button {
+                                                    aria_label: "Показывать уведомления",
+                                                    class: "sw",
+                                                    "data-sw": "settings.notify",
+                                                    role: "switch",
+                                                }
+                                            }
+                                            div { class: "row",
+                                                span { class: "lbl",
+                                                    "Проверять обновления автоматически"
+                                                }
+                                                button {
+                                                    aria_label: "Проверять обновления автоматически",
+                                                    class: "sw",
+                                                    "data-sw": "settings.autoupdate",
+                                                    role: "switch",
+                                                }
+                                            }
+                                            div { class: "row",
+                                                div { class: "lbl",
+                                                    "Анимации интерфейса"
+                                                    small { "Анимации значков меню." }
+                                                }
+                                                button {
+                                                    aria_label: "Анимации интерфейса",
+                                                    class: "sw",
+                                                    "data-sw": "settings.animations",
+                                                    role: "switch",
+                                                }
+                                            }
+                                            div { class: "row",
+                                                div { class: "lbl",
+                                                    "Стиль заголовка окна"
+                                                    small {
+                                                        "Классический использует заголовок Windows, кастомный — кнопки Бунта."
+                                                    }
+                                                }
+                                                select {
+                                                    aria_label: "Стиль заголовка окна",
+                                                    class: "field",
+                                                    "data-bind": "settings.titlebar_style",
+                                                    id: "titlebarStyle",
+                                                    style: "width:170px",
+                                                    option { value: "classic", "Классический" }
+                                                    option { value: "custom", "Кастомный" }
+                                                }
+                                            }
+                                            div { class: "row",
+                                                span { class: "lbl", "Тема интерфейса" }
+                                                select {
+                                                    aria_label: "Тема интерфейса",
+                                                    class: "field",
+                                                    id: "themeSelect",
+                                                    style: "width:170px",
+                                                    option { value: "dark", "Тёмная" }
+                                                    option { value: "light", "Светлая" }
+                                                }
+                                            }
+                                            div { class: "row",
+                                                span { class: "lbl", "Язык интерфейса" }
+                                                select {
+                                                    aria_label: "Язык интерфейса",
+                                                    class: "field",
+                                                    style: "width:170px",
+                                                    option { "Русский" }
+                                                    option { disabled: "false", "English (скоро)" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div { class: "stack",
+                                        div { class: "panel",
+                                            h3 { "О программе" }
+                                            div { class: "about",
+                                                span { class: "mark", icons::icon_32 {} }
+                                                div {
+                                                    div { class: "strong",
+                                                        "Бунт "
+                                                        span { class: "note",
+                                                            "v"
+                                                            span { "data-appver": "false",
+                                                                "0.1.0"
+                                                            }
+                                                        }
+                                                    }
+                                                    div { class: "note",
+                                                        "Единый центр сетевых инструментов"
+                                                    }
+                                                    div { class: "links",
+                                                        button {
+                                                            class: "link",
+                                                            "data-url": "https://github.com/belka-developer/bunt",
+                                                            "GitHub"
+                                                        }
+                                                        button {
+                                                            class: "link",
+                                                            "data-url": "https://github.com/belka-developer/bunt#readme",
+                                                            "Документация"
+                                                        }
+                                                        button {
+                                                            class: "link",
+                                                            "data-url": "https://discord.gg/dw65R5Mvft",
+                                                            "Поддержка"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            p { class: "note mt",
+                                                "Лицензия: GNU General Public License v3.0. Сделано для тех, кто ценит свободу."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                aside { class: "tray-wrap", id: "tray",
+                    div { class: "cap", "Меню в трее" }
+                    div { class: "tray",
+                        div { class: "tray-head",
+                            icons::icon_33 {}
+                            "Бунт"
+                        }
+                        ul { id: "trayList" }
+                        div { class: "tray-foot",
+                            span { id: "trayIcons", "Служб активно: 0" }
+                            span { id: "trayClock" }
+                        }
+                    }
+                }
+            }
+        }
+        div { class: "modal", hidden: "false", id: "modal",
+            div {
+                aria_labelledby: "mTitle",
+                aria_modal: "true",
+                class: "dialog",
+                role: "dialog",
+                div { class: "d-head",
+                    h3 { id: "mTitle" }
+                    button {
+                        aria_label: "Закрыть",
+                        class: "btn sm ghost",
+                        "data-act": "closeModal",
+                        icons::icon_34 {}
+                    }
+                }
+                div { class: "d-body", id: "mBody" }
+                div { class: "d-foot", id: "mFoot" }
+            }
+        }
+        div { aria_live: "polite", class: "toasts", id: "toasts" }
+    }
+}
+
+mod icons {
+    use super::*;
+
+    pub(crate) fn icon_0() -> Element {
+        rsx! {
+            svg {
+
+                "focusable": "false",
+                height: "0",
+                style: "position:absolute",
+                width: "0",
+                defs {
+                    symbol { id: "i-mark", view_box: "205 207 614 614",
+                        g { fill: "currentColor", stroke: "none",
+                            path {
+                                d: "M410.5,836.5C403.7,835.7 386.1,831.2 384.3,829.8C383.1,828.9 383.9,828.3 388.5,826.4C400.3,821.5 412.7,815.1 424.5,807.8C427.9,805.6 431.9,803.2 433.2,802.3C435.7,800.8 438.2,799.1 447.9,792.1C452.3,789.0 454.3,787.4 466.2,777.8C477.4,768.8 508.5,737.7 516.9,727.0C519.7,723.5 523.6,719.5 524.4,719.5C525.6,719.5 525.3,720.6 520.3,734.2C518.4,739.2 515.6,746.9 514.0,751.2C496.6,798.8 476.8,823.1 447.2,833.2C438.1,836.4 421.7,837.8 410.5,836.5ZM348.8,804.2C328.5,801.7 308.4,794.6 289.2,783.2C283.8,780.0 283.6,779.6 285.7,777.6C290.5,773.1 310.2,758.7 323.2,750.3C327.4,747.6 331.3,745.0 332.1,744.5C332.8,744.0 335.9,742.0 339.1,740.1C342.2,738.2 347.2,735.1 350.2,733.2C353.3,731.4 358.2,728.4 361.2,726.6C364.3,724.8 368.5,722.2 370.7,720.9C372.9,719.5 376.7,717.2 379.2,715.8C381.7,714.3 386.6,711.5 390.0,709.4C393.4,707.3 400.3,703.4 405.2,700.6C410.2,697.8 415.8,694.7 417.8,693.6C433.6,684.7 456.7,673.0 480.0,662.0C508.4,648.6 523.9,639.7 545.8,624.3C566.5,609.7 588.0,589.1 606.9,565.6C611.9,559.3 612.3,558.5 610.1,558.5C573.5,558.4 542.2,533.0 524.6,489.0C523.8,486.9 522.4,483.8 521.6,482.0C520.8,480.2 519.3,476.5 518.2,473.8C507.3,444.5 495.6,430.3 474.3,420.5C470.1,418.6 462.4,416.0 443.2,410.0C436.9,408.0 428.7,405.3 425.0,404.0C421.3,402.7 417.4,401.3 416.2,401.0C415.1,400.6 412.2,399.5 409.8,398.5C407.3,397.4 402.8,395.6 399.8,394.3C361.3,378.7 329.7,357.6 318.2,339.9C304.7,319.2 300.9,285.0 307.3,242.0C309.8,224.5 310.6,221.8 312.4,224.5C314.0,226.9 325.5,241.0 331.2,247.7C346.3,265.2 370.3,288.8 389.4,304.9C392.6,307.6 396.7,311.1 398.7,312.8C406.2,319.1 420.4,330.0 434.4,340.1C446.6,348.9 471.7,364.4 490.8,374.8C500.2,380.1 501.1,380.5 508.3,384.8C530.9,398.1 539.8,410.0 550.2,441.0C562.3,477.2 567.3,488.8 576.4,502.7C589.0,522.0 608.9,535.0 625.8,535.0C629.0,535.0 629.0,535.0 630.3,533.0C631.9,530.6 632.0,530.8 626.5,528.2C616.5,523.7 606.7,515.5 600.8,506.9C598.4,503.3 598.4,503.2 604.1,499.9C613.3,494.4 621.1,487.3 629.9,476.1C644.6,457.4 648.5,453.0 655.4,446.8C673.5,430.6 696.1,424.5 717.3,430.0C731.8,433.8 744.0,445.9 748.8,461.2C749.3,462.8 750.2,464.4 750.7,464.8C751.3,465.2 753.5,466.7 755.8,468.1C761.4,471.8 767.2,477.8 770.4,483.2C774.3,489.9 774.1,490.2 766.8,488.7C760.9,487.5 748.0,487.5 743.0,488.7C723.0,493.5 709.6,515.2 703.5,552.2C696.3,597.1 690.0,613.5 671.1,637.2C669.6,639.2 667.5,641.8 666.5,643.0C661.4,649.5 651.7,658.9 645.2,663.7C621.2,681.8 581.3,695.6 538.2,700.7C521.3,702.8 519.0,703.0 514.8,703.0C510.3,703.0 508.6,703.8 499.1,710.1C487.0,718.2 477.7,726.9 459.4,747.3C428.5,781.7 409.6,795.1 382.2,801.9C373.1,804.2 357.6,805.2 348.8,804.2ZM322.5,725.2C304.6,723.0 281.6,711.2 266.1,696.3C262.3,692.6 262.3,692.6 271.5,691.0C286.3,688.5 326.1,680.0 337.2,677.0C353.4,672.7 373.3,666.8 382.0,663.7C383.8,663.1 387.9,661.6 391.2,660.5C404.4,655.9 426.7,647.0 442.5,640.0C451.0,636.3 451.4,636.6 445.8,643.5C420.2,674.8 365.3,717.3 342.0,723.8C337.3,725.1 327.4,725.8 322.5,725.2ZM446.6,618.7C435.4,617.6 415.7,612.8 408.0,609.4C406.8,608.9 404.4,607.9 402.7,607.2C392.9,603.5 374.0,592.6 365.3,585.6C363.3,584.0 360.5,581.8 359.0,580.7C350.0,573.8 350.0,573.8 362.8,573.3C391.8,572.3 423.4,563.7 448.8,550.1C457.1,545.6 456.4,544.9 446.2,547.7C438.6,549.8 428.7,551.6 412.8,553.8C403.4,555.1 373.6,555.1 364.5,553.8C330.5,548.9 315.6,540.6 293.7,514.0C279.6,496.9 262.6,469.5 266.1,469.5C266.4,469.5 270.6,470.8 275.3,472.5C290.6,477.8 308.3,482.1 325.5,484.7C345.2,487.7 380.9,487.0 397.3,483.3C400.4,482.6 403.1,482.0 403.2,482.0C403.4,482.0 403.5,481.8 403.5,481.5C403.5,481.2 402.4,481.0 401.0,481.0C399.6,481.0 396.3,480.7 393.6,480.3C390.9,479.9 386.3,479.3 383.2,479.0C368.0,477.5 343.0,471.8 328.6,466.5C280.7,448.9 264.2,427.7 253.6,370.0C250.2,351.9 248.0,328.5 249.6,328.5C249.9,328.5 252.7,330.9 255.9,333.9C278.8,355.0 308.9,375.2 343.8,392.6C355.9,398.7 361.8,401.5 375.6,407.6C389.9,413.8 422.4,425.2 443.4,431.2C458.6,435.6 460.5,438.1 465.7,460.0C469.7,476.9 470.7,480.7 474.0,491.5C484.2,524.6 503.0,551.1 526.0,564.6C534.3,569.5 536.2,570.4 540.8,571.9C543.2,572.7 547.2,574.1 549.6,574.9C552.9,576.1 555.5,576.6 560.4,577.0C566.4,577.5 571.7,578.3 572.7,578.9C573.3,579.2 568.6,583.9 566.0,585.4C564.8,586.1 562.7,587.6 561.5,588.6C547.9,600.5 515.1,614.1 491.9,617.5C477.6,619.6 460.1,620.0 446.6,618.7ZM721.6,596.7C721.5,596.2 721.6,594.0 721.9,591.7C724.3,575.0 738.1,545.2 763.7,501.6C768.6,493.3 767.9,493.8 773.4,494.1C779.1,494.5 779.0,494.6 777.3,488.0C775.6,481.2 775.4,481.8 780.3,473.6C786.7,463.0 786.8,458.7 781.2,448.9C765.8,422.2 766.0,403.7 782.0,371.8C784.3,367.1 786.5,363.2 786.8,363.1C787.6,362.9 792.4,371.9 795.2,378.9C805.5,404.3 805.4,421.6 794.5,445.5C791.7,451.6 791.2,453.1 791.9,454.3C792.5,455.3 792.7,455.0 798.2,446.4C799.9,443.7 804.3,436.9 808.1,431.4C822.2,410.7 820.6,414.0 821.1,403.5C822.3,371.6 833.6,354.9 866.6,336.0C875.2,331.0 874.7,330.8 874.3,340.6C873.6,360.3 868.7,377.0 859.8,390.0C854.9,397.3 840.0,409.5 829.5,414.8C826.5,416.3 826.0,416.8 823.8,420.3C816.5,432.2 811.5,440.4 808.4,446.0C806.4,449.4 803.1,455.1 800.9,458.5C795.9,466.6 795.8,467.4 800.1,464.4C801.4,463.5 804.1,460.8 806.2,458.5C821.8,440.8 835.6,432.6 854.5,429.8C864.5,428.3 885.0,427.5 885.0,428.5C885.0,429.4 883.5,432.0 880.4,436.8C862.2,464.1 844.8,473.2 811.7,473.0C801.2,472.9 801.2,472.9 795.7,476.0C788.9,479.8 789.3,479.5 787.1,483.5C786.2,485.3 784.2,488.8 782.7,491.2C778.4,498.7 766.0,521.9 766.0,522.5C766.0,523.7 769.4,521.4 776.2,515.5C798.9,495.9 813.2,492.2 846.1,497.4C855.8,499.0 856.5,499.1 856.5,500.2C856.5,501.0 844.6,512.6 840.2,516.1C821.0,531.3 803.3,535.0 774.0,530.1C770.8,529.5 769.1,530.1 763.2,533.8C759.6,536.0 759.6,536.0 756.0,543.9C750.7,555.3 745.4,569.9 742.5,580.5C740.3,588.7 740.3,588.7 736.2,591.3C732.4,593.7 724.1,597.5 722.7,597.5C722.3,597.5 721.8,597.1 721.6,596.7ZM720.3,471.7C727.3,467.7 725.7,456.3 717.9,453.7C711.3,451.5 704.9,456.1 704.9,462.9C704.9,471.2 713.1,475.9 720.3,471.7Z",
+                                transform: "translate(-23.28 11.21) scale(0.9449)",
+                            }
+                        }
+                    }
+                    symbol { id: "i-home", view_box: "0 0 24 24",
+                        path { d: "M3 11.5 12 4l9 7.5M5.5 10v9.5h5v-5h3v5h5V10" }
+                    }
+                    symbol { id: "i-chat", view_box: "0 0 24 24",
+                        path { d: "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" }
+                        path { d: "M8.5 11h.01M12 11h.01M15.5 11h.01" }
+                    }
+                    symbol { id: "i-plane", view_box: "0 0 24 24",
+                        path { d: "M22 2 11 13M22 2l-7 20-4-9-9-4z" }
+                    }
+                    symbol { id: "i-net", view_box: "0 0 24 24",
+                        circle { cx: "5", cy: "12", r: "2.2" }
+                        circle { cx: "19", cy: "6", r: "2.2" }
+                        circle { cx: "19", cy: "18", r: "2.2" }
+                        path { d: "M7 11l10-4M7 13l10 4" }
+                    }
+                    symbol { id: "i-vpn", view_box: "0 0 24 24",
+                        path { d: "M12 3 4.5 6v5.5c0 4.5 3.1 8 7.5 9.5 4.4-1.5 7.5-5 7.5-9.5V6z" }
+                        circle { cx: "12", cy: "11", r: "2" }
+                        path { d: "M12 13v3" }
+                    }
+                    symbol { id: "i-shield", view_box: "0 0 24 24",
+                        path { d: "M12 3 4.5 6v5.5c0 4.5 3.1 8 7.5 9.5 4.4-1.5 7.5-5 7.5-9.5V6z" }
+                        path { d: "M9 12l2.2 2.2L15.5 10" }
+                    }
+                    symbol { id: "i-refresh", view_box: "0 0 24 24",
+                        path { d: "M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4" }
+                    }
+                    symbol { id: "i-sliders", view_box: "0 0 24 24",
+                        path { d: "M4 7h8M18 7h2M4 17h2M12 17h8" }
+                        circle { cx: "15", cy: "7", r: "2.2" }
+                        circle { cx: "9", cy: "17", r: "2.2" }
+                    }
+                    symbol { id: "i-stop", view_box: "0 0 24 24",
+                        circle { cx: "12", cy: "12", r: "8.5" }
+                        rect {
+                            height: "6",
+                            rx: "1",
+                            width: "6",
+                            x: "9",
+                            y: "9",
+                        }
+                    }
+                    symbol { id: "i-download", view_box: "0 0 24 24",
+                        path { d: "M12 4v11m0 0-4-4m4 4 4-4M5 20h14" }
+                    }
+                    symbol { id: "i-doc", view_box: "0 0 24 24",
+                        path { d: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6" }
+                    }
+                    symbol { id: "i-modules", view_box: "0 0 24 24",
+                        rect {
+                            height: "7",
+                            rx: "1.5",
+                            width: "7",
+                            x: "3.5",
+                            y: "3.5",
+                        }
+                        rect {
+                            height: "7",
+                            rx: "1.5",
+                            width: "7",
+                            x: "13.5",
+                            y: "3.5",
+                        }
+                        rect {
+                            height: "7",
+                            rx: "1.5",
+                            width: "7",
+                            x: "3.5",
+                            y: "13.5",
+                        }
+                        rect {
+                            height: "7",
+                            rx: "1.5",
+                            width: "7",
+                            x: "13.5",
+                            y: "13.5",
+                        }
+                    }
+                    symbol { id: "i-check", view_box: "0 0 24 24",
+                        path { d: "M5 12.5l4.5 4.5L19 7.5" }
+                    }
+                    symbol { id: "i-chev", view_box: "0 0 24 24",
+                        path { d: "M9 6l6 6-6 6" }
+                    }
+                    symbol { id: "i-x", view_box: "0 0 24 24",
+                        path { d: "M6 6l12 12M18 6 6 18" }
+                    }
+                    symbol { id: "i-copy", view_box: "0 0 24 24",
+                        rect {
+                            height: "11",
+                            rx: "2",
+                            width: "11",
+                            x: "9",
+                            y: "9",
+                        }
+                        path { d: "M5 15V6a2 2 0 0 1 2-2h8" }
+                    }
+                    symbol { id: "i-plus", view_box: "0 0 24 24",
+                        path { d: "M12 5v14M5 12h14" }
+                    }
+                    symbol { id: "i-power", view_box: "0 0 24 24",
+                        path { d: "M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" }
+                    }
+                    symbol { id: "i-clock", view_box: "0 0 24 24",
+                        circle { cx: "12", cy: "12", r: "8.5" }
+                        path { d: "M12 7.5V12l3 2" }
+                    }
+                    symbol { id: "i-wifi", view_box: "0 0 24 24",
+                        path { d: "M3 9.5a14 14 0 0 1 18 0M6.5 13a9 9 0 0 1 11 0M10 16.5a4 4 0 0 1 4 0" }
+                        circle { cx: "12", cy: "19.5", r: ".8" }
+                    }
+                    symbol { id: "i-alert", view_box: "0 0 24 24",
+                        path { d: "M12 4 3 20h18z" }
+                        path { d: "M12 10v4M12 17h.01" }
+                    }
+                    symbol { id: "i-globe", view_box: "0 0 24 24",
+                        circle { cx: "12", cy: "12", r: "8.5" }
+                        path { d: "M3.5 12h17M12 3.5c2.5 2.4 3.8 5.2 3.8 8.5s-1.3 6.1-3.8 8.5c-2.5-2.4-3.8-5.2-3.8-8.5S9.5 5.9 12 3.5z" }
+                    }
+                    symbol { id: "i-tunnel", view_box: "0 0 24 24",
+                        path { d: "M4 19v-6a8 8 0 0 1 16 0v6M9 19v-6a3 3 0 0 1 6 0v6" }
+                    }
+                    symbol { id: "i-min", view_box: "0 0 24 24",
+                        path { d: "M6 12h12" }
+                    }
+                    symbol { id: "i-max", view_box: "0 0 24 24",
+                        rect {
+                            height: "12",
+                            rx: "1.5",
+                            width: "12",
+                            x: "6",
+                            y: "6",
+                        }
+                    }
+                    symbol {
+                        fill: "none",
+                        id: "i-vless-nav",
+                        stroke: "currentColor",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        stroke_width: "1.75",
+                        view_box: "0 0 24 24",
+                        circle { cx: "4.5", cy: "5.5", r: "1.8" }
+                        circle { cx: "19.5", cy: "5.5", r: "1.8" }
+                        circle { cx: "12", cy: "19.5", r: "1.8" }
+                        path { d: "M5.35 7.1L11.15 17.9" }
+                        path { d: "M18.65 7.1L12.85 17.9" }
+                    }
+                    symbol {
+                        fill: "none",
+                        id: "i-proxy-nav",
+                        stroke: "currentColor",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        stroke_width: "1.75",
+                        view_box: "0 0 24 24",
+                        circle { cx: "4", cy: "12", r: "1.8" }
+                        circle { cx: "20", cy: "12", r: "1.8" }
+                        rect {
+                            height: "9",
+                            rx: "2",
+                            width: "6",
+                            x: "9",
+                            y: "7.5",
+                        }
+                        path { d: "M5.8 12H9M15 12H18.2" }
+                        g { fill: "currentColor", stroke: "none",
+                            circle { cx: "12", cy: "12", r: "1.25" }
+                        }
+                    }
+                    symbol {
+                        fill: "none",
+                        id: "i-wireguard-nav",
+                        stroke: "currentColor",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        stroke_width: "1.75",
+                        view_box: "0 0 24 24",
+                        circle { cx: "4", cy: "5", r: "1.8" }
+                        circle { cx: "20", cy: "5", r: "1.8" }
+                        path { d: "M4.53 6.72L8 18L12 9.5L16 18L19.47 6.72" }
+                        g { fill: "currentColor", stroke: "none",
+                            circle { cx: "12", cy: "9.5", r: "1.5" }
+                        }
+                    }
+                    symbol {
+                        fill: "none",
+                        id: "i-fptn-nav",
+                        stroke: "currentColor",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        stroke_width: "1.75",
+                        view_box: "0 0 24 24",
+                        circle { cx: "4", cy: "17", r: "1.8" }
+                        circle { cx: "20", cy: "17", r: "1.8" }
+                        rect {
+                            height: "8",
+                            rx: "1.2",
+                            width: "3",
+                            x: "10.5",
+                            y: "12.5",
+                        }
+                        path { d: "M5.2 15.6C7 6 17 6 18.8 15.6" }
+                        g { fill: "currentColor", stroke: "none",
+                            circle { cx: "12", cy: "8.4", r: "1.25" }
+                        }
+                    }
+                    symbol {
+                        fill: "none",
+                        id: "i-telegram-nav",
+                        stroke: "currentColor",
+                        stroke_linecap: "round",
+                        stroke_linejoin: "round",
+                        stroke_width: "1.75",
+                        view_box: "0 0 24 24",
+                        path { d: "M20.5 3.5L3.5 10.2Q2.8 10.6 3.6 11L9.8 13.4L12.6 19.8Q13 20.6 13.4 19.9L20.5 3.5Z" }
+                        path { d: "M9.8 13.4L20.5 3.5" }
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn icon_1() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-mark" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_2() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-sliders" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_3() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-mark" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_4() -> Element {
+        rsx! {
+            svg {  view_box: "0 0 24 24",
+                path { class: "ln", d: "M6 12h12" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_5() -> Element {
+        rsx! {
+            svg {  view_box: "0 0 24 24",
+                g { class: "x",
+                    path { d: "M6.5 6.5l11 11M17.5 6.5l-11 11" }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn icon_6() -> Element {
+        rsx! {
+            svg {
+
+                class: "ic",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                stroke_width: "1.75",
+                view_box: "0 0 24 24",
+                g { class: "home-mark",
+                    path { d: "M7.6 4.9Q9 3.5 10.66 4.61L19 10.2Q20.5 11.2 20.5 13V18Q20.5 20.5 18 20.5H6Q3.5 20.5 3.5 18V11Q3.5 9 4.9 7.6Z" }
+                    path { d: "M7 20.5V14.5Q7 13.5 8 13.5H10Q11 13.5 11 14.5V20.5" }
+                    rect {
+                        height: "3.5",
+                        rx: "0.9",
+                        width: "3.5",
+                        x: "14",
+                        y: "13.5",
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn icon_7() -> Element {
+        rsx! {
+            svg {
+
+                class: "ic",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                stroke_width: "1.75",
+                view_box: "0 0 24 24",
+                g { transform: "translate(7 7)",
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseenter",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "7 7",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "6.2 6.2",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseleave",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "6.2 6.2",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "7 7",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        calc_mode: "spline",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_splines: ".3 0 .5 1;.4 0 .6 1",
+                        key_times: "0;.65;1",
+                        r#type: "translate",
+                        values: "6.2 6.2;18.96 6.20;17.8 6.2",
+                    }
+                    rect {
+                        height: "7",
+                        rx: "1.5",
+                        width: "7",
+                        x: "-3.5",
+                        y: "-3.5",
+                    }
+                    animateTransform {
+                        additive: "sum",
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_times: "0;.45;1",
+                        r#type: "scale",
+                        values: "1;.78;1",
+                    }
+                }
+                g { transform: "translate(17 7)",
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseenter",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "17 7",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "17.8 6.2",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseleave",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "17.8 6.2",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "17 7",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        calc_mode: "spline",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_splines: ".3 0 .5 1;.4 0 .6 1",
+                        key_times: "0;.65;1",
+                        r#type: "translate",
+                        values: "17.8 6.2;17.80 18.96;17.8 17.8",
+                    }
+                    rect {
+                        height: "7",
+                        rx: "1.5",
+                        width: "7",
+                        x: "-3.5",
+                        y: "-3.5",
+                    }
+                    animateTransform {
+                        additive: "sum",
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_times: "0;.45;1",
+                        r#type: "scale",
+                        values: "1;.78;1",
+                    }
+                }
+                g { transform: "translate(7 17)",
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseenter",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "7 17",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "6.2 17.8",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseleave",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "6.2 17.8",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "7 17",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        calc_mode: "spline",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_splines: ".3 0 .5 1;.4 0 .6 1",
+                        key_times: "0;.65;1",
+                        r#type: "translate",
+                        values: "6.2 17.8;6.20 5.04;6.2 6.2",
+                    }
+                    rect {
+                        height: "7",
+                        rx: "1.5",
+                        width: "7",
+                        x: "-3.5",
+                        y: "-3.5",
+                    }
+                    animateTransform {
+                        additive: "sum",
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_times: "0;.45;1",
+                        r#type: "scale",
+                        values: "1;.78;1",
+                    }
+                }
+                g { transform: "translate(17 17)",
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseenter",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "17 17",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "17.8 17.8",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.mouseleave",
+                        calc_mode: "spline",
+                        dur: ".3s",
+                        fill: "freeze",
+                        from: "17.8 17.8",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "17 17",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        calc_mode: "spline",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_splines: ".3 0 .5 1;.4 0 .6 1",
+                        key_times: "0;.65;1",
+                        r#type: "translate",
+                        values: "17.8 17.8;5.04 17.80;6.2 17.8",
+                    }
+                    rect {
+                        height: "7",
+                        rx: "1.5",
+                        width: "7",
+                        x: "-3.5",
+                        y: "-3.5",
+                    }
+                    animateTransform {
+                        additive: "sum",
+                        attribute_name: "transform",
+                        begin: "mbtn.click",
+                        dur: ".5s",
+                        fill: "remove",
+                        key_times: "0;.45;1",
+                        r#type: "scale",
+                        values: "1;.78;1",
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn icon_8() -> Element {
+        rsx! {
+            svg {
+
+                class: "ic",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                stroke_width: "1.75",
+                view_box: "0 0 24 24",
+                path { d: "M8.5 3H12.6Q13.3 3 13.8 3.5L18 7.7Q18.5 8.2 18.5 8.9V18Q18.5 21 15.5 21H8.5Q5.5 21 5.5 18V6Q5.5 3 8.5 3Z" }
+                path { d: "M13 3.2V6.5Q13 8 14.5 8H18.3" }
+                path { d: "M9 12.6H15", stroke_dasharray: "6", stroke_dashoffset: "0" }
+                animate {
+                    attribute_name: "stroke-dashoffset",
+                    begin: "jbtn.click",
+                    dur: "1.15s",
+                    fill: "remove",
+                    key_times: "0;.12;.4;1",
+                    values: "6;6;0;0",
+                }
+                path {
+                    d: "M9 16.6H13.5",
+                    stroke_dasharray: "6",
+                    stroke_dashoffset: "0",
+                }
+                animate {
+                    attribute_name: "stroke-dashoffset",
+                    begin: "jbtn.click",
+                    dur: "1.15s",
+                    fill: "remove",
+                    key_times: "0;.52;.85;1",
+                    values: "6;6;0;0",
+                }
+                g { opacity: "0", transform: "translate(18.5 23)",
+                    animate {
+                        attribute_name: "opacity",
+                        begin: "jbtn.mouseenter",
+                        dur: ".4s",
+                        fill: "freeze",
+                        from: "0",
+                        to: "1",
+                    }
+                    animate {
+                        attribute_name: "opacity",
+                        begin: "jbtn.mouseleave",
+                        dur: ".4s",
+                        fill: "freeze",
+                        from: "1",
+                        to: "0",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "jbtn.mouseenter",
+                        calc_mode: "spline",
+                        dur: ".5s",
+                        fill: "freeze",
+                        from: "18.5 23",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "15.5 20",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "jbtn.mouseleave",
+                        calc_mode: "spline",
+                        dur: ".5s",
+                        fill: "freeze",
+                        from: "15.5 20",
+                        key_splines: ".2 .8 .3 1",
+                        key_times: "0;1",
+                        r#type: "translate",
+                        to: "18.5 23",
+                    }
+                    animateTransform {
+                        attribute_name: "transform",
+                        begin: "jbtn.click",
+                        dur: "1.15s",
+                        fill: "remove",
+                        key_times: "0;.12;.2;.28;.4;.52;.64;.85;1",
+                        r#type: "translate",
+                        values: "15.5 20;9 12.9;11 12.2;12.8 13;15 12.6;9 16.9;11 16.2;13.5 16.6;15.5 20",
+                    }
+                    g { style: "fill:var(--panel,#0f1923)", transform: "scale(.85)",
+                        path { d: "M0 0L.9-3.1Q1-3.4 1.2-3.6L7.2-9.6Q8-10.4 8.8-9.6L9.6-8.8Q10.4-8 9.6-7.2L3.6-1.2Q3.4-1 3.1-.9Z" }
+                        path { d: "M1-3.3L3.3-1" }
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn icon_9() -> Element {
+        rsx! {
+            svg {
+
+                class: "ic",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                stroke_width: "1.75",
+                view_box: "0 0 24 24",
+                g { class: "shield-mark",
+                    path { d: "M10.6 3.3Q12 2.7 13.4 3.3L18.5 5.3Q20 5.9 20 7.5V11.5C20 16.5 16.8 19.8 13.2 21.2Q12 21.7 10.8 21.2C7.2 19.8 4 16.5 4 11.5V7.5Q4 5.9 5.5 5.3Z" }
+                    g { transform: "translate(13.5 9.5)",
+                        path {
+                            class: "shield-spark s1",
+                            d: "M0-3Q.45-.45 3 0Q.45.45 0 3Q-.45.45-3 0Q-.45-.45 0-3Z",
+                            fill: "currentColor",
+                            stroke: "none",
+                        }
+                    }
+                    g { transform: "translate(9 14)",
+                        path {
+                            class: "shield-spark s2",
+                            d: "M0-2Q.3-.3 2 0Q.3.3 0 2Q-.3.3-2 0Q-.3-.3 0-2Z",
+                            fill: "currentColor",
+                            stroke: "none",
+                        }
+                    }
+                    g { transform: "translate(13.5 16)",
+                        path {
+                            class: "shield-spark s3",
+                            d: "M0-1.7Q.25-.25 1.7 0Q.25.25 0 1.7Q-.25.25-1.7 0Q-.25-.25 0-1.7Z",
+                            fill: "currentColor",
+                            stroke: "none",
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn icon_10() -> Element {
+        rsx! {
+            svg {
+
+                class: "ic",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                stroke_width: "1.75",
+                view_box: "0 0 24 24",
+                g { class: "settings-gear",
+                    path { d: "M8.41 5.59Q9.11 5.19 9.36 4.06L9.42 3.81Q9.68 2.69 10.88 2.69L13.12 2.69Q14.32 2.69 14.58 3.81L14.64 4.06Q14.89 5.19 15.59 5.59L15.75 5.68Q16.45 6.09 17.56 5.75L17.8 5.67Q18.91 5.33 19.51 6.37L20.63 8.31Q21.23 9.35 20.38 10.14L20.19 10.31Q19.34 11.1 19.34 11.91L19.34 12.09Q19.34 12.9 20.19 13.69L20.38 13.86Q21.23 14.65 20.63 15.69L19.51 17.63Q18.91 18.67 17.8 18.33L17.56 18.25Q16.45 17.91 15.75 18.32L15.59 18.41Q14.89 18.81 14.64 19.94L14.58 20.19Q14.32 21.31 13.12 21.31L10.88 21.31Q9.68 21.31 9.42 20.19L9.36 19.94Q9.11 18.81 8.41 18.41L8.25 18.32Q7.55 17.91 6.44 18.25L6.2 18.33Q5.09 18.67 4.49 17.63L3.37 15.69Q2.77 14.65 3.62 13.86L3.81 13.69Q4.66 12.9 4.66 12.09L4.66 11.91Q4.66 11.1 3.81 10.31L3.62 10.14Q2.77 9.35 3.37 8.31L4.49 6.37Q5.09 5.33 6.2 5.67L6.44 5.75Q7.55 6.09 8.25 5.68Z" }
+                    circle { cx: "12", cy: "12", r: "3" }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn icon_11() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-alert" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_12() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-wifi" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_13() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-clock" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_14() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-alert" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_15() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-alert" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_16() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_17() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-check" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_18() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_19() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_20() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_21() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-copy" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_22() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_23() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-plus" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_24() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-plus" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_25() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_26() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-plus" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_27() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-download" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_28() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-shield" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_29() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-shield" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_30() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_31() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-refresh" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_32() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-mark" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_33() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-mark" }
+            }
+        }
+    }
+
+    pub(crate) fn icon_34() -> Element {
+        rsx! {
+            svg { class: "ic",
+                use { href: "#i-x" }
+            }
+        }
+    }
+}

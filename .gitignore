@@ -4,3 +4,5 @@ src-tauri/gen/
 *.key
 .env
 .DS_Store
+/dioxus-ui/dist/
+/dioxus-ui/public/legacy/

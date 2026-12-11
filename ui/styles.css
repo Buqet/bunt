@@ -96,6 +96,7 @@ button { font: inherit; color: inherit; }
 /* окно */
 .window { background: var(--win); border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(47, 227, 165, 0.03); min-width: 0; }
 .titlebar { height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: #080f16; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+body.app.custom-titlebar .titlebar { padding-right: 0; }
 .titlebar .ttl { display: flex; align-items: center; gap: 8px; }
 .titlebar .ttl .ic { width: 15px; height: 15px; color: var(--accent); }
 .titlebar .ver { color: var(--muted); font-weight: 400; padding-left: 0; }
@@ -123,6 +124,8 @@ button { font: inherit; color: inherit; }
 
 /* Иконки запускают короткую анимацию при выборе раздела. */
 .nav .ic { overflow: visible; }
+.nav[data-go="modules"] .ic { transform-box: view-box; transform-origin: 12px 12px; }
+.nav.nav-animating[data-go="modules"] .ic { animation: nav-modules-pop .65s cubic-bezier(.3, 1.35, .5, 1) 1; }
 .nav .home-mark,
 .nav .planet-ring,
 .nav .planet-orbit,
@@ -156,6 +159,7 @@ button { font: inherit; color: inherit; }
 .nav[data-go="settings"] .settings-gear { transform-origin: 12px 12px; }
 .nav.nav-animating[data-go="settings"] .settings-gear { animation: nav-settings-turn .8s cubic-bezier(.34, 1.4, .5, 1) 1; }
 @keyframes nav-home-hop { 0% { transform: translateY(0) scale(1); } 15% { transform: translateY(0) scale(1.05, .93); } 45% { transform: translateY(-2.5px) scale(.98, 1.04); } 75% { transform: translateY(0) scale(1.03, .96); } 100% { transform: translateY(0) scale(1); } }
+@keyframes nav-modules-pop { 0% { transform: scale(1) rotate(0); } 35% { transform: scale(.86) rotate(-8deg); } 68% { transform: scale(1.08) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
 @keyframes nav-planet-turn { from { transform: rotate(var(--planet-from, -20deg)); } to { transform: rotate(var(--planet-to, 20deg)); } }
 @keyframes nav-planet-pulse { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.67); } }
 @keyframes nav-update-arrow { 0% { transform: translateY(0); opacity: 1; } 32% { transform: translateY(5.5px); opacity: 1; } 40% { transform: translateY(6.5px); opacity: 0; } 41% { transform: translateY(-8px); opacity: 0; } 52% { transform: translateY(-4px); opacity: 1; } 72% { transform: translateY(1.2px); } 86% { transform: translateY(-.5px); } 100% { transform: translateY(0); opacity: 1; } }
@@ -167,6 +171,7 @@ button { font: inherit; color: inherit; }
 @keyframes nav-discord-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-2.8px); } }
 @media (prefers-reduced-motion: reduce) {
   .nav.nav-animating .home-mark,
+  .nav.nav-animating[data-go="modules"] .ic,
   .nav.nav-animating .planet-ring,
   .nav.nav-animating .planet-orbit,
   .nav.nav-animating .update-arrow,
@@ -791,10 +796,8 @@ html.app-shell body.app.custom-titlebar .shell { height: calc(100% - 38px); }
 :root.animations-disabled *,
 :root.animations-disabled *::before,
 :root.animations-disabled *::after { animation: none !important; transition: none !important; }
-:root.animations-disabled .wc,
-:root.animations-disabled .wc * { transition: background .15s, color .15s, transform .35s cubic-bezier(.3,1.5,.5,1) !important; }
-:root.animations-disabled .wc:hover .ln { animation: dip .5s cubic-bezier(.3,1.4,.5,1) 1 both !important; }
-:root.animations-disabled .wc.close:hover .x { transform: rotate(90deg) scale(1.12) !important; }
+:root.animations-disabled .sw,
+:root.animations-disabled .sw::after { transition: background .18s, color .18s, transform .18s !important; }
 
 /* оранжевая плашка с инструкцией */
 .notice { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; margin-bottom: 16px; }

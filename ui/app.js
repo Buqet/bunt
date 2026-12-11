@@ -557,12 +557,26 @@
     }
     if (persist) saveSettings();
   }
+  var settingsSaveQueue = Promise.resolve();
+  var settingsSaveRevision = 0;
   /* настройки сохраняются сразу при переключении */
   function saveSettings() {
     if (!inTauri) return;
-    T.core.invoke('settings_set', { settings: S.settings }).then(function (s) { S.settings = s; sync(); renderAutostart(); checkAdminTask(); }).catch(function (err) {
+    var revision = ++settingsSaveRevision;
+    var snapshot = Object.assign({}, S.settings);
+    settingsSaveQueue = settingsSaveQueue.catch(function () {}).then(function () {
+      return T.core.invoke('settings_set', { settings: snapshot });
+    }).then(function (s) {
+      if (revision !== settingsSaveRevision) return;
+      S.settings = s;
+      sync(); renderAutostart(); checkAdminTask();
+    }).catch(function (err) {
+      if (revision !== settingsSaveRevision) return;
       toast(String(err).slice(0, 200), 'warn');
-      T.core.invoke('settings_get').then(function (s) { S.settings = s; sync(); renderAutostart(); });
+      return T.core.invoke('settings_get').then(function (s) {
+        if (revision !== settingsSaveRevision) return;
+        S.settings = s; sync(); renderAutostart(); checkAdminTask();
+      }).catch(function () {});
     });
   }
   /* автозапуск: запись в «Автозагрузке» диспетчера задач, Бунт стартует без прав администратора */
@@ -669,8 +683,44 @@
   }
 
 
+  function syncAnimationSetting() {
+    var enabled = S.settings.animations !== false;
+    document.documentElement.classList.toggle('animations-disabled', !enabled);
+    $$('svg').forEach(function (svg) {
+      var animations = $$('animate, animateTransform, animateMotion, set', svg);
+      if (!enabled) {
+        animations.forEach(function (animation) {
+          if (!Object.prototype.hasOwnProperty.call(animation, '_buntOriginalBegin')) {
+            animation._buntHadBegin = animation.hasAttribute('begin');
+            animation._buntOriginalBegin = animation.getAttribute('begin');
+          }
+          animation.setAttribute('begin', 'indefinite');
+          if (typeof animation.endElement === 'function') {
+            try { animation.endElement(); } catch (_) {}
+          }
+        });
+        if (!svg._buntAnimationsDisabled) {
+          if (typeof svg.pauseAnimations === 'function') svg.pauseAnimations();
+          if (typeof svg.setCurrentTime === 'function') {
+            try { svg.setCurrentTime(0); } catch (_) {}
+          }
+          svg._buntAnimationsDisabled = true;
+        }
+      } else if (svg._buntAnimationsDisabled) {
+        animations.forEach(function (animation) {
+          if (!Object.prototype.hasOwnProperty.call(animation, '_buntOriginalBegin')) return;
+          if (animation._buntHadBegin) animation.setAttribute('begin', animation._buntOriginalBegin);
+          else animation.removeAttribute('begin');
+          delete animation._buntOriginalBegin;
+          delete animation._buntHadBegin;
+        });
+        if (typeof svg.unpauseAnimations === 'function') svg.unpauseAnimations();
+        svg._buntAnimationsDisabled = false;
+      }
+    });
+  }
   function sync() {
-    document.documentElement.classList.toggle('animations-disabled', S.settings.animations === false);
+    syncAnimationSetting();
     $$('.sw[data-svc]').forEach(function (b) { b.setAttribute('aria-checked', String(!!S.on[b.dataset.svc])); });
     $$('[data-sw]').forEach(function (b) { b.setAttribute('aria-checked', String(!!get(b.dataset.sw))); });
     $$('[data-seg]').forEach(function (g) {
@@ -1015,14 +1065,15 @@
       if (!r || !r.offsetParent) return;
       $$('.hl-pulse').forEach(function (x) { x.classList.remove('hl-pulse'); });
       clearTimeout(hlTimer);
-      r.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      r.scrollIntoView({ block: 'center', behavior: S.settings.animations === false ? 'auto' : 'smooth' });
       void r.offsetWidth; r.classList.add('hl-pulse');
       hlTimer = setTimeout(function () { r.classList.remove('hl-pulse'); }, 3300);
     }, 120);
   }
   function animateNavIcon(button) {
+    if (S.settings.animations === false) return;
     var page = button.dataset.go;
-    if (page !== 'home' && page !== 'dns' && page !== 'updates' && page !== 'settings' && page !== 'discord' && page !== 'security' && page !== 'journal') return;
+    if (page !== 'home' && page !== 'modules' && page !== 'dns' && page !== 'updates' && page !== 'settings' && page !== 'discord' && page !== 'security' && page !== 'journal') return;
     if (page === 'dns') {
       var from = button.dataset.planetAngle || '-20deg';
       var to = from === '-20deg' ? '20deg' : '-20deg';
@@ -2458,7 +2509,7 @@
         setTimeout(function () { flash = null; renderDiscord(); }, 1400);
       }
       renderAll();
-      if (!all && best && best.c > 0) { var w = $('.strat.cur'); if (w && w.scrollIntoView) w.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      if (!all && best && best.c > 0) { var w = $('.strat.cur'); if (w && w.scrollIntoView) w.scrollIntoView({ block: 'center', behavior: S.settings.animations === false ? 'auto' : 'smooth' }); }
     }).catch(function (e) {
       testing = false; scanning = null;
       toast(String(e).slice(0, 220), 'warn');
@@ -3114,7 +3165,6 @@
       if (d.sw.indexOf('v.config.') === 0) { vApplyNote(); vSave(); return; }
       if (d.sw.indexOf('p.config.') === 0) { pApplyNote(); pSave(); return; }
       if (d.sw === 'discord.autoupd') toast(S.discord.autoupd ? 'Автопроверка включена' : 'Автопроверка выключена');
-      renderDiscord();
       sync();
       if (d.sw.indexOf('settings.') === 0) saveSettings();
       return;
@@ -3357,6 +3407,7 @@
   function stop() { cancelAnimationFrame(raf); raf = 0; }
 
   function step() {
+    if (S.settings.animations === false) { view.scrollTop = target; pos = target; raf = 0; return; }
     // прокрутили чем-то другим (полоса, клавиши, смена раздела) — не мешаем
     if (Math.abs(view.scrollTop - pos) > 2) { raf = 0; return; }
     pos += (target - pos) * SPEED;
@@ -3367,6 +3418,7 @@
 
   view.addEventListener('wheel', function (e) {
     if (e.ctrlKey || e.deltaMode !== 0 || !e.deltaY) return;
+    if (S.settings.animations === false) { stop(); return; }
     // вложенные списки со своей прокруткой работают как обычно
     for (var el = e.target; el && el !== view; el = el.parentElement) {
       if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) { stop(); return; }
