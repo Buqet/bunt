@@ -9,6 +9,8 @@
 - Legacy `ui/` используется только как временный источник baseline для parity-сверки. Он не является runtime-зависимостью Slint-приложения.
 - При переносе страниц запрещено добавлять WebView, `wasm-bindgen`, DOM/CSS runtime или frontend IPC-обёртки; команды проходят через Rust `BackendPort`.
 
+Команды `npm run dev`, `npm run build` и обычный `cargo run` теперь запускают/собирают native Slint-приложение. Старый Tauri-контур доступен только явно через `npm run legacy:tauri:dev` или `npm run legacy:tauri:build` и не используется native runtime.
+
 ## Текущий этап
 
 - `ui/app.slint` содержит общую тёмную тему, боковую навигацию и каркасы 11 целевых разделов: `home`, `discord`, `telegram`, `vless`, `wg`, `fptn`, `dns`, `security`, `updates`, `settings`, `proxy`.

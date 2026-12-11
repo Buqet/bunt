@@ -5,8 +5,10 @@
   "description": "Бунт — единый центр сетевых инструментов",
   "scripts": {
     "tauri": "tauri",
-    "dev": "tauri dev",
-    "build": "tauri build",
+    "dev": "cargo run -p bunt-slint-ui",
+    "build": "cargo build -p bunt-slint-ui --release",
+    "legacy:tauri:dev": "tauri dev",
+    "legacy:tauri:build": "tauri build",
     "bump": "node scripts/bump.mjs",
     "ui:assets": "node scripts/sync-dioxus-assets.mjs",
     "ui:dev": "npm run ui:assets && node scripts/run-dioxus-dev.mjs",

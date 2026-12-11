@@ -1,6 +1,6 @@
 [workspace]
 members = ["src-tauri", "dioxus-ui", "slint-ui"]
-default-members = ["src-tauri"]
+default-members = ["slint-ui"]
 resolver = "2"
 
 [profile.release]
