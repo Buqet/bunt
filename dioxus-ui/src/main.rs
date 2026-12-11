@@ -32,7 +32,7 @@ fn App() -> Element {
             return;
         };
         script.set_id("bunt-legacy-controller");
-        script.set_src("/legacy/app.js");
+        script.set_src("legacy/app.js");
         script.set_async(false);
         if let Some(body) = document.body() {
             let _ = body.append_child(&script);

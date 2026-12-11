@@ -9,7 +9,7 @@
     "build": "tauri build",
     "bump": "node scripts/bump.mjs",
     "ui:assets": "node scripts/sync-dioxus-assets.mjs",
-    "ui:dev": "npm run ui:assets && cd dioxus-ui && dx serve --platform web --package bunt-dioxus-ui --port 8080",
+    "ui:dev": "npm run ui:assets && node scripts/run-dioxus-dev.mjs",
     "ui:build": "npm run ui:assets && cd dioxus-ui && dx build --platform web --release --package bunt-dioxus-ui"
   },
   "devDependencies": {

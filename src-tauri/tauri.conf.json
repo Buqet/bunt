@@ -5,7 +5,7 @@
   "identifier": "dev.belka.bunt",
   "build": {
     "beforeDevCommand": "npm run ui:dev",
-    "devUrl": "http://localhost:8080",
+    "devUrl": "http://127.0.0.1:8080",
     "beforeBuildCommand": "npm run ui:build",
     "frontendDist": "../target/dx/bunt-dioxus-ui/release/web/public"
   },
