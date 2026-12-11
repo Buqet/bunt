@@ -1,0 +1,158 @@
+import { Button, CheckBox, LineEdit, ScrollView, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export global Theme {
+    in-out property <color> ground: #0a121a;
+    in-out property <color> panel: #111e27;
+    in-out property <color> panel-2: #172a35;
+    in-out property <color> line: #29404b;
+    in-out property <color> fg: #e8f1f4;
+    in-out property <color> muted: #9db3bb;
+    in-out property <color> faint: #70868f;
+    in-out property <color> accent: #2fe3a5;
+    in-out property <color> accent-ink: #04251a;
+    in-out property <color> warn: #ffc857;
+}
+
+component NavButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked();
+    height: 42px;
+    border-radius: 9px;
+    background: selected ? Theme.panel-2 : transparent;
+    border-width: selected ? 1px : 0px;
+    border-color: Theme.line;
+    Text {
+        text: label;
+        color: selected ? Theme.accent : Theme.muted;
+        font-size: 14px;
+        vertical-alignment: center;
+        x: 14px;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component PagePlaceholder inherits Rectangle {
+    in property <string> page-title;
+    in property <string> description;
+    background: transparent;
+    VerticalBox {
+        padding: 30px;
+        spacing: 16px;
+        Text {
+            text: root.page-title;
+            color: Theme.fg;
+            font-size: 28px;
+            font-weight: 600;
+        }
+        Text {
+            text: root.description;
+            color: Theme.muted;
+            font-size: 15px;
+            wrap: word-wrap;
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        Rectangle {
+            height: 110px;
+            border-radius: 12px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            Text {
+                text: "Slint-каркас подключён. Функциональность страницы переносится поэтапно.";
+                color: Theme.faint;
+                font-size: 14px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                width: parent.width - 32px;
+                x: 16px;
+            }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Бунт";
+    width: 1040px;
+    height: 550px;
+    background: Theme.ground;
+
+    property <string> current-page: "home";
+
+    callback select-page(string);
+
+    VerticalBox {
+        spacing: 0px;
+        Rectangle {
+            height: 54px;
+            background: Theme.panel;
+            border-color: Theme.line;
+            border-width: 0px;
+            HorizontalBox {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 12px;
+                Text {
+                    text: "Бунт";
+                    color: Theme.accent;
+                    font-size: 18px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "Slint migration";
+                    color: Theme.faint;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: "v0.9.2";
+                    color: Theme.muted;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+        HorizontalBox {
+            spacing: 0px;
+            Rectangle {
+                width: 190px;
+                background: Theme.panel;
+                VerticalBox {
+                    padding: 12px;
+                    spacing: 4px;
+                    NavButton { label: "Главная"; selected: root.current-page == "home"; clicked => { root.select-page("home"); } }
+                    NavButton { label: "Discord"; selected: root.current-page == "discord"; clicked => { root.select-page("discord"); } }
+                    NavButton { label: "Telegram"; selected: root.current-page == "telegram"; clicked => { root.select-page("telegram"); } }
+                    NavButton { label: "VLESS"; selected: root.current-page == "vless"; clicked => { root.select-page("vless"); } }
+                    NavButton { label: "WireGuard"; selected: root.current-page == "wg"; clicked => { root.select-page("wg"); } }
+                    NavButton { label: "FPTN"; selected: root.current-page == "fptn"; clicked => { root.select-page("fptn"); } }
+                    NavButton { label: "DNS"; selected: root.current-page == "dns"; clicked => { root.select-page("dns"); } }
+                    NavButton { label: "Безопасность"; selected: root.current-page == "security"; clicked => { root.select-page("security"); } }
+                    NavButton { label: "Обновления"; selected: root.current-page == "updates"; clicked => { root.select-page("updates"); } }
+                    NavButton { label: "Настройки"; selected: root.current-page == "settings"; clicked => { root.select-page("settings"); } }
+                    NavButton { label: "Proxy"; selected: root.current-page == "proxy"; clicked => { root.select-page("proxy"); } }
+                    Rectangle { vertical-stretch: 1; }
+                    Text { text: "Этап 1 · каркас"; color: Theme.faint; font-size: 11px; }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.ground;
+                PagePlaceholder {
+                    page-title: root.current-page == "home" ? "Добро пожаловать!" : root.current-page;
+                    description: root.current-page == "home" ? "Сетевой помощник Бунта переносится на Slint без изменения backend-контрактов." : "Раздел подготовлен для поэтапного переноса поведения и IPC-команд.";
+                }
+            }
+        }
+    }
+}

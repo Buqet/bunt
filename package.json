@@ -10,7 +10,8 @@
     "bump": "node scripts/bump.mjs",
     "ui:assets": "node scripts/sync-dioxus-assets.mjs",
     "ui:dev": "npm run ui:assets && node scripts/run-dioxus-dev.mjs",
-    "ui:build": "npm run ui:assets && cd dioxus-ui && dx build --platform web --release --package bunt-dioxus-ui"
+    "ui:build": "npm run ui:assets && cd dioxus-ui && dx build --platform web --release --package bunt-dioxus-ui",
+    "slint:baseline": "node scripts/slint-baseline.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

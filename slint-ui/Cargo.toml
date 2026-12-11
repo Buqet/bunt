@@ -1,0 +1,11 @@
+[package]
+name = "bunt-slint-ui"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+slint = "1.13"
+
+[build-dependencies]
+slint-build = "1.13"
