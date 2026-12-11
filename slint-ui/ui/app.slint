@@ -74,6 +74,126 @@ component PagePlaceholder inherits Rectangle {
     }
 }
 
+component NativeSwitch inherits Rectangle {
+    in property <bool> checked;
+    callback toggled(bool);
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? Theme.accent : Theme.line;
+    Rectangle {
+        x: root.checked ? 20px : 2px;
+        y: 2px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: root.checked ? Theme.accent-ink : Theme.muted;
+    }
+    TouchArea { clicked => { root.toggled(!root.checked); } }
+}
+
+component SettingsRow inherits Rectangle {
+    in property <string> label;
+    in property <string> description;
+    in property <bool> checked;
+    callback toggled(bool);
+    height: 62px;
+    border-radius: 10px;
+    background: transparent;
+    VerticalBox {
+        x: 14px;
+        y: 8px;
+        width: parent.width - 82px;
+        spacing: 3px;
+        Text { text: root.label; color: Theme.fg; font-size: 14px; }
+        Text { text: root.description; color: Theme.faint; font-size: 11px; wrap: word-wrap; }
+    }
+    NativeSwitch {
+        x: parent.width - 56px;
+        y: 19px;
+        checked: root.checked;
+        toggled(value) => { root.toggled(value); }
+    }
+}
+
+component SettingsPage inherits Rectangle {
+    in property <bool> autostart;
+    in property <bool> autostart-admin;
+    in property <bool> tray;
+    in property <bool> notify;
+    in property <bool> autoupdate;
+    in property <bool> animations;
+    in property <string> titlebar-style;
+    callback setting-toggled(string, bool);
+    callback titlebar-changed(string);
+    background: transparent;
+    ScrollView {
+        content-width: self.width;
+        VerticalBox {
+            padding: 30px;
+            spacing: 16px;
+            Text { text: "Настройки"; color: Theme.fg; font-size: 28px; font-weight: 600; }
+            Text { text: "Поведение нативного приложения Бунт"; color: Theme.muted; font-size: 15px; }
+            Rectangle { height: 1px; background: Theme.line; }
+            SettingsRow {
+                label: "Запускать при старте Windows";
+                description: "Добавляет Бунт в автозагрузку текущего пользователя.";
+                checked: root.autostart;
+                toggled(value) => { root.setting-toggled("autostart", value); }
+            }
+            SettingsRow {
+                label: "Запускать с правами администратора";
+                description: "Заменяет обычный автозапуск и требует права администратора.";
+                checked: root.autostart-admin;
+                toggled(value) => { root.setting-toggled("autostart_admin", value); }
+            }
+            SettingsRow {
+                label: "Сворачивать в трей";
+                description: "Закрытие окна оставляет Бунт работать в системном трее.";
+                checked: root.tray;
+                toggled(value) => { root.setting-toggled("tray", value); }
+            }
+            SettingsRow {
+                label: "Показывать уведомления";
+                description: "Разрешить уведомления о состоянии сетевых модулей.";
+                checked: root.notify;
+                toggled(value) => { root.setting-toggled("notify", value); }
+            }
+            SettingsRow {
+                label: "Проверять обновления автоматически";
+                description: "Проверять новые релизы при запуске приложения.";
+                checked: root.autoupdate;
+                toggled(value) => { root.setting-toggled("autoupdate", value); }
+            }
+            SettingsRow {
+                label: "Анимации интерфейса";
+                description: "Анимации нативных элементов меню и переходов.";
+                checked: root.animations;
+                toggled(value) => { root.setting-toggled("animations", value); }
+            }
+            Text { text: "Стиль заголовка окна"; color: Theme.fg; font-size: 14px; }
+            HorizontalBox {
+                spacing: 8px;
+                Rectangle {
+                    width: 160px; height: 38px; border-radius: 8px;
+                    background: root.titlebar-style == "classic" ? Theme.panel-2 : Theme.panel;
+                    border-width: 1px; border-color: root.titlebar-style == "classic" ? Theme.accent : Theme.line;
+                    Text { text: "Классический"; color: Theme.fg; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.titlebar-changed("classic"); } }
+                }
+                Rectangle {
+                    width: 160px; height: 38px; border-radius: 8px;
+                    background: root.titlebar-style == "custom" ? Theme.panel-2 : Theme.panel;
+                    border-width: 1px; border-color: root.titlebar-style == "custom" ? Theme.accent : Theme.line;
+                    Text { text: "Кастомный"; color: Theme.fg; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.titlebar-changed("custom"); } }
+                }
+            }
+            Rectangle { height: 30px; }
+        }
+    }
+}
+
 export component App inherits Window {
     title: "Бунт";
     width: 1040px;
@@ -81,8 +201,17 @@ export component App inherits Window {
     background: Theme.ground;
 
     property <string> current-page: "home";
+    in-out property <bool> settings-autostart;
+    in-out property <bool> settings-autostart-admin;
+    in-out property <bool> settings-tray;
+    in-out property <bool> settings-notify;
+    in-out property <bool> settings-autoupdate;
+    in-out property <bool> settings-animations;
+    in-out property <string> settings-titlebar-style;
 
     callback select-page(string);
+    callback settings-changed(string, bool);
+    callback settings-titlebar-changed(string);
 
     VerticalBox {
         spacing: 0px;
@@ -148,10 +277,21 @@ export component App inherits Window {
             Rectangle {
                 horizontal-stretch: 1;
                 background: Theme.ground;
-                PagePlaceholder {
-                    page-title: root.current-page == "home" ? "Добро пожаловать!" : root.current-page;
-                    description: root.current-page == "home" ? "Сетевой помощник Бунта переносится на Slint без изменения backend-контрактов." : "Раздел подготовлен для поэтапного переноса поведения и IPC-команд.";
-                }
+                    if root.current-page == "settings": SettingsPage {
+                        autostart: root.settings-autostart;
+                        autostart-admin: root.settings-autostart-admin;
+                        tray: root.settings-tray;
+                        notify: root.settings-notify;
+                        autoupdate: root.settings-autoupdate;
+                        animations: root.settings-animations;
+                        titlebar-style: root.settings-titlebar-style;
+                        setting-toggled(name, value) => { root.settings-changed(name, value); }
+                        titlebar-changed(style) => { root.settings-titlebar-changed(style); }
+                    }
+                    if root.current-page != "settings": PagePlaceholder {
+                        page-title: root.current-page == "home" ? "Добро пожаловать!" : root.current-page;
+                        description: root.current-page == "home" ? "Сетевой помощник Бунта переносится на Slint без изменения backend-контрактов." : "Раздел подготовлен для поэтапного переноса поведения и IPC-команд.";
+                    }
             }
         }
     }
