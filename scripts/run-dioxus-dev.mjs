@@ -8,6 +8,8 @@ const env = {
   ...process.env,
   IP: process.env.IP || '0.0.0.0',
   PORT: process.env.PORT || '8080',
+  DIOXUS_DEVSERVER_IP: process.env.DIOXUS_DEVSERVER_IP || '0.0.0.0',
+  DIOXUS_DEVSERVER_PORT: process.env.DIOXUS_DEVSERVER_PORT || '8080',
 };
 
 const child = spawn('dx', [
