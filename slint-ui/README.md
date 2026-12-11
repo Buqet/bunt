@@ -1,6 +1,13 @@
 # Bunt Slint UI
 
-Это изолированный Slint-каркас миграции интерфейса Bunt. Он добавлен в workspace рядом с `src-tauri` и `dioxus-ui`; существующий Tauri-запуск, backend и HTML-интерфейс пока остаются без изменений.
+Это изолированный Slint-каркас миграции интерфейса Bunt. Slint здесь используется как нативный desktop renderer: окно и виджеты создаются Rust/Slint, без WebView, HTML, CSS и JavaScript во время выполнения. Он добавлен в workspace рядом с `src-tauri` и `dioxus-ui`; существующий Tauri-запуск, backend и HTML-интерфейс пока остаются без изменений.
+
+## Native-only контракт
+
+- `slint-ui` не загружает URL, HTML-документы или JavaScript-бандлы.
+- `ui/app.slint` — исходник нативного интерфейса, а не web-шаблон; стили задаются свойствами Slint и общим `Theme`.
+- Legacy `ui/` используется только как временный источник baseline для parity-сверки. Он не является runtime-зависимостью Slint-приложения.
+- При переносе страниц запрещено добавлять WebView, `wasm-bindgen`, DOM/CSS runtime или frontend IPC-обёртки; команды проходят через Rust `BackendPort`.
 
 ## Текущий этап
 
