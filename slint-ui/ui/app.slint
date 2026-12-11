@@ -194,13 +194,80 @@ component SettingsPage inherits Rectangle {
     }
 }
 
+component ModulePage inherits Rectangle {
+    in property <string> page-title;
+    in property <string> description;
+    in property <string> status;
+    in property <string> log;
+    in property <bool> enabled;
+    callback toggle(bool);
+    callback action(string);
+    background: transparent;
+    ScrollView {
+        content-width: self.width;
+        VerticalBox {
+            padding: 30px;
+            spacing: 16px;
+            Text { text: root.page-title; color: Theme.fg; font-size: 28px; font-weight: 600; }
+            Text { text: root.description; color: Theme.muted; font-size: 15px; wrap: word-wrap; }
+            Rectangle { height: 1px; background: Theme.line; }
+            Rectangle {
+                height: 92px;
+                border-radius: 12px;
+                background: root.enabled ? #12382f : Theme.panel;
+                border-width: 1px;
+                border-color: root.enabled ? Theme.accent : Theme.line;
+                HorizontalBox {
+                    padding-left: 18px;
+                    padding-right: 18px;
+                    spacing: 12px;
+                    VerticalBox {
+                        vertical-stretch: 1;
+                        spacing: 4px;
+                        Text { text: root.enabled ? "Подключено" : "Отключено"; color: root.enabled ? Theme.accent : Theme.fg; font-size: 16px; font-weight: 600; vertical-alignment: center; }
+                        Text { text: root.status; color: Theme.muted; font-size: 12px; vertical-alignment: center; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    NativeSwitch { checked: root.enabled; toggled(value) => { root.toggle(value); } }
+                }
+            }
+            HorizontalBox {
+                spacing: 8px;
+                Rectangle {
+                    width: 132px; height: 38px; border-radius: 8px; background: Theme.panel-2; border-width: 1px; border-color: Theme.line;
+                    Text { text: "Проверить"; color: Theme.fg; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.action("check"); } }
+                }
+                Rectangle {
+                    width: 132px; height: 38px; border-radius: 8px; background: Theme.panel-2; border-width: 1px; border-color: Theme.line;
+                    Text { text: "Восстановить"; color: Theme.fg; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.action("repair"); } }
+                }
+                Rectangle {
+                    width: 132px; height: 38px; border-radius: 8px; background: Theme.panel-2; border-width: 1px; border-color: Theme.line;
+                    Text { text: "Журнал"; color: Theme.fg; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.action("log"); } }
+                }
+            }
+            Rectangle {
+                height: 150px; border-radius: 12px; background: Theme.panel; border-width: 1px; border-color: Theme.line;
+                VerticalBox {
+                    padding: 14px; spacing: 8px;
+                    Text { text: "Состояние и события"; color: Theme.fg; font-size: 14px; font-weight: 600; }
+                    Text { text: root.log; color: Theme.faint; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}
+
 export component App inherits Window {
     title: "Бунт";
     width: 1040px;
     height: 550px;
     background: Theme.ground;
 
-    property <string> current-page: "home";
+    in-out property <string> current-page: "home";
     in-out property <bool> settings-autostart;
     in-out property <bool> settings-autostart-admin;
     in-out property <bool> settings-tray;
@@ -208,10 +275,15 @@ export component App inherits Window {
     in-out property <bool> settings-autoupdate;
     in-out property <bool> settings-animations;
     in-out property <string> settings-titlebar-style;
+    in-out property <bool> module-enabled;
+    in-out property <string> module-status: "Готово";
+    in-out property <string> module-log: "Операций пока нет.";
 
     callback select-page(string);
     callback settings-changed(string, bool);
     callback settings-titlebar-changed(string);
+    callback module-toggle(bool);
+    callback module-action(string);
 
     VerticalBox {
         spacing: 0px;
@@ -288,9 +360,14 @@ export component App inherits Window {
                         setting-toggled(name, value) => { root.settings-changed(name, value); }
                         titlebar-changed(style) => { root.settings-titlebar-changed(style); }
                     }
-                    if root.current-page != "settings": PagePlaceholder {
+                    if root.current-page != "settings": ModulePage {
                         page-title: root.current-page == "home" ? "Добро пожаловать!" : root.current-page;
-                        description: root.current-page == "home" ? "Сетевой помощник Бунта переносится на Slint без изменения backend-контрактов." : "Раздел подготовлен для поэтапного переноса поведения и IPC-команд.";
+                        description: root.current-page == "home" ? "Ваш нативный сетевой помощник Бунт." : "Управление модулем и его состоянием в нативном интерфейсе Slint.";
+                        enabled: root.module-enabled;
+                        status: root.module-status;
+                        log: root.module-log;
+                        toggle(value) => { root.module-toggle(value); }
+                        action(name) => { root.module-action(name); }
                     }
             }
         }
