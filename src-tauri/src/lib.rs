@@ -242,6 +242,11 @@ fn window_set_size(window: WebviewWindow, width: u32, height: u32) -> Result<(),
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn window_set_resizable(window: WebviewWindow, resizable: bool) -> Result<(), String> {
+    window.set_resizable(resizable).map_err(|e| e.to_string())
+}
+
 pub fn run() {
     // Служебный запуск из установщика: пересоздать задачу автозапуска и выйти
     if settings::restore_task_from_args() {
@@ -282,6 +287,7 @@ pub fn run() {
             window_close,
             window_set_decorations,
             window_set_size,
+            window_set_resizable,
             zapret::zapret_strategies,
             zapret::zapret_start,
             zapret::zapret_stop,

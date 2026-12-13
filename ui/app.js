@@ -117,11 +117,12 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: '1180x780', window_width: 1180, window_height: 780 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: '1180x780', window_width: 1180, window_height: 780, scroll_smoothness: 6 }
   };
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
     try { if (localStorage.getItem('bunt-titlebar-style') === 'custom') S.settings.titlebar_style = 'custom'; } catch (_) {}
+    try { S.settings.scroll_smoothness = Number(localStorage.getItem('bunt-scroll-smoothness')) || S.settings.scroll_smoothness; } catch (_) {}
   }
   if (!inTauri) {   /* в обычном браузере показываем примерные серверы */
     S.fptn.tokenSet = true; S.fptn.hint = 'fptnb…demo';
@@ -575,13 +576,19 @@
     if (!inTauri) return Promise.resolve();
     return T.core.invoke('window_set_size', { width: clampWindowWidth(width), height: clampWindowHeight(height) });
   }
+  function setNativeWindowResizable(resizable) {
+    if (!inTauri) return Promise.resolve();
+    return T.core.invoke('window_set_resizable', { resizable: !!resizable });
+  }
   function applyWindowResolution(value, persist) {
     S.settings.window_resolution = WINDOW_PRESETS[value] ? value : 'custom';
     var preset = WINDOW_PRESETS[S.settings.window_resolution];
     if (preset) {
       S.settings.window_width = preset[0];
       S.settings.window_height = preset[1];
-      setNativeWindowSize(preset[0], preset[1]).catch(function (e) { toast(String(e), 'warn'); });
+      setNativeWindowSize(preset[0], preset[1]).then(function () { return setNativeWindowResizable(false); }).catch(function (e) { toast(String(e), 'warn'); });
+    } else {
+      setNativeWindowResizable(true).catch(function (e) { toast(String(e), 'warn'); });
     }
     syncWindowSizeControls();
     if (persist) saveSettings();
@@ -590,7 +597,7 @@
     S.settings.window_resolution = 'custom';
     S.settings.window_width = clampWindowWidth(S.settings.window_width);
     S.settings.window_height = clampWindowHeight(S.settings.window_height);
-    setNativeWindowSize(S.settings.window_width, S.settings.window_height).catch(function (e) { toast(String(e), 'warn'); });
+    setNativeWindowSize(S.settings.window_width, S.settings.window_height).then(function () { return setNativeWindowResizable(true); }).catch(function (e) { toast(String(e), 'warn'); });
     syncWindowSizeControls();
     if (persist) saveSettings();
   }
@@ -717,6 +724,7 @@
     $$('[data-bind]').forEach(function (el) { if (document.activeElement !== el) el.value = get(el.dataset.bind); });
     $$('.ui-select').forEach(function (w) { if (w._sync) w._sync(); });
     syncWindowSizeControls();
+    if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
   }
 
   function enhanceSelect(select) {
@@ -3185,6 +3193,13 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.id === 'themeSelect') { applyTheme(el.value, true); return; }
+    if (el.id === 'scrollSmoothness') {
+      S.settings.scroll_smoothness = Math.max(1, Math.min(10, Math.round(Number(el.value) || 6)));
+      if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
+      if (inTauri) saveSettings();
+      else { try { localStorage.setItem('bunt-scroll-smoothness', String(S.settings.scroll_smoothness)); } catch (_) {} }
+      return;
+    }
     if (el.dataset && el.dataset.bind) {
       if (el.dataset.bind === 'settings.titlebar_style') { applyTitlebarStyle(el.value, true); renderAll(); return; }
       if (el.dataset.bind === 'settings.window_resolution') { applyWindowResolution(el.value, true); renderAll(); return; }
@@ -3214,6 +3229,11 @@
   });
   document.addEventListener('input', function (e) {
     var el = e.target;
+    if (el && el.id === 'scrollSmoothness') {
+      S.settings.scroll_smoothness = Math.max(1, Math.min(10, Math.round(Number(el.value) || 6)));
+      if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
+      return;
+    }
     if (el && el.id === 'vProcFilter') {
       var q = el.value.trim().toLowerCase();
       $$('#vProcList button').forEach(function (b) { b.hidden = !!q && b.dataset.q.indexOf(q) < 0; });
@@ -3373,7 +3393,7 @@
     T.core.invoke('settings_get').then(function (s) {
       S.settings = s;
       applyTitlebarStyle(s.titlebar_style, false);
-      return setNativeWindowSize(s.window_width, s.window_height).catch(function () {});
+      return setNativeWindowSize(s.window_width, s.window_height).then(function () { return setNativeWindowResizable(s.window_resolution === 'custom'); }).catch(function () {});
     }).catch(function () {}).then(function () {
       startPending = false;
       sync();
@@ -3399,8 +3419,20 @@
 (function () {
   var view = document.getElementById('view');
   if (!view) return;
-  var SPEED = 0.25; // больше = резче, меньше = плавнее
+  var SPEED = 0.26;
   var target = 0, pos = 0, raf = 0;
+
+  function setSmoothness(level) {
+    level = Math.max(1, Math.min(10, Math.round(Number(level) || 6)));
+    SPEED = 0.46 - (level - 1) * 0.04;
+    var slider = document.getElementById('scrollSmoothness');
+    var output = document.getElementById('scrollSmoothnessValue');
+    if (slider && document.activeElement !== slider) slider.value = String(level);
+    if (output) output.textContent = level + '/10';
+  }
+  window.__buntSetScrollSmoothness = setSmoothness;
+  var initialSmoothness = document.getElementById('scrollSmoothness');
+  setSmoothness(initialSmoothness ? initialSmoothness.value : 6);
 
   function stop() { cancelAnimationFrame(raf); raf = 0; }
 

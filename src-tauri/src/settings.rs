@@ -37,6 +37,8 @@ pub struct Settings {
     pub window_width: u32,
     /// Высота окна в пикселях для произвольного режима и текущего размера
     pub window_height: u32,
+    /// Плавность прокрутки от 1 (резче) до 10 (мягче).
+    pub scroll_smoothness: u8,
 }
 
 impl Default for Settings {
@@ -52,6 +54,7 @@ impl Default for Settings {
             window_resolution: "1180x780".into(),
             window_width: 1180,
             window_height: 780,
+            scroll_smoothness: 6,
         }
     }
 }
@@ -322,6 +325,7 @@ pub async fn settings_set(
 ) -> Result<Settings, String> {
     let old = state.0.lock().unwrap().clone();
     let mut new = settings;
+    new.scroll_smoothness = new.scroll_smoothness.clamp(1, 10);
     let mut error = None;
     if new.autostart_admin != old.autostart_admin {
         match apply_autostart_admin(new.autostart_admin) {
@@ -460,5 +464,6 @@ mod tests {
     fn old_settings_files_still_load() {
         let s: Settings = serde_json::from_str(r#"{"autostart":true,"tray":false}"#).unwrap();
         assert!(s.autostart && !s.autostart_admin && !s.tray && s.notify && s.autoupdate);
+        assert_eq!(s.scroll_smoothness, 6);
     }
 }
