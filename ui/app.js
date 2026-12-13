@@ -117,12 +117,11 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: '1180x780', window_width: 1180, window_height: 780, scroll_smoothness: 6 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: '1040x550', window_width: 1040, window_height: 550, scroll_smoothness: 6 }
   };
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
     try { if (localStorage.getItem('bunt-titlebar-style') === 'custom') S.settings.titlebar_style = 'custom'; } catch (_) {}
-    try { S.settings.scroll_smoothness = Number(localStorage.getItem('bunt-scroll-smoothness')) || S.settings.scroll_smoothness; } catch (_) {}
   }
   if (!inTauri) {   /* в обычном браузере показываем примерные серверы */
     S.fptn.tokenSet = true; S.fptn.hint = 'fptnb…demo';
@@ -558,47 +557,43 @@
     }
     if (persist) saveSettings();
   }
-  var WINDOW_PRESETS = {
-    '1180x780': [1180, 780],
-    '1280x720': [1280, 720],
-    '1366x768': [1366, 768],
-    '1440x900': [1440, 900],
-    '1600x900': [1600, 900],
-    '1920x1080': [1920, 1080]
-  };
-  function clampWindowWidth(v) { return Math.max(640, Math.min(3840, Number(v) || 1180)); }
-  function clampWindowHeight(v) { return Math.max(480, Math.min(2160, Number(v) || 780)); }
-  function syncWindowSizeControls() {
-    var row = $('#windowSizeRow');
-    if (row) row.hidden = S.settings.window_resolution !== 'custom';
-  }
-  function setNativeWindowSize(width, height) {
-    if (!inTauri) return Promise.resolve();
-    return T.core.invoke('window_set_size', { width: clampWindowWidth(width), height: clampWindowHeight(height) });
-  }
-  function setNativeWindowResizable(resizable) {
-    if (!inTauri) return Promise.resolve();
-    return T.core.invoke('window_set_resizable', { resizable: !!resizable });
-  }
-  function applyWindowResolution(value, persist) {
-    S.settings.window_resolution = WINDOW_PRESETS[value] ? value : 'custom';
-    var preset = WINDOW_PRESETS[S.settings.window_resolution];
-    if (preset) {
-      S.settings.window_width = preset[0];
-      S.settings.window_height = preset[1];
-      setNativeWindowSize(preset[0], preset[1]).then(function () { return setNativeWindowResizable(false); }).catch(function (e) { toast(String(e), 'warn'); });
-    } else {
-      setNativeWindowResizable(true).catch(function (e) { toast(String(e), 'warn'); });
-    }
-    syncWindowSizeControls();
-    if (persist) saveSettings();
+  function clampWindowDimension(value, min, max, fallback) {
+    value = Number(value);
+    return Math.max(min, Math.min(max, Number.isFinite(value) ? Math.round(value) : fallback));
   }
   function applyCustomWindowSize(persist) {
-    S.settings.window_resolution = 'custom';
-    S.settings.window_width = clampWindowWidth(S.settings.window_width);
-    S.settings.window_height = clampWindowHeight(S.settings.window_height);
-    setNativeWindowSize(S.settings.window_width, S.settings.window_height).then(function () { return setNativeWindowResizable(true); }).catch(function (e) { toast(String(e), 'warn'); });
-    syncWindowSizeControls();
+    var width = clampWindowDimension(S.settings.window_width, 640, 3840, 1040);
+    var height = clampWindowDimension(S.settings.window_height, 480, 2160, 550);
+    S.settings.window_width = width;
+    S.settings.window_height = height;
+    var widthInput = $('#windowWidth'), heightInput = $('#windowHeight');
+    if (widthInput) widthInput.value = String(width);
+    if (heightInput) heightInput.value = String(height);
+    if (inTauri) T.core.invoke('window_set_size', { width: width, height: height }).catch(function (e) { toast(String(e), 'warn'); });
+    if (persist) saveSettings();
+  }
+  function applyWindowResolution(value, persist) {
+    value = String(value || '1040x550');
+    var width, height;
+    if (value === 'custom') {
+      S.settings.window_resolution = 'custom';
+      width = clampWindowDimension(S.settings.window_width, 640, 3840, 1040);
+      height = clampWindowDimension(S.settings.window_height, 480, 2160, 550);
+    } else {
+      var match = /^(\d{3,4})x(\d{3,4})$/.exec(value);
+      if (!match) { value = '1040x550'; match = ['1040x550', '1040', '550']; }
+      width = clampWindowDimension(match[1], 640, 3840, 1040);
+      height = clampWindowDimension(match[2], 480, 2160, 550);
+      S.settings.window_resolution = value;
+      S.settings.window_width = width;
+      S.settings.window_height = height;
+    }
+    var row = $('#windowSizeRow');
+    if (row) row.hidden = value !== 'custom';
+    if (inTauri) {
+      T.core.invoke('window_set_resizable', { resizable: value === 'custom' }).catch(function (e) { toast(String(e), 'warn'); });
+      T.core.invoke('window_set_size', { width: width, height: height }).catch(function (e) { toast(String(e), 'warn'); });
+    }
     if (persist) saveSettings();
   }
   /* настройки сохраняются сразу при переключении */
@@ -722,8 +717,6 @@
       $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
     });
     $$('[data-bind]').forEach(function (el) { if (document.activeElement !== el) el.value = get(el.dataset.bind); });
-    $$('.ui-select').forEach(function (w) { if (w._sync) w._sync(); });
-    syncWindowSizeControls();
     if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
   }
 
@@ -790,7 +783,6 @@
       rebuild();
       button.disabled = select.disabled;
     };
-    wrap._sync = syncLabel;
     button.addEventListener('click', function () { setOpen(menu.hidden, menu.hidden); });
     button.addEventListener('keydown', function (event) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true, true); }
@@ -3393,7 +3385,8 @@
     T.core.invoke('settings_get').then(function (s) {
       S.settings = s;
       applyTitlebarStyle(s.titlebar_style, false);
-      return setNativeWindowSize(s.window_width, s.window_height).then(function () { return setNativeWindowResizable(s.window_resolution === 'custom'); }).catch(function () {});
+      applyWindowResolution(s.window_resolution || '1040x550', false);
+      if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(s.scroll_smoothness || 6);
     }).catch(function () {}).then(function () {
       startPending = false;
       sync();
@@ -3419,7 +3412,7 @@
 (function () {
   var view = document.getElementById('view');
   if (!view) return;
-  var SPEED = 0.26;
+  var SPEED = 0.22;
   var target = 0, pos = 0, raf = 0;
 
   function setSmoothness(level) {
@@ -3431,8 +3424,11 @@
     if (output) output.textContent = level + '/10';
   }
   window.__buntSetScrollSmoothness = setSmoothness;
-  var initialSmoothness = document.getElementById('scrollSmoothness');
-  setSmoothness(initialSmoothness ? initialSmoothness.value : 6);
+  var initialSmoothness = 6;
+  try { initialSmoothness = Number(localStorage.getItem('bunt-scroll-smoothness')) || 6; } catch (_) {}
+  var initialSlider = document.getElementById('scrollSmoothness');
+  if (initialSlider) initialSmoothness = Number(initialSlider.value) || initialSmoothness;
+  setSmoothness(initialSmoothness);
 
   function stop() { cancelAnimationFrame(raf); raf = 0; }
 
