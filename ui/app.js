@@ -813,6 +813,11 @@
         flag.alt = '';
         flag.setAttribute('aria-hidden', 'true');
         host.appendChild(flag);
+        var separator = document.createElement('span');
+        separator.className = 'ui-select-separator';
+        separator.textContent = '|';
+        separator.setAttribute('aria-hidden', 'true');
+        host.appendChild(separator);
       }
       var text = document.createElement('span');
       text.textContent = option ? option.textContent : '';
