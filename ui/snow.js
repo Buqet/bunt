@@ -1,6 +1,7 @@
 /* Снег для окна Бунта.
    Снежинки «остаются на месте» в пространстве экрана, когда окно двигают, а потом по инерции догоняют его,
-   как снег в шаре. Включается в «Настройки → Визуальные настройки». */
+   как снег в шаре. Упавший снег копится сугробом внизу окна и медленно тает; если окно двигать быстро,
+   сугроб сдувает. Включается в «Настройки → Визуальные настройки». */
 (function () {
   'use strict';
 
@@ -10,6 +11,17 @@
   var MAX_FLAKES = 180;
   var MAX_JUMP = 500;      /* сдвиг окна за одно событие больше этого считаем «телепортом» (сворачивание, привязка к краю) и игнорируем */
   var MAX_SPEED = 1400;    /* потолок инерционной скорости снежинки, px/с */
+
+  /* сугроб внизу окна */
+  var COL = 4;             /* ширина столбца сугроба, px */
+  var PILE_MAX = 12;       /* максимальная высота сугроба, px */
+  var MELT_BASE = 0.03;    /* таяние, px/с: постоянная часть... */
+  var MELT_REL = 0.012;    /* ...и доля высоты в секунду (чем выше слой, тем быстрее тает) */
+  var FLAKE_AREA = 2.6;    /* сколько «снега» (px² на r²) даёт упавшая снежинка: от этого зависит, какой высоты сугроб держится в равновесии с таянием */
+  var SLOPE = 1.4;         /* наибольшая разница высот соседних столбцов, px: угол естественного откоса */
+  var SHAKE_MIN = 350;     /* скорость окна (px/с), с которой начинает сдувать сугроб */
+  var PUFF_AREA = 18;      /* сколько снега из сугроба уходит в одну сдутую снежинку, px² */
+  var MAX_PUFFS = 80;
 
   var T = window.__TAURI__;
   var appWindow = null;
@@ -25,6 +37,10 @@
 
   var W = 0, H = 0, dpr = 1;
   var flakes = [];
+  var pile = new Float32Array(0);   /* высота сугроба по столбцам, px */
+  var puffs = [];                   /* снежинки, сдутые с сугроба */
+  var puffBudget = 0;
+  var pileFill = null;
   var sprite = null;
   var enabled = false, running = false, raf = 0, lastT = 0;
 
@@ -54,8 +70,10 @@
     } catch (_) { polling = true; }
   }
 
+  function isLight() { return document.documentElement.getAttribute('data-theme') === 'light'; }
+
   function makeSprite() {
-    var light = document.documentElement.getAttribute('data-theme') === 'light';
+    var light = isLight();
     var s = document.createElement('canvas');
     s.width = s.height = 32;
     var c = s.getContext('2d');
@@ -67,6 +85,15 @@
     c.beginPath(); c.arc(16, 16, 16, 0, Math.PI * 2); c.fill();
     return s;
   }
+
+  function makePileFill() {
+    var g = ctx.createLinearGradient(0, H - PILE_MAX, 0, H);
+    if (isLight()) { g.addColorStop(0, 'rgba(196,219,236,0.95)'); g.addColorStop(1, 'rgba(150,185,212,0.95)'); }
+    else { g.addColorStop(0, 'rgba(246,251,255,0.92)'); g.addColorStop(1, 'rgba(206,224,240,0.92)'); }
+    return g;
+  }
+
+  function refreshTheme() { sprite = makeSprite(); if (H) pileFill = makePileFill(); }
 
   function spawn(anywhere) {
     var z = Math.random();                  /* 0 — далеко, 1 — близко */
@@ -85,6 +112,79 @@
     };
   }
 
+  /* ---- сугроб ---- */
+
+  function pileAt(x) {
+    var n = pile.length;
+    if (!n) return 0;
+    var p = x / COL, i = Math.floor(p), t = p - i;
+    var a = pile[Math.max(0, Math.min(n - 1, i))], b = pile[Math.max(0, Math.min(n - 1, i + 1))];
+    return a + (b - a) * t;
+  }
+
+  /* упавшая снежинка кладёт «площадь» area на несколько соседних столбцов (треугольным ядром) */
+  function addSnow(x, area) {
+    var spread = 3, c = Math.round(x / COL), sum = (spread + 1) * (spread + 1), i;
+    for (i = -spread; i <= spread; i++) {
+      var ci = c + i;
+      if (ci < 0 || ci >= pile.length) continue;
+      pile[ci] = Math.min(PILE_MAX, pile[ci] + area / COL * (spread + 1 - Math.abs(i)) / sum);
+    }
+  }
+
+  /* крутые перепады оседают в стороны: так сугроб не вытягивается в иглы */
+  function relax() {
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 0; i < pile.length - 1; i++) {
+        var d = pile[i] - pile[i + 1], m;
+        if (d > SLOPE) { m = (d - SLOPE) * 0.5; pile[i] -= m; pile[i + 1] += m; }
+        else if (d < -SLOPE) { m = (-d - SLOPE) * 0.5; pile[i] += m; pile[i + 1] -= m; }
+      }
+    }
+  }
+
+  function melt(dt) {
+    for (var i = 0; i < pile.length; i++) {
+      var h = pile[i];
+      if (h > 0) { h -= (MELT_BASE + h * MELT_REL) * dt; pile[i] = h > 0.02 ? h : 0; }
+    }
+  }
+
+  /* быстрое движение окна сдувает снег с сугроба: часть уходит в летящие снежинки */
+  function shake(wx, wy, dt) {
+    var speed = Math.sqrt(wx * wx + wy * wy);
+    if (speed <= SHAKE_MIN) return;
+    var take = Math.min(1, (speed - SHAKE_MIN) / 1500) * 1.8 * dt, i;
+    for (i = 0; i < pile.length; i++) {
+      var h = pile[i];
+      if (h > 0) { pile[i] = h * (1 - take); puffBudget += h * take * COL; }
+    }
+    var left = 4;                                 /* не больше нескольких новых снежинок за кадр */
+    while (puffBudget >= PUFF_AREA && left > 0 && puffs.length < MAX_PUFFS) {
+      puffBudget -= PUFF_AREA; left--;
+      var x = Math.random() * W;
+      puffs.push({
+        x: x, y: H - pileAt(x) - 1,
+        vx: Math.max(-350, Math.min(350, -wx * 0.25)) + (Math.random() - 0.5) * 80,
+        vy: -(40 + Math.random() * 110),
+        r: 1.2 + Math.random() * 1.6, age: 0, life: 0.8 + Math.random() * 0.9
+      });
+    }
+    puffBudget = Math.min(puffBudget, PUFF_AREA * 4);
+  }
+
+  function stepPuffs(dt, dx, dy) {
+    for (var i = puffs.length - 1; i >= 0; i--) {
+      var p = puffs[i];
+      p.age += dt;
+      p.vy += 220 * dt;
+      p.vx *= 1 - Math.min(1, 1.5 * dt);
+      p.x += p.vx * dt - dx * 0.8;
+      p.y += p.vy * dt - dy * 0.8;
+      if (p.age >= p.life || p.y > H + 20 || p.x < -20 || p.x > W + 20) puffs.splice(i, 1);
+    }
+  }
+
   function resize() {
     var w = window.innerWidth, h = window.innerHeight;
     if (w < 1 || h < 1) return;
@@ -97,20 +197,24 @@
     var want = Math.max(MIN_FLAKES, Math.min(MAX_FLAKES, Math.round(w * h / DENSITY)));
     while (flakes.length < want) flakes.push(spawn(true));
     if (flakes.length > want) flakes.length = want;
+
+    var cols = Math.ceil(w / COL) + 1;
+    if (cols !== pile.length) {            /* ширина окна изменилась: переносим сугроб на новую сетку столбцов */
+      var np = new Float32Array(cols);
+      if (pile.length) for (var i = 0; i < cols; i++) np[i] = pile[Math.min(pile.length - 1, Math.round(i * (pile.length - 1) / Math.max(1, cols - 1)))];
+      pile = np;
+    }
+    pileFill = makePileFill();
   }
 
-  function frame(now) {
-    raf = requestAnimationFrame(frame);
-    var dt = Math.min((now - lastT) / 1000, 0.05) || 0.016;
-    lastT = now;
-    if (polling) onWindowPos(window.screenX, window.screenY);
+  /* ---- физика и отрисовка ---- */
 
+  function step(dt, t) {
     var dx = pendX, dy = pendY;                 /* на сколько сдвинулось окно с прошлого кадра */
     pendX = pendY = 0;
     var wx = dx / dt, wy = dy / dt;             /* скорость окна, px/с */
-    var t = now / 1000, m = 12, w2 = W + 2 * m, h2 = H + 2 * m;
+    var m = 12, w2 = W + 2 * m;
 
-    ctx.clearRect(0, 0, W, H);
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
       /* воздух в окне тянет снежинку к скорости окна (с запасом c и задержкой tau): пока окно двигают, она отстаёт,
@@ -126,14 +230,64 @@
       f.y += f.uy * dt - dy + f.fall * dt;
 
       if (f.x < -m || f.x > W + m) f.x = ((f.x + m) % w2 + w2) % w2 - m;
-      if (f.y > H + m) { f.y -= h2; f.x = Math.random() * W; }
-      else if (f.y < -m) { f.y += h2; f.x = Math.random() * W; }
 
+      if (f.y >= H - pileAt(f.x) - f.r * 0.3) {
+        /* долетела до сугроба (или окно «наехало» на неё снизу): вливается в него, а сверху появляется новая */
+        addSnow(f.x, f.r * f.r * FLAKE_AREA);
+        f.x = Math.random() * W;
+        f.y = -f.r - Math.random() * 14 - Math.max(0, -dy) * Math.random();
+        f.ux = f.uy = 0;
+      } else if (f.y < -m) {
+        /* окно уехало вниз, снежинка осталась выше окна: на открывшемся снизу месте появляется другая */
+        f.x = Math.random() * W;
+        f.y = H - pileAt(f.x) - 4 - Math.random() * Math.max(10, dy);
+      }
+    }
+
+    melt(dt);
+    relax();
+    shake(wx, wy, dt);
+    stepPuffs(dt, dx, dy);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    var i, f, d;
+    for (i = 0; i < flakes.length; i++) {
+      f = flakes[i];
       ctx.globalAlpha = f.a;
-      var d = f.r * 3;
+      d = f.r * 3;
+      ctx.drawImage(sprite, f.x - d / 2, f.y - d / 2, d, d);
+    }
+    for (i = 0; i < puffs.length; i++) {
+      f = puffs[i];
+      ctx.globalAlpha = 0.85 * (1 - f.age / f.life);
+      d = f.r * 3;
       ctx.drawImage(sprite, f.x - d / 2, f.y - d / 2, d, d);
     }
     ctx.globalAlpha = 1;
+
+    var any = false;
+    for (i = 0; i < pile.length; i++) if (pile[i] > 0.05) { any = true; break; }
+    if (any) {
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (i = 0; i < pile.length; i++) ctx.lineTo(i * COL, H - pile[i]);
+      ctx.lineTo(W, H - pile[pile.length - 1]);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = pileFill;
+      ctx.fill();
+    }
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    var dt = Math.min((now - lastT) / 1000, 0.05) || 0.016;
+    lastT = now;
+    if (polling) onWindowPos(window.screenX, window.screenY);
+    step(dt, now / 1000);
+    draw();
   }
 
   function start() {
@@ -154,12 +308,15 @@
   }
 
   function setEnabled(on, persist) {
+    var was = enabled;
     enabled = !!on;
     if (persist !== false) { try { localStorage.setItem(STORAGE_KEY, String(enabled)); } catch (_) {} }
     var toggle = document.getElementById('snowSwitch');
     if (toggle) toggle.setAttribute('aria-checked', String(enabled));
-    if (enabled) start();
-    else { pause(); canvas.style.display = 'none'; }
+    if (enabled) {
+      if (!was) { pile = new Float32Array(pile.length); puffs = []; puffBudget = 0; }   /* после включения сугроб растёт с нуля */
+      start();
+    } else { pause(); canvas.style.display = 'none'; }
   }
 
   /* Начальное состояние: сохранённое, а если его нет — включено, кроме случая «уменьшить движение» в системе */
@@ -171,8 +328,7 @@
   window.addEventListener('resize', function () { if (running) resize(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); else start(); });
   if (window.MutationObserver) {
-    new MutationObserver(function () { sprite = makeSprite(); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(refreshTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   var toggle = document.getElementById('snowSwitch');
   if (toggle) toggle.addEventListener('click', function () { setEnabled(!enabled); });
