@@ -333,6 +333,21 @@
   var toggle = document.getElementById('snowSwitch');
   if (toggle) toggle.addEventListener('click', function () { setEnabled(!enabled); });
 
+  /* Новогодняя гирлянда автоматически меняет режимы: золото, красный, зелёный, лёд. */
+  var newYearBadge = document.getElementById('newYearBadge');
+  var newYearModes = ['mode-gold', 'mode-red', 'mode-green', 'mode-ice'];
+  var newYearMode = 0;
+  function cycleNewYearMode() {
+    if (!newYearBadge) return;
+    newYearModes.forEach(function (mode) { newYearBadge.classList.remove(mode); });
+    newYearBadge.classList.add(newYearModes[newYearMode]);
+    newYearMode = (newYearMode + 1) % newYearModes.length;
+  }
+  if (newYearBadge) {
+    cycleNewYearMode();
+    window.setInterval(cycleNewYearMode, 1800);
+  }
+
   window.BuntSnow = { setEnabled: setEnabled, isEnabled: function () { return enabled; } };
   setEnabled(stored === null ? !reduce : stored === 'true', false);
 })();

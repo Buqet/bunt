@@ -808,6 +808,14 @@ html.app-shell body.app.custom-titlebar .shell { height: calc(100% - 38px); }
 /* beta-плашка в боковом меню */
 .beta { margin-left: auto; padding: 1px 6px; border-radius: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #ffb454; background: rgba(255, 159, 28, 0.14); border: 1px solid rgba(255, 159, 28, 0.35); line-height: 1.5; }
 
+/* Новогодняя гирлянда рядом с переключателем снега. */
+.new-year-badge { --garland-color: #ffd166; --garland-glow: rgba(255, 209, 102, .72); display: inline-block; margin-left: 7px; padding: 1px 5px; border-radius: 5px; color: var(--garland-color); background: rgba(255, 209, 102, .08); font: 700 10px/1.45 var(--font-mono); letter-spacing: .045em; white-space: nowrap; vertical-align: 2px; text-shadow: 0 0 4px var(--garland-glow); box-shadow: 0 0 0 1px color-mix(in srgb, var(--garland-color) 42%, transparent), 0 0 8px var(--garland-glow); animation: new-year-garland 1.35s ease-in-out infinite; }
+.new-year-badge.mode-gold { --garland-color: #ffd166; --garland-glow: rgba(255, 209, 102, .72); }
+.new-year-badge.mode-red { --garland-color: #ff6b6b; --garland-glow: rgba(255, 107, 107, .72); }
+.new-year-badge.mode-green { --garland-color: #59e391; --garland-glow: rgba(89, 227, 145, .72); }
+.new-year-badge.mode-ice { --garland-color: #8ed8ff; --garland-glow: rgba(142, 216, 255, .78); }
+@keyframes new-year-garland { 0%, 100% { opacity: .72; filter: saturate(.88) brightness(.9); transform: translateY(0) scale(.99); } 42% { opacity: 1; filter: saturate(1.18) brightness(1.18); transform: translateY(-.5px) scale(1.02); } 58% { opacity: .82; filter: saturate(1) brightness(1); transform: translateY(0) scale(1); } }
+
 :root.animations-disabled *,
 :root.animations-disabled *::before,
 :root.animations-disabled *::after { animation: none !important; transition: none !important; }
