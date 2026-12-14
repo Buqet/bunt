@@ -39,11 +39,12 @@
   --bad: #c43c4a;
 }
 :root[data-theme="light"] .mark { background: linear-gradient(145deg, #e1f4ed, #edf3f5); }
+:root[data-theme="light"] .about .mark { background: linear-gradient(145deg, #0f2d2b, #0b1822); border-color: #24394a; color: #2fe3a5; }
 :root[data-theme="light"] .btn:hover { border-color: #9aadb7; }
 :root[data-theme="light"] .window { box-shadow: 0 22px 55px rgba(31, 54, 66, 0.12), 0 0 0 1px rgba(8, 127, 91, 0.04); }
 :root[data-theme="light"] .titlebar { background: #f4f7f8; }
 :root[data-theme="light"] .side { background: #eaf0f2; }
-:root[data-theme="light"] .shell { background: linear-gradient(90deg, #eaf0f2 224px, var(--line) 224px, var(--line) 225px, transparent 225px); }
+:root[data-theme="light"] .shell { background: linear-gradient(90deg, #eaf0f2 260px, var(--line) 260px, var(--line) 261px, transparent 261px); }
 :root[data-theme="light"] .dialog,
 :root[data-theme="light"] .tray,
 :root[data-theme="light"] .strat .tip { box-shadow: 0 14px 38px rgba(31, 54, 66, 0.16); }
@@ -115,7 +116,7 @@ button { font: inherit; color: inherit; }
 .wc.close:hover { background: var(--bad); color: #fff; }
 .wc .x { transform-box: view-box; transform-origin: 12px 12px; transition: transform .25s cubic-bezier(.2,.8,.3,1); }
 .wc.close:hover .x { transform: rotate(90deg) scale(1.12); transition: transform .35s cubic-bezier(.3,1.5,.5,1); }
-.shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 680px; }
+.shell { display: grid; grid-template-columns: minmax(260px, 280px) minmax(840px, 920px); min-height: 680px; }
 .side { padding: 14px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; background: #08111a; }
 .side nav { display: grid; gap: 3px; }
 .nav { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 9px; border: 0; background: none; color: var(--muted); cursor: pointer; text-align: left; font-size: 13.5px; }
@@ -277,6 +278,7 @@ h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: bala
 .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
 .meta { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .meta b { font-weight: 500; color: var(--fg); }
+.meta .repo-label { color: var(--faint); font-size: 11px; }
 
 .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; }
 @media (max-width: 960px) { .cols { grid-template-columns: minmax(0, 1fr); } }
@@ -578,7 +580,7 @@ body.app.custom-titlebar .titlebar .wctl { display: flex; }
 .card.noinst .meta { color: var(--muted); }
 
 /* боковая панель стоит на месте, прокручивается только содержимое */
-.shell { background: linear-gradient(90deg, #08111a 224px, var(--line) 224px, var(--line) 225px, transparent 225px); }
+.shell { background: linear-gradient(90deg, #08111a 260px, var(--line) 260px, var(--line) 261px, transparent 261px); }
 .side { position: sticky; top: 0; align-self: start; min-height: min(680px, 100vh); max-height: 100vh; overflow-y: auto; }
 body.app .shell { height: 100vh; min-height: 0; overflow: hidden; }
 body.app .side { position: static; height: 100vh; max-height: none; min-height: 0; }
@@ -889,4 +891,48 @@ html.app-shell body.app.custom-titlebar .view { height: 100%; min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .nav.nav-animating[data-go="journal"] .journal-pencil,
   .nav.nav-animating[data-go="journal"] .journal-line { animation-duration: .8s !important; }
+}
+
+.module-nav-list { display: grid; gap: 3px; }
+.side-footer-group { display: grid; }
+.side-bottom { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; justify-items: center; width: 100%; }
+.side-bottom .side-icon-nav { display: contents; }
+.side-foot { display: contents; }
+.side-foot #sidePill { order: -1; }
+.side-bottom { order: 1; }
+.side-foot .ver { order: 2; }
+.nav.journal-nav { width: 38px; min-width: 38px; height: 38px; justify-content: center; padding: 0; }
+.nav.journal-nav > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.nav.journal-nav .ic { width: 19px; height: 19px; }
+.module-progress { display: grid; gap: 6px; margin: 0 0 10px; }
+.module-progress small { color: var(--muted); font-size: 11px; }
+.card-open { cursor: default; }
+.card-open:hover .card-name { text-decoration: none; }
+
+/* Keep navigation and page content visually distinct, like separate music-app panels. */
+.window .shell {
+  grid-template-columns: minmax(260px, 280px) minmax(840px, 920px);
+  gap: 10px;
+  padding: 8px;
+  background: none;
+}
+.window .side,
+.window .view {
+  min-height: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+}
+.window .side {
+  height: auto;
+  align-self: stretch;
+  border-right: 1px solid var(--line-2);
+}
+.window .view {
+  height: auto;
+  background: var(--win);
+}
+html.app-shell body.app.custom-titlebar .side,
+html.app-shell body.app.custom-titlebar .view { height: auto; }
+@media (max-width: 760px) {
+  .window .shell { grid-template-columns: minmax(0, 1fr); }
 }

@@ -17,12 +17,12 @@
   applyTheme(initialTheme, false);
 
   var SVC = {
-    discord: { name: 'Zapret (Discord)', icon: 'chat', cls: 'b-discord' },
-    telegram: { name: 'Zapret (Telegram)', icon: 'plane', cls: 'b-telegram' },
-    fptn: { name: 'FPTN', icon: 'tunnel', cls: 'b-fptn' },
-    vless: { name: 'VLESS', icon: 'net', cls: 'b-vless' },
-    proxy: { name: 'Proxy', icon: 'wifi', cls: 'b-proxy' },
-    wg: { name: 'WireGuard / AmneziaWG', icon: 'vpn', cls: 'b-wg' }
+    discord: { name: 'Zapret (Discord)', icon: 'chat', cls: 'b-discord', repo: 'https://github.com/Flowseal/zapret-discord-youtube' },
+    telegram: { name: 'Zapret (Telegram)', icon: 'plane', cls: 'b-telegram', repo: 'https://github.com/Flowseal/tg-ws-proxy' },
+    fptn: { name: 'FPTN', icon: 'tunnel', cls: 'b-fptn', beta: true, repo: 'https://github.com/fptn-project/fptn' },
+    vless: { name: 'VLESS', icon: 'net', cls: 'b-vless', beta: true, repo: 'https://github.com/XTLS/Xray-core' },
+    proxy: { name: 'Proxy', icon: 'wifi', cls: 'b-proxy', beta: true, repo: 'https://github.com/XTLS/Xray-core' },
+    wg: { name: 'WireGuard / AmneziaWG', icon: 'vpn', cls: 'b-wg', beta: true, repo: 'https://github.com/amnezia-vpn/amneziawg-windows-client' }
   };
   var IDS = Object.keys(SVC);
   /* разделы-заглушки: чтобы вернуть раздел, уберите его из SOON и удалите data-soon у секции */
@@ -37,6 +37,17 @@
     document.documentElement.classList.add('app-shell');
   }
   var titlebar = document.querySelector('.titlebar');
+  var journalNav = $('#jbtn');
+  if (journalNav) journalNav.title = 'Журнал';
+  var updatesNav = document.createElement('button');
+  updatesNav.type = 'button';
+  updatesNav.className = 'nav nav-icon';
+  updatesNav.dataset.go = 'updates';
+  updatesNav.setAttribute('aria-label', 'Проверка обновлений');
+  updatesNav.title = 'Проверка обновлений';
+  updatesNav.innerHTML = ico('refresh');
+  var settingsNav = $('.side-icon-nav [data-go="settings"]');
+  $('.side-icon-nav').insertBefore(updatesNav, settingsNav);
   if (titlebar && appWindow && appWindow.startDragging) {
     titlebar.addEventListener('pointerdown', function (event) {
       if (event.button !== 0 || event.target.closest('.wctl')) return;
@@ -46,7 +57,6 @@
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
   var PAGES = ['home', 'modules', 'journal', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'speed', 'security', 'updates', 'settings'];
-  var MODULE_PAGES = ['discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'speed'];
   var SUFFIX = ['', 'ALT'];
   for (var q = 2; q <= 13; q++) SUFFIX.push('ALT' + q);
   SUFFIX = SUFFIX.concat(['EXP', 'FAKE TLS AUTO', 'FAKE TLS AUTO ALT', 'FAKE TLS AUTO ALT2', 'FAKE TLS AUTO ALT3', 'SIMPLE FAKE', 'SIMPLE FAKE ALT', 'SIMPLE FAKE ALT2']);
@@ -117,7 +127,7 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: '1040x550', window_width: 1040, window_height: 550, scroll_smoothness: 6 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: 'x4', window_width: 1180, window_height: 780 }
   };
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
@@ -168,28 +178,21 @@
   }
 
   function renderCards() {
-    var meta = {
-      fptn: function () { return [['Метод', S.fc.bypass_method === 'obfuscation' ? 'Обфускация' : 'SNI-маскировка'], ['Адаптер', S.fc.tun_name]]; },
-      discord: function () { return [['Метод', 'winws'], ['Режим', S.discord.mode === 'auto' ? 'Авто' : 'Вручную']]; },
-      telegram: function () { return [['Метод', 'MTProto-прокси'], ['Порт', String(S.telegram.port)]]; },
-      vless: function () { var p = S.v.profiles.filter(function (x) { return x.id === S.v.config.active; })[0]; return [['Сервер', p ? p.name : 'Не выбран'], ['Режим', S.v.config.mode === 'proxy' ? 'Прокси' : 'TUN']]; },
-      proxy: function () { var p = S.p.profiles.filter(function (x) { return x.id === S.p.config.active; })[0]; return [['Прокси', p ? p.name : 'Не выбран'], ['Режим', S.p.config.mode === 'proxy' ? 'Системный прокси' : 'TUN']]; },
-      wg: function () { var a = S.w.config.active, p = S.w.profiles.filter(function (x) { return x.name === a; })[0]; return [['Профиль', a || 'Не выбран'], ['Тип', p ? (p.awg ? 'AmneziaWG' : 'WireGuard') : '–']]; }
-    };
     var host = $('#moduleCards');
     if (!host) return;
     host.innerHTML = IDS.map(function (id) {
-      var on = S.on[id], s = SVC[id], ni = !SOON[id] && !installed(id);
-      if (ni) return '<article class="card noinst"><div class="card-top"><button class="card-open" data-go="' + id + '"><span class="badge ' + s.cls + '">' + ico(s.icon) + '</span>' +
-        '<span class="who"><span class="card-name">' + s.name + '</span><span class="state">Не установлено</span></span></button>' +
-        '<button class="btn sm primary" data-act="installComp" data-arg="' + id + '">Установить</button></div>' +
-        '<div class="meta"><div>Версия на GitHub: <b>' + esc(comp(id).latest) + '</b></div></div></article>';
-      return '<article class="card ' + (on ? 'on' : '') + '">' +
-        '<div class="card-top"><button class="card-open" data-go="' + id + '"><span class="badge ' + s.cls + '">' + ico(s.icon) + '</span>' +
-        '<span class="who"><span class="card-name">' + s.name + '</span><span class="state ' + (on ? 'on' : '') + '">' + (on ? '<i class="dot"></i>Активен' : 'Отключен') + '</span></span></button>' +
-        '<button class="sw" role="switch" data-svc="' + id + '" aria-label="' + s.name + '"></button></div>' +
-        '<div class="meta">' + meta[id]().map(function (r) { return '<div>' + r[0] + ': <b>' + esc(r[1]) + '</b></div>'; }).join('') + '</div></article>';
-    }).join('') + '<article class="card"><div class="card-top"><button class="card-open" data-go="dns"><span class="badge b-dns">' + ico('globe') + '</span><span class="who"><span class="card-name">DNS</span><span class="state">Настройка DNS-серверов</span></span></button></div><div class="meta"><div>Выбор DNS и параметры защиты от утечек</div></div></article>';
+      var s = SVC[id], c = comp(id), isInstalled = installed(id), busy = c.busy != null;
+      var progress = c.busy == null ? '' : '<div class="module-progress"><span class="bar-track"><span class="bar-fill" style="width:' + Math.max(c.busy, 3) + '%"></span></span><small>' + esc(c.stage || 'Загрузка') + ' · ' + c.busy + '%</small></div>';
+      var action = busy ? '' : isInstalled
+        ? '<button class="btn sm danger" data-act="uninstallAsk" data-arg="' + id + '">Удалить</button>'
+        : '<button class="btn sm primary" data-act="installComp" data-arg="' + id + '">Установить</button>';
+      var state = busy ? 'Установка…' : isInstalled ? 'Установлен · ' + c.cur : 'Не установлен';
+      return '<article class="card ' + (isInstalled ? 'installed' : 'noinst') + '"><div class="card-top"><div class="card-open"><span class="badge ' + s.cls + '">' + ico(s.icon) + '</span>' +
+        '<span class="who"><span class="card-name">' + s.name + '</span><span class="state">' + esc(state) + '</span></span></div>' +
+        action + '</div>' + progress +
+        '<div class="meta"><div>Последняя версия: <b>' + esc(c.latest || c.cur || '…') + '</b></div>' +
+        '<div class="repo-label">' + esc(s.repo.replace('https://github.com/', '')) + '</div></div></article>';
+    }).join('');
   }
 
   function renderHeads() {
@@ -237,6 +240,19 @@
     $('#trayList').innerHTML = h;
     var n = IDS.filter(function (id) { return S.on[id]; }).length;
     $('#trayIcons').textContent = 'Служб активно: ' + n;
+  }
+
+  function renderModulesNav() {
+    var host = $('#moduleNavList');
+    if (!host) return;
+    var navNames = { discord: 'Zapret', telegram: 'tg-ws-proxy', wg: 'AWG & WG' };
+    var links = IDS.filter(function (id) { return installed(id); }).map(function (id) {
+      return { id: id, name: navNames[id] || SVC[id].name, icon: SVC[id].icon };
+    });
+    links.push({ id: 'dns', name: 'DNS', icon: 'globe' });
+    host.innerHTML = links.map(function (item) {
+      return '<button type="button" class="nav module-link" data-go="' + item.id + '"' + (S.page === item.id ? ' aria-current="page"' : '') + '>' + ico(item.icon) + '<span>' + esc(item.name) + '</span>' + (SVC[item.id] && SVC[item.id].beta ? '<span class="beta">Бета</span>' : '') + '</button>';
+    }).join('');
   }
 
   function renderSide() {
@@ -557,41 +573,15 @@
     }
     if (persist) saveSettings();
   }
-  function clampWindowDimension(value, min, max, fallback) {
-    value = Number(value);
-    return Math.max(min, Math.min(max, Number.isFinite(value) ? Math.round(value) : fallback));
-  }
-  function applyCustomWindowSize(persist) {
-    var width = clampWindowDimension(S.settings.window_width, 640, 3840, 1040);
-    var height = clampWindowDimension(S.settings.window_height, 480, 2160, 550);
+  function applyWindowResolution(value, persist) {
+    var presets = { x2: [800, 600], x3: [1000, 700], x4: [1180, 780] };
+    value = Object.prototype.hasOwnProperty.call(presets, value) ? value : 'x4';
+    var width = presets[value][0], height = presets[value][1];
+    S.settings.window_resolution = value;
     S.settings.window_width = width;
     S.settings.window_height = height;
-    var widthInput = $('#windowWidth'), heightInput = $('#windowHeight');
-    if (widthInput) widthInput.value = String(width);
-    if (heightInput) heightInput.value = String(height);
-    if (inTauri) T.core.invoke('window_set_size', { width: width, height: height }).catch(function (e) { toast(String(e), 'warn'); });
-    if (persist) saveSettings();
-  }
-  function applyWindowResolution(value, persist) {
-    value = String(value || '1040x550');
-    var width, height;
-    if (value === 'custom') {
-      S.settings.window_resolution = 'custom';
-      width = clampWindowDimension(S.settings.window_width, 640, 3840, 1040);
-      height = clampWindowDimension(S.settings.window_height, 480, 2160, 550);
-    } else {
-      var match = /^(\d{3,4})x(\d{3,4})$/.exec(value);
-      if (!match) { value = '1040x550'; match = ['1040x550', '1040', '550']; }
-      width = clampWindowDimension(match[1], 640, 3840, 1040);
-      height = clampWindowDimension(match[2], 480, 2160, 550);
-      S.settings.window_resolution = value;
-      S.settings.window_width = width;
-      S.settings.window_height = height;
-    }
-    var row = $('#windowSizeRow');
-    if (row) row.hidden = value !== 'custom';
     if (inTauri) {
-      T.core.invoke('window_set_resizable', { resizable: value === 'custom' }).catch(function (e) { toast(String(e), 'warn'); });
+      T.core.invoke('window_set_resizable', { resizable: false }).catch(function (e) { toast(String(e), 'warn'); });
       T.core.invoke('window_set_size', { width: width, height: height }).catch(function (e) { toast(String(e), 'warn'); });
     }
     if (persist) saveSettings();
@@ -659,11 +649,11 @@
     var ve = $('#verErr');
     ve.hidden = !S.verErr;
     ve.textContent = S.verErr ? 'Не удалось проверить обновления: ' + S.verErr : '';
-    $('#verList').innerHTML = live().map(function (c) {
+    $('#verList').innerHTML = live().filter(function (c) { return c.id === 'app' || installed(c.id); }).map(function (c) {
       var unchecked = !c.checked && (c.id === 'app' || REAL[c.id]);
       var latest = c.next || (unchecked ? '…' : (c.cur || c.latest || '…')), stat;
       if (c.busy != null) stat = '<span class="tag">' + c.busy + '%</span>';
-      else if (!c.cur) stat = '<button class="btn sm primary" data-act="installComp" data-arg="' + c.id + '">Установить</button>';
+      else if (!c.cur) stat = '<span class="tag">Не установлено</span>';
       else if (c.next) stat = '<button class="btn sm primary" data-act="updateOne" data-arg="' + c.id + '">Обновить</button>';
       else if (unchecked) stat = isChecking() ? '<span class="tag"><span class="spin"></span>Проверяем…</span>' : '<span class="tag">Не проверено</span>';
       else stat = '<span class="tag ok">Актуально</span>';
@@ -673,7 +663,6 @@
         '<div class="vcell"><small>На GitHub</small><span class="v ' + (c.next ? 'new' : '') + '">' + latest + '</span></div>' +
         '<div class="vstat">' + stat + '</div>' +
         (c.busy != null ? '<div class="vbar"><span class="bar-track"><span class="bar-fill" style="width:' + Math.max(c.busy, 3) + '%"></span></span><small>' + esc(c.stage ? c.stage + '…' : 'Загрузка…') + '</small></div>' : '') +
-        (inTauri && REAL[c.id] && c.cur && c.busy == null ? '<div class="vmore"><button class="btn sm" data-act="reinstallAsk" data-arg="' + c.id + '">Переустановить</button><button class="btn sm danger" data-act="uninstallAsk" data-arg="' + c.id + '">Удалить</button></div>' : '') +
         '</div>';
     }).join('');
   }
@@ -717,7 +706,6 @@
       $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
     });
     $$('[data-bind]').forEach(function (el) { if (document.activeElement !== el) el.value = get(el.dataset.bind); });
-    if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
   }
 
   function enhanceSelect(select) {
@@ -820,7 +808,7 @@
   }
 
   function renderAll() {
-    renderSide(); renderCards(); renderTray(); renderHeads(); renderLog();
+    renderSide(); renderModulesNav(); renderCards(); renderTray(); renderHeads(); renderLog();
     renderInstall(); renderDiscord(); renderTelegram(); renderFptn(); renderWg(); renderDn(); renderVless(); renderProxy();
     renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); enhanceSelects(); syncTray(); renderSpeedTest();
   }
@@ -1090,8 +1078,7 @@
     if (page === 'discord') refreshDiscordExtras();
     if (page === 'telegram') refreshTgExtras(); else stopQr();
     $$('[data-page]').forEach(function (s) { s.hidden = s.dataset.page !== page; });
-    var activeNavPage = MODULE_PAGES.indexOf(page) >= 0 ? 'modules' : page;
-    $$('.nav').forEach(function (n) { if (n.dataset.go === activeNavPage) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+    $$('.nav').forEach(function (n) { if (n.dataset.go === page) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
     try { history.replaceState(null, '', '#' + page); } catch (e) { /* без адреса */ }
   }
 
@@ -2652,7 +2639,7 @@
     closeModal();
     var c = comp(id);
     if (!c || c.busy != null || adminNeeded()) return;
-    T.core.invoke('uninstall_component', { id: id }).then(function () {
+    function done() {
       c.cur = null; c.next = null; S.on[id] = false;
       if (id === 'telegram') S.telegram.link = '';
       if (id === 'fptn') { S.fptn.tokenSet = false; S.fptn.hint = ''; S.fptn.adapter = { exists: false, status: '', description: '' }; S.fptn.dirty = false; }
@@ -2663,7 +2650,9 @@
       addLog({ svc: c.name, m: 'Компонент удалён.' });
       toast(c.name + ' удалён');
       renderAll();
-    }).catch(function (err) {
+    }
+    if (!inTauri) { done(); return; }
+    T.core.invoke('uninstall_component', { id: id }).then(done).catch(function (err) {
       toast('Не удалось удалить: ' + String(err).slice(0, 180), 'warn');
     });
   }
@@ -3185,19 +3174,9 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (el.id === 'themeSelect') { applyTheme(el.value, true); return; }
-    if (el.id === 'scrollSmoothness') {
-      S.settings.scroll_smoothness = Math.max(1, Math.min(10, Math.round(Number(el.value) || 6)));
-      if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
-      if (inTauri) saveSettings();
-      else { try { localStorage.setItem('bunt-scroll-smoothness', String(S.settings.scroll_smoothness)); } catch (_) {} }
-      return;
-    }
     if (el.dataset && el.dataset.bind) {
       if (el.dataset.bind === 'settings.titlebar_style') { applyTitlebarStyle(el.value, true); renderAll(); return; }
       if (el.dataset.bind === 'settings.window_resolution') { applyWindowResolution(el.value, true); renderAll(); return; }
-      if (el.dataset.bind === 'settings.window_width' || el.dataset.bind === 'settings.window_height') {
-        set(el.dataset.bind, Number(el.value)); applyCustomWindowSize(true); renderAll(); return;
-      }
       set(el.dataset.bind, el.value); renderAll();
       var bn = el.dataset.bind;
       if (bn.indexOf('tgc.') === 0) { tgAuto(); return; }
@@ -3221,11 +3200,6 @@
   });
   document.addEventListener('input', function (e) {
     var el = e.target;
-    if (el && el.id === 'scrollSmoothness') {
-      S.settings.scroll_smoothness = Math.max(1, Math.min(10, Math.round(Number(el.value) || 6)));
-      if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
-      return;
-    }
     if (el && el.id === 'vProcFilter') {
       var q = el.value.trim().toLowerCase();
       $$('#vProcList button').forEach(function (b) { b.hidden = !!q && b.dataset.q.indexOf(q) < 0; });
@@ -3383,10 +3357,14 @@
     T.event.listen('update-installing', function () { toast('Устанавливаем обновление. Бунт перезапустится.'); });
     T.event.listen('navigate', function (e) { go(String(e.payload)); });
     T.core.invoke('settings_get').then(function (s) {
+      var previousResolution = s.window_resolution;
+      var previousWidth = s.window_width;
+      var previousHeight = s.window_height;
       S.settings = s;
       applyTitlebarStyle(s.titlebar_style, false);
-      applyWindowResolution(s.window_resolution || '1040x550', false);
-      if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(s.scroll_smoothness || 6);
+      applyWindowResolution(s.window_resolution, false);
+      if (previousResolution !== S.settings.window_resolution || Number(previousWidth) !== S.settings.window_width ||
+          Number(previousHeight) !== S.settings.window_height) saveSettings();
     }).catch(function () {}).then(function () {
       startPending = false;
       sync();
@@ -3412,23 +3390,9 @@
 (function () {
   var view = document.getElementById('view');
   if (!view) return;
-  var SPEED = 0.22;
+  var SCROLL_SMOOTHNESS = 7;
+  var SPEED = 0.46 - (SCROLL_SMOOTHNESS - 1) * 0.04;
   var target = 0, pos = 0, raf = 0;
-
-  function setSmoothness(level) {
-    level = Math.max(1, Math.min(10, Math.round(Number(level) || 6)));
-    SPEED = 0.46 - (level - 1) * 0.04;
-    var slider = document.getElementById('scrollSmoothness');
-    var output = document.getElementById('scrollSmoothnessValue');
-    if (slider && document.activeElement !== slider) slider.value = String(level);
-    if (output) output.textContent = level + '/10';
-  }
-  window.__buntSetScrollSmoothness = setSmoothness;
-  var initialSmoothness = 6;
-  try { initialSmoothness = Number(localStorage.getItem('bunt-scroll-smoothness')) || 6; } catch (_) {}
-  var initialSlider = document.getElementById('scrollSmoothness');
-  if (initialSlider) initialSmoothness = Number(initialSlider.value) || initialSmoothness;
-  setSmoothness(initialSmoothness);
 
   function stop() { cancelAnimationFrame(raf); raf = 0; }
 

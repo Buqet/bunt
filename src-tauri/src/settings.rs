@@ -31,14 +31,12 @@ pub struct Settings {
     pub animations: bool,
     /// Стиль заголовка окна: classic или custom
     pub titlebar_style: String,
-    /// Режим окна: произвольный или заданный размер WxH, в логических пикселях.
+    /// Предустановленный размер окна: x2, x3 или x4.
     pub window_resolution: String,
-    /// Текущая/произвольная ширина окна в логических пикселях.
+    /// Ширина окна в логических пикселях.
     pub window_width: u32,
-    /// Текущая/произвольная высота окна в логических пикселях.
+    /// Высота окна в логических пикселях.
     pub window_height: u32,
-    /// Плавность прокрутки от 1 (резче) до 10 (мягче).
-    pub scroll_smoothness: u8,
 }
 
 impl Default for Settings {
@@ -51,10 +49,9 @@ impl Default for Settings {
             autoupdate: true,
             animations: true,
             titlebar_style: "classic".into(),
-            window_resolution: "1040x550".into(),
-            window_width: 1040,
-            window_height: 550,
-            scroll_smoothness: 6,
+            window_resolution: "x4".into(),
+            window_width: 1180,
+            window_height: 780,
         }
     }
 }
