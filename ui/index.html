@@ -143,11 +143,22 @@
             <div class="page-head">
               <div>
                 <h1>Журнал</h1>
-                <p class="sub">Последние события и изменения состояния модулей.</p>
+                <p class="sub">История событий и изменений состояния модулей. Записи сохраняются на этом компьютере.</p>
               </div>
             </div>
             <div class="panel journal-panel">
-              <div class="panel-head"><h3>События</h3><span class="note">Последние 80 записей</span></div>
+              <div class="panel-head journal-head"><h3>События</h3><span class="note" id="journalCount">0 записей</span></div>
+              <div class="journal-tools" role="toolbar" aria-label="Управление журналом">
+                <input class="field journal-search" id="journalSearch" type="search" placeholder="Поиск по журналу…" aria-label="Поиск по журналу">
+                <select class="field" id="journalService" aria-label="Фильтр по модулю"><option value="all">Все модули</option></select>
+                <select class="field" id="journalStatus" aria-label="Фильтр по результату">
+                  <option value="all">Все события</option><option value="ok">Успешные</option><option value="other">События и ошибки</option>
+                </select>
+                <button class="btn sm" data-act="journalReset">Сбросить</button>
+                <button class="btn sm" data-act="journalExport">Экспорт</button>
+                <button class="btn sm danger" data-act="journalClear">Очистить</button>
+              </div>
+              <div class="journal-options"><label class="checkbox-row"><input type="checkbox" id="journalAutoScroll" checked> Прокручивать к новым событиям</label></div>
               <ul id="log" class="event-log" aria-live="polite"></ul>
             </div>
           </section>
