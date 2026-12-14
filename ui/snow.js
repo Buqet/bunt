@@ -185,6 +185,211 @@
     }
   }
 
+
+  /* ---- снежки и снеговик ----
+     5 щелчков по сугробу рядом друг с другом лепят снежок. Снежок можно катать (он растёт) и бросать.
+     Отпущенный на другой снежок встаёт с ним в фигуру: крупные снизу. Двойной щелчок рассыпает фигуру. */
+
+  var CLICKS = 5, NEAR = 45;       /* щелчков на снежок и насколько близко они должны быть, px */
+  var R_MIN = 9, R_MAX = 40;       /* радиус снежка */
+  var BASE_MIN = 30, SIZES = [1, 0.75, 0.55];  /* снеговик: наименьший нижний шар и доли радиуса снизу вверх */
+  var MAX_BALLS = 9;
+  var balls = [];                  /* фигуры: {x, y (низ), vx, vy, parts: [{r, a}]}, parts снизу вверх */
+  var lump = null;                 /* недолепленный снежок: {x, n, t} */
+  var drag = null;                 /* {b, ox, oy, t} */
+  var swallowClick = false;
+
+  function baseR(b) { return b.parts[0].r; }
+  function partY(b, i) {
+    var y = b.y - b.parts[0].r;
+    for (var k = 1; k <= i; k++) y -= (b.parts[k - 1].r + b.parts[k].r) * 0.82;
+    return y;
+  }
+
+  function ballAt(x, y) {
+    for (var i = balls.length - 1; i >= 0; i--) {
+      var b = balls[i];
+      for (var j = 0; j < b.parts.length; j++) {
+        var dx = x - b.x, dy = y - partY(b, j), r = b.parts[j].r + 3;
+        if (dx * dx + dy * dy <= r * r) return b;
+      }
+    }
+    return null;
+  }
+
+  function snowAt(x, y) {
+    if (lump && Math.abs(x - lump.x) <= NEAR && y >= H - 24) return true;
+    var h = pileAt(x);
+    return h >= 2 && y >= H - h - 8;
+  }
+
+  function burst(x, y, n) {
+    for (var i = 0; i < n && puffs.length < MAX_PUFFS; i++) {
+      puffs.push({ x: x, y: y, vx: (Math.random() - 0.5) * 140, vy: -(30 + Math.random() * 90),
+        r: 1 + Math.random() * 1.6, age: 0, life: 0.4 + Math.random() * 0.5 });
+    }
+  }
+
+  function scoop(x, half, part) {
+    for (var i = Math.max(0, Math.floor((x - half) / COL)); i < pile.length && i * COL <= x + half; i++) pile[i] *= 1 - part;
+  }
+
+  function pat(x) {
+    var now = performance.now();
+    if (!lump || Math.abs(x - lump.x) > NEAR || now - lump.t > 6000) lump = { x: x, n: 0 };
+    lump.n++; lump.t = now;
+    scoop(lump.x, 14, 0.15);
+    burst(x, H - pileAt(x) - 3, 5);
+    if (lump.n < CLICKS) return;
+    if (balls.length >= MAX_BALLS) balls.shift();
+    balls.push({ x: Math.max(R_MIN, Math.min(W - R_MIN, lump.x)), y: H, vx: 0, vy: -140, parts: [{ r: R_MIN, a: 0 }] });
+    lump = null;
+  }
+
+  function roll(b, dx) {
+    var p = b.parts[0];
+    p.a += dx / p.r;
+    if (b.y < H - 1) return;
+    var snow = pileAt(b.x);
+    p.r = Math.min(R_MAX, p.r + Math.abs(dx) * (0.12 + snow * 0.06) / p.r);
+    if (snow > 0.5) scoop(b.x, p.r * 0.4, Math.min(0.1, Math.abs(dx) * 0.008));
+  }
+
+  function join(b) {
+    for (var i = 0; i < balls.length; i++) {
+      var o = balls[i];
+      if (o === b || o.parts.length + b.parts.length > 3) continue;
+      var touch = false;
+      for (var j = 0; j < o.parts.length; j++) {
+        var dx = b.x - o.x, dy = b.y - baseR(b) - partY(o, j), d = (b.parts[0].r + o.parts[j].r) * 0.95;
+        if (dx * dx + dy * dy < d * d) touch = true;
+      }
+      if (!touch) continue;
+      o.parts = o.parts.concat(b.parts).sort(function (p, q) { return q.r - p.r; });
+      var base = Math.max(BASE_MIN, o.parts[0].r);
+      o.parts.forEach(function (p, k) { p.r = base * SIZES[k]; });
+      o.x = Math.max(base, Math.min(W - base, o.x));
+      o.vx = 0;
+      balls.splice(balls.indexOf(b), 1);
+      burst(o.x, partY(o, o.parts.length - 1), 14);
+      return;
+    }
+  }
+
+  function stepBalls(dt) {
+    if (lump && performance.now() - lump.t > 6000) lump = null;
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i], r = baseR(b);
+      if (drag && drag.b === b) continue;
+      var x0 = b.x;
+      b.vy += 900 * dt;
+      b.y += b.vy * dt;
+      if (b.y >= H) { b.y = H; b.vy = b.vy > 160 ? -b.vy * 0.25 : 0; }
+      b.x += b.vx * dt;
+      b.vx *= Math.exp(-(b.parts.length > 1 ? 8 : 1.6) * dt);
+      if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * 0.5; }
+      else if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * 0.5; }
+      if (b.parts.length === 1) roll(b, b.x - x0);
+    }
+  }
+
+  function dot(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawBall(x, y, r) {
+    var light = isLight();
+    var g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.2, x, y, r);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.7, '#ffffff');
+    g.addColorStop(1, light ? '#c4d8e8' : '#dbe7f1');
+    dot(x, y, r, g);
+    if (light) { ctx.strokeStyle = '#7fa3c0'; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+
+  function drawFigure(b) {
+    for (var i = 0; i < b.parts.length; i++) drawBall(b.x, partY(b, i), b.parts[i].r);
+    var p = b.parts[0];
+    if (b.parts.length > 1) return;
+    for (var k = 0; k < 3; k++) {
+      var a = p.a + k * 2.1, d = p.r * (0.35 + 0.15 * k);
+      dot(b.x + Math.cos(a) * d, b.y - p.r + Math.sin(a) * d, p.r * 0.08, 'rgba(120,160,195,0.3)');
+    }
+  }
+
+  function drawBalls() {
+    if (lump) drawBall(lump.x, H - pileAt(lump.x) - 1, 2 + lump.n * 1.4);
+    balls.forEach(drawFigure);
+  }
+
+  /* Холст пропускает мышь насквозь, поэтому события ловим на окне, раньше интерфейса. */
+  function covered(target) {
+    var modal = document.getElementById('modal');
+    return (modal && !modal.hidden) || !!(target.closest && target.closest('.toasts, [role="listbox"]'));
+  }
+
+  function setCursor(c) { document.documentElement.style.cursor = c; }
+
+  function onDown(e) {
+    swallowClick = false;
+    if (!running || e.button !== 0 || covered(e.target)) return;
+    var x = e.clientX, y = e.clientY, b = ballAt(x, y);
+    if (b) {
+      drag = { b: b, ox: b.x - x, oy: b.y - y, t: performance.now() };
+      b.vx = b.vy = 0;
+      setCursor('grabbing');
+    } else if (snowAt(x, y) && !(e.target.closest && e.target.closest('button, a, input, select, textarea, label, [role="button"], [role="switch"]'))) {
+      pat(x);
+    } else return;
+    swallowClick = true;
+    e.preventDefault(); e.stopPropagation();
+  }
+
+  function onMove(e) {
+    if (!running) return;
+    if (!drag) {
+      if (!covered(e.target) && ballAt(e.clientX, e.clientY)) setCursor('grab');
+      else if (document.documentElement.style.cursor) setCursor('');
+      return;
+    }
+    if (!(e.buttons & 1)) { onUp(); return; }
+    var b = drag.b, r = baseR(b), now = performance.now(), x0 = b.x;
+    b.x = Math.max(r, Math.min(W - r, e.clientX + drag.ox));
+    b.y = Math.min(H, e.clientY + drag.oy);
+    if (b.parts.length === 1) roll(b, b.x - x0);
+    b.vx = Math.max(-500, Math.min(500, (b.x - x0) / Math.max(0.008, (now - drag.t) / 1000)));
+    drag.t = now;
+  }
+
+  function onUp() {
+    if (!drag) return;
+    var b = drag.b;
+    if (performance.now() - drag.t > 80) b.vx = 0;
+    drag = null;
+    setCursor('');
+    join(b);
+  }
+
+  function onClick(e) {
+    if (swallowClick && e.detail) { swallowClick = false; e.preventDefault(); e.stopPropagation(); }
+  }
+
+  function onDblClick(e) {
+    var b = running && !covered(e.target) && ballAt(e.clientX, e.clientY);
+    if (!b) return;
+    b.parts.forEach(function (p, i) { burst(b.x, partY(b, i), 18); });
+    balls.splice(balls.indexOf(b), 1);
+    e.preventDefault(); e.stopPropagation();
+  }
+
+  window.addEventListener('pointerdown', onDown, true);
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onUp, true);
+  window.addEventListener('pointercancel', onUp, true);
+  window.addEventListener('click', onClick, true);
+  window.addEventListener('dblclick', onDblClick, true);
+
   function resize() {
     var w = window.innerWidth, h = window.innerHeight;
     if (w < 1 || h < 1) return;
@@ -248,6 +453,7 @@
     relax();
     shake(wx, wy, dt);
     stepPuffs(dt, dx, dy);
+    stepBalls(dt);
   }
 
   function draw() {
@@ -279,6 +485,7 @@
       ctx.fillStyle = pileFill;
       ctx.fill();
     }
+    drawBalls();
   }
 
   function frame(now) {
@@ -304,6 +511,8 @@
 
   function pause() {
     running = false;
+    drag = null;
+    setCursor('');
     cancelAnimationFrame(raf);
   }
 
@@ -314,7 +523,7 @@
     var toggle = document.getElementById('snowSwitch');
     if (toggle) toggle.setAttribute('aria-checked', String(enabled));
     if (enabled) {
-      if (!was) { pile = new Float32Array(pile.length); puffs = []; puffBudget = 0; }   /* после включения сугроб растёт с нуля */
+      if (!was) { pile = new Float32Array(pile.length); puffs = []; puffBudget = 0; balls = []; lump = null; }   /* после включения сугроб растёт с нуля */
       start();
     } else { pause(); canvas.style.display = 'none'; }
   }
