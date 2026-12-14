@@ -844,6 +844,7 @@
         fillOptionContent(item, option);
         item.dataset.value = option.value;
         item.dataset.index = String(index);
+        if (option.dataset.flag) item.dataset.flag = option.dataset.flag;
         item.setAttribute('role', 'option');
         item.setAttribute('aria-selected', String(option.selected));
         if (option.disabled) {
