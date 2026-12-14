@@ -171,6 +171,21 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|e| e.to_string())
 }
 
+/// Размер задаётся в логических пикселях, чтобы не зависеть от DPI-масштабирования Windows.
+#[tauri::command]
+fn window_set_size(window: WebviewWindow, width: u32, height: u32) -> Result<(), String> {
+    let width = width.clamp(640, 3840);
+    let height = height.clamp(480, 2160);
+    window
+        .set_size(tauri::LogicalSize::new(width as f64, height as f64))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_set_resizable(window: WebviewWindow, resizable: bool) -> Result<(), String> {
+    window.set_resizable(resizable).map_err(|e| e.to_string())
+}
+
 /// Скругляет углы окна в кастомном стиле заголовка и возвращает обычную форму в классическом.
 #[cfg(windows)]
 fn shape_window(window: &tauri::Window, rounded: bool) {
@@ -243,6 +258,8 @@ pub fn run() {
             window_minimize,
             window_close,
             window_set_decorations,
+            window_set_size,
+            window_set_resizable,
             zapret::zapret_strategies,
             zapret::zapret_start,
             zapret::zapret_stop,

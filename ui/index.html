@@ -59,7 +59,7 @@
   <div class="desk with-tray" id="desk">
     <div class="window" id="win">
       <div class="titlebar">
-        <span class="ttl"><svg class="ic"><use href="#i-mark"/></svg><span>Бунт</span><span class="ver">v<span data-appver>0.9.0</span></span></span>
+        <span class="ttl"><svg class="ic"><use href="#i-mark"/></svg><span>Бунт</span></span>
         <span class="wctl">
           <button class="wc" data-act="windowMinimize" aria-label="Свернуть">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6 12h12"/></svg>
@@ -845,6 +845,9 @@
                   <div class="row"><span class="lbl">Проверять обновления автоматически</span><button class="sw" role="switch" data-sw="settings.autoupdate" aria-label="Проверять обновления автоматически"></button></div>
                   <div class="row"><div class="lbl">Анимации интерфейса<small>Анимации значков меню.</small></div><button class="sw" role="switch" data-sw="settings.animations" aria-label="Анимации интерфейса"></button></div>
                   <div class="row"><div class="lbl">Стиль заголовка окна<small>Классический использует заголовок Windows, кастомный — кнопки Бунта.</small></div><select class="field" id="titlebarStyle" data-bind="settings.titlebar_style" style="width:170px" aria-label="Стиль заголовка окна"><option value="classic">Классический</option><option value="custom">Кастомный</option></select></div>
+                  <div class="row"><div class="lbl">Разрешение окна<small>«Произвольный» позволяет менять размер, перетаскивая края окна.</small></div><select class="field" id="windowResolution" data-bind="settings.window_resolution" style="width:170px" aria-label="Разрешение окна"><option value="custom">Произвольный</option><option value="1040x550">1040 × 550 (по умолчанию)</option><option value="1180x780">1180 × 780</option><option value="1280x720">1280 × 720</option><option value="1366x768">1366 × 768</option><option value="1440x900">1440 × 900</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+                  <div class="row window-size-row" id="windowSizeRow" hidden><div class="lbl">Произвольный размер<small>Допустимо: ширина 640–3840, высота 480–2160 логических пикселей.</small></div><div class="window-size-fields"><label>Ш <input class="field" id="windowWidth" data-bind="settings.window_width" type="number" min="640" max="3840" step="1" aria-label="Ширина окна"></label><span>×</span><label>В <input class="field" id="windowHeight" data-bind="settings.window_height" type="number" min="480" max="2160" step="1" aria-label="Высота окна"></label></div></div>
+                  <div class="row"><div class="lbl">Плавность прокрутки<small>Чем выше значение, тем мягче прокручивается страница.</small></div><div class="range-control"><input type="range" id="scrollSmoothness" data-bind="settings.scroll_smoothness" min="1" max="10" step="1" value="6" aria-label="Плавность прокрутки"><output id="scrollSmoothnessValue" for="scrollSmoothness">6/10</output></div></div>
                   <div class="row"><span class="lbl">Тема интерфейса</span>
                     <select class="field" id="themeSelect" style="width:170px" aria-label="Тема интерфейса"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
                   <div class="row"><span class="lbl">Язык интерфейса</span>

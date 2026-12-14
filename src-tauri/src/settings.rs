@@ -31,11 +31,31 @@ pub struct Settings {
     pub animations: bool,
     /// Стиль заголовка окна: classic или custom
     pub titlebar_style: String,
+    /// Режим окна: произвольный или заданный размер WxH, в логических пикселях.
+    pub window_resolution: String,
+    /// Текущая/произвольная ширина окна в логических пикселях.
+    pub window_width: u32,
+    /// Текущая/произвольная высота окна в логических пикселях.
+    pub window_height: u32,
+    /// Плавность прокрутки от 1 (резче) до 10 (мягче).
+    pub scroll_smoothness: u8,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { autostart: false, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: "classic".into() }
+        Settings {
+            autostart: false,
+            autostart_admin: false,
+            tray: true,
+            notify: true,
+            autoupdate: true,
+            animations: true,
+            titlebar_style: "classic".into(),
+            window_resolution: "1040x550".into(),
+            window_width: 1040,
+            window_height: 550,
+            scroll_smoothness: 6,
+        }
     }
 }
 
