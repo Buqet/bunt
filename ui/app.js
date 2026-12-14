@@ -160,7 +160,15 @@
     } catch (_) {}
   }
   function journalFormat(l) {
-    return '[' + (l.t || '') + '] ' + (l.svc ? l.svc + ' — ' : '') + l.m + (l.ok ? ' [OK]' : '');
+    return '[' + (l.t || '') + '] [' + (l.level || 'INFO').toUpperCase() + '] ' + (l.svc ? l.svc + ' — ' : '') + l.m;
+  }
+  function journalLevel(e) {
+    if (e.level) return String(e.level).toLowerCase();
+    var text = String(e.m || '');
+    if (e.ok) return 'info';
+    if (/ошиб|error|failed|не удалось|не поднялся|не подключ|сбой|нарушен/i.test(text)) return 'error';
+    if (/предупреж|внимани|восстанавливаем|пропущен|чужой|остановился|не включён/i.test(text)) return 'warn';
+    return 'info';
   }
   function journalServices() {
     var names = {};
@@ -170,7 +178,7 @@
   function journalSaveView() {
     try { localStorage.setItem('bunt-journal-autoscroll', String(S.journal.autoScroll)); } catch (_) {}
   }
-  function addLog(e) { e.t = hms(); S.logs.push(e); if (S.logs.length > 500) S.logs.shift(); journalSave(); renderLog(); }
+  function addLog(e) { e.t = hms(); e.level = journalLevel(e); S.logs.push(e); if (S.logs.length > 500) S.logs.shift(); journalSave(); renderLog(); }
 
   /* уведомления */
   function toast(msg, kind) {
@@ -206,7 +214,8 @@
     if (autoScroll) autoScroll.checked = S.journal.autoScroll;
     ul.innerHTML = filtered.length ? filtered.map(function (l) {
       var body = l.svc ? '<span class="nm">' + esc(l.svc) + '</span> — ' + esc(l.m) : esc(l.m);
-      return '<li class="' + (l.ok ? 'ok' : '') + '"><span class="t">[' + l.t + ']</span>' + (l.ok ? ico('check') : '') + '<span>' + body + '</span></li>';
+      var level = journalLevel(l), label = level.toUpperCase();
+      return '<li class="level-' + level + ' ' + (l.ok ? 'ok' : '') + '"><span class="t">[' + l.t + ']</span><span class="level-badge">' + label + '</span>' + (l.ok ? ico('check') : '') + '<span>' + body + '</span></li>';
     }).join('') : '<li class="journal-empty"><span>Нет событий, соответствующих фильтрам.</span></li>';
     if (S.journal.autoScroll) ul.scrollTop = ul.scrollHeight;
   }
