@@ -806,22 +806,25 @@
 
     var fillOptionContent = function (host, option) {
       host.textContent = '';
+      var content = document.createElement('span');
+      content.className = 'ui-select-content';
       if (option && option.dataset.flag) {
         var flag = document.createElement('img');
         flag.className = 'ui-select-flag';
         flag.src = 'flags/' + option.dataset.flag + '.svg';
         flag.alt = '';
         flag.setAttribute('aria-hidden', 'true');
-        host.appendChild(flag);
+        content.appendChild(flag);
         var separator = document.createElement('span');
         separator.className = 'ui-select-separator';
         separator.textContent = '|';
         separator.setAttribute('aria-hidden', 'true');
-        host.appendChild(separator);
+        content.appendChild(separator);
       }
       var text = document.createElement('span');
       text.textContent = option ? option.textContent : '';
-      host.appendChild(text);
+      content.appendChild(text);
+      host.appendChild(content);
     };
 
     var setOpen = function (open, focusOption) {
