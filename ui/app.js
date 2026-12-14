@@ -804,6 +804,21 @@
     menu.hidden = true;
     wrap.appendChild(menu);
 
+    var fillOptionContent = function (host, option) {
+      host.textContent = '';
+      if (option && option.dataset.flag) {
+        var flag = document.createElement('img');
+        flag.className = 'ui-select-flag';
+        flag.src = 'flags/' + option.dataset.flag + '.svg';
+        flag.alt = '';
+        flag.setAttribute('aria-hidden', 'true');
+        host.appendChild(flag);
+      }
+      var text = document.createElement('span');
+      text.textContent = option ? option.textContent : '';
+      host.appendChild(text);
+    };
+
     var setOpen = function (open, focusOption) {
       menu.hidden = !open;
       button.setAttribute('aria-expanded', String(open));
@@ -818,7 +833,7 @@
         var item = document.createElement('button');
         item.type = 'button';
         item.className = 'ui-select-option';
-        item.textContent = option.textContent;
+        fillOptionContent(item, option);
         item.dataset.value = option.value;
         item.dataset.index = String(index);
         item.setAttribute('role', 'option');
@@ -832,7 +847,7 @@
     };
     var syncLabel = function () {
       var option = select.options[select.selectedIndex];
-      label.textContent = option ? option.textContent : '';
+      fillOptionContent(label, option);
       rebuild();
       button.disabled = select.disabled;
     };
