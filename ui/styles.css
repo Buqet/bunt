@@ -72,21 +72,21 @@ h1, h2, h3, p { margin: 0; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.refresh { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.refresh .press, .refresh .turn, .refresh .idle { transform-box: fill-box; transform-origin: center; }
-.refresh .press { transition: transform .2s cubic-bezier(.3,1.8,.5,1); }
-.refresh .turn { transition: transform .5s cubic-bezier(.3,1.3,.5,1); }
-.refresh .idle { animation: refresh-idle 3s linear infinite paused; }
-@keyframes refresh-idle { to { transform: rotate(-360deg); } }
+.update-refresh { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#updatesNav .update-refresh .press, #updatesNav .update-refresh .turn, #updatesNav .update-refresh .idle { transform-box: fill-box; transform-origin: center; }
+#updatesNav .update-refresh .press { transition: transform .2s cubic-bezier(.3,1.8,.5,1); }
+#updatesNav .update-refresh .turn { transition: transform .5s cubic-bezier(.3,1.3,.5,1); }
+#updatesNav .update-refresh .idle { animation: updates-nav-refresh-idle 3s linear infinite paused; }
+@keyframes updates-nav-refresh-idle { to { transform: rotate(-360deg); } }
 @media (hover: hover) {
-  .refresh:hover .idle, .btn:hover .refresh .idle { animation-play-state: running; }
+  #updatesNav:hover .update-refresh .idle, #updatesNav .update-refresh:hover .idle { animation-play-state: running; }
 }
-.refresh:active .press, .btn:active .refresh .press { transform: scale(.82); transition-duration: .08s; }
-.refresh:active .turn, .btn:active .refresh .turn { transform: rotate(180deg); transition: none; }
+#updatesNav:active .update-refresh .press { transform: scale(.82); transition-duration: .08s; }
+#updatesNav:active .update-refresh .turn { transform: rotate(180deg); transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  .refresh .press, .refresh .turn { transition: none; }
-  .refresh .turn { transform: none !important; }
-  .refresh .idle { animation: none; }
+  #updatesNav .update-refresh .press, #updatesNav .update-refresh .turn { transition: none; }
+  #updatesNav .update-refresh .turn { transform: none !important; }
+  #updatesNav .update-refresh .idle { animation: none; }
 }
 .mono { font-family: var(--font-mono); font-size: 12.5px; }
 

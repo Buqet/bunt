@@ -42,10 +42,11 @@
   var updatesNav = document.createElement('button');
   updatesNav.type = 'button';
   updatesNav.className = 'nav nav-icon';
+  updatesNav.id = 'updatesNav';
   updatesNav.dataset.go = 'updates';
   updatesNav.setAttribute('aria-label', 'Проверка обновлений');
   updatesNav.title = 'Проверка обновлений';
-  updatesNav.innerHTML = ico('refresh');
+  updatesNav.innerHTML = '<svg class="ic update-refresh" aria-hidden="true"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh-outline"/></g></g></g></svg>';
   var settingsNav = $('.side-icon-nav [data-go="settings"]');
   $('.side-icon-nav').insertBefore(updatesNav, settingsNav);
   if (titlebar && appWindow && appWindow.startDragging) {
