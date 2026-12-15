@@ -44,11 +44,20 @@
     volume = Math.max(0, Math.min(1, Number(value) || 0));
   }
 
+  register('click', 'sounds/tap2.opus');
+
   function bindDataAttributes(root) {
     var host = root || document;
     host.addEventListener('click', function (event) {
       var target = event.target.closest && event.target.closest('[data-sound-click]');
-      if (target) play(target.getAttribute('data-sound-click'));
+      if (target) {
+        play(target.getAttribute('data-sound-click'));
+        return;
+      }
+      target = event.target.closest && event.target.closest(
+        'button, a, input, select, summary, [role="button"], [role="checkbox"], [role="tab"]'
+      );
+      if (target) play('click');
     });
     host.addEventListener('pointerover', function (event) {
       var target = event.target.closest && event.target.closest('[data-sound-hover]');
