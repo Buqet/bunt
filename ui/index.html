@@ -181,7 +181,7 @@
                 </div>
                 <div class="strat-btns">
                   <button class="btn" id="btnCheck" data-act="testall" title="Проверить все стратегии по очереди и показать результаты. Текущая стратегия не меняется."><svg class="ic"><use href="#i-check"/></svg>Проверить стратегии</button>
-                  <button class="btn primary" id="btnTest" data-act="autotest" title="Проверять стратегии, пока не найдётся та, на которой открываются все сервисы, и включить её."><svg class="ic"><use href="#i-refresh"/></svg>Подобрать стратегию</button>
+                  <button class="btn primary" id="btnTest" data-act="autotest" title="Проверять стратегии, пока не найдётся та, на которой открываются все сервисы, и включить её."><svg class="ic refresh"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh"/></g></g></g></svg>Подобрать стратегию</button>
                   <button class="btn" id="btnCancel" data-act="testcancel" hidden>Остановить</button>
                 </div>
               </div>
@@ -190,7 +190,7 @@
             <div class="cols mt">
               <div class="stack">
                 <div class="panel">
-                  <div class="panel-head"><h3>Доступность сервисов</h3><button class="btn sm" id="btnProbe" data-act="probe"><svg class="ic"><use href="#i-refresh"/></svg>Проверить</button></div>
+                  <div class="panel-head"><h3>Доступность сервисов</h3><button class="btn sm" id="btnProbe" data-act="probe"><svg class="ic refresh"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh"/></g></g></g></svg>Проверить</button></div>
                   <div class="note" id="tgtWho"></div>
                   <div id="targets"></div>
                 </div>
@@ -213,7 +213,7 @@
                 <div class="panel">
                   <div class="panel-head"><h3>Свои списки</h3><span class="note">Применяются при следующем запуске запрета</span></div>
                   <div id="lists"></div>
-                  <div class="row"><div class="lbl">Список IP из репозитория Flowseal<small>Обновлён: <span id="ipsetUpd"></span>. Используется в режиме IPSet loaded</small></div><button class="btn sm" data-act="updIpset"><svg class="ic"><use href="#i-refresh"/></svg>Обновить</button></div>
+                  <div class="row"><div class="lbl">Список IP из репозитория Flowseal<small>Обновлён: <span id="ipsetUpd"></span>. Используется в режиме IPSet loaded</small></div><button class="btn sm" data-act="updIpset"><svg class="ic refresh"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh"/></g></g></g></svg>Обновить</button></div>
                 </div>
               </div>
               <div class="stack">
@@ -362,7 +362,7 @@
             <div class="cols">
               <div class="stack">
                 <div class="panel">
-                  <div class="panel-head"><h3>Серверы</h3><button class="btn sm" data-act="vPing" id="vPingBtn" title="Проверить время ответа всех серверов"><svg class="ic"><use href="#i-refresh"/></svg>Пинг</button></div>
+                  <div class="panel-head"><h3>Серверы</h3><button class="btn sm" data-act="vPing" id="vPingBtn" title="Проверить время ответа всех серверов"><svg class="ic refresh"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh"/></g></g></g></svg>Пинг</button></div>
                   <div class="field-row"><input class="field mono" id="vlessIn" placeholder="vless://… или адрес подписки https://…" aria-label="Ссылка vless или подписка"><button class="btn primary" data-act="vImport"><svg class="ic"><use href="#i-plus"/></svg>Добавить</button></div>
                   <p class="note mt-s" id="vlessMsg">Вставьте ссылку vless:// (можно несколько, по одной в строке) или адрес подписки. Подписка покажет остаток трафика и срок, если сервис их сообщает.</p>
                   <div id="vGroups"></div>
@@ -453,7 +453,7 @@
             <div class="cols">
               <div class="stack">
                 <div class="panel">
-                  <div class="panel-head"><h3>Прокси</h3><button class="btn sm" data-act="pPing" id="pPingBtn" title="Проверить время ответа всех прокси"><svg class="ic"><use href="#i-refresh"/></svg>Пинг</button></div>
+                  <div class="panel-head"><h3>Прокси</h3><button class="btn sm" data-act="pPing" id="pPingBtn" title="Проверить время ответа всех прокси"><svg class="ic refresh"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh"/></g></g></g></svg>Пинг</button></div>
                   <div id="pList"></div>
                 </div>
               </div>
@@ -784,7 +784,7 @@
               </div>
               <div class="sec-list" id="secList"></div>
               <div id="secFix"></div>
-              <div class="btnrow"><button class="btn primary" id="btnSec" data-act="runSec"><svg class="ic"><use href="#i-shield"/></svg>Быстрая проверка</button><button class="btn" id="btnSecOnline" data-act="runSecOnline"><svg class="ic"><use href="#i-refresh"/></svg>Сверить с GitHub</button><span class="note" style="align-self:center">Последняя проверка: <span id="secLast"></span></span></div>
+              <div class="btnrow"><button class="btn primary" id="btnSec" data-act="runSec"><svg class="ic"><use href="#i-shield"/></svg>Быстрая проверка</button><button class="btn" id="btnSecOnline" data-act="runSecOnline"><svg class="ic refresh"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh"/></g></g></g></svg>Сверить с GitHub</button><span class="note" style="align-self:center">Последняя проверка: <span id="secLast"></span></span></div>
               <p class="note mt">Быстрая проверка работает без интернета и запускается сама при старте Бунта и раз в шесть часов: о нарушении она сообщит сама, а у раздела «Безопасность» в меню появится красная точка. «Сверить с GitHub» скачивает оригинальные релизы (запрет Discord и Telegram, ядро Xray) и сверяет файлы с ними. Она ловит и подмену самого списка хешей, но качает архивы.</p>
             </div>
           </section>
@@ -803,7 +803,7 @@
                 <h3>Версии и обновления</h3>
                 <div class="vhead">
                   <span class="note">Проверено: <span id="lastCheck"></span></span>
-                  <button class="btn sm" data-act="checkUpdates"><svg class="ic"><use href="#i-refresh"/></svg>Проверить</button>
+                  <button class="btn sm" data-act="checkUpdates"><svg class="ic refresh"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#i-refresh"/></g></g></g></svg>Проверить</button>
                 </div>
               </div>
               <p class="note warn" id="verErr" hidden></p>
