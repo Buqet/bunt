@@ -51,7 +51,7 @@
   function stageForDate(date) {
     var month = date.getMonth(), day = date.getDate();
     if (month === 11 && day >= 21) return Math.min(10, day - 20);
-    if (month === 0 && day <= 14) return 10;
+    if (month === 0 && day >= 1 && day <= 14) return 10;
     return 0;
   }
 
@@ -72,6 +72,7 @@
     host.setAttribute('aria-label', 'Новогодняя ёлка. Стадия ' + stage + ' из 10: ' + STAGES[stage - 1]);
     host.className = 'holiday-tree bunt-xmas-tree' + (stage >= 9 ? ' holiday-tree-lit' : '');
     sprout.style.transform = stage === 1 ? 'scale(' + scale + ')' : '';
+    trunk.style.transformOrigin = '70px 180px';
     trunk.style.transform = transform;
     crown.style.transform = '';
     tiers.forEach(function (tier) {
@@ -158,5 +159,6 @@
 
   readState();
   render();
-  window.setInterval(render, 60000);
+  window.setInterval(render, 1000);
+  window.addEventListener('focus', render);
 })();

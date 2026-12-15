@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Бунт</title>
 <link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="styles.css?v=ui-redesign-10">
+<link rel="stylesheet" href="styles.css?v=ui-redesign-11">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -826,7 +826,7 @@
                   <div class="row" id="autoAdminRow"><div class="lbl">Запускать с правами администратора<small>Бунт стартует при входе в Windows сразу от администратора и без запроса UAC, поэтому запрет и VPN работают без «Дать права». Заменяет обычный автозапуск. Включается и выключается из Бунта с правами администратора. Запись создаётся в планировщике заданий и удаляется вместе с программой.</small><small id="autoAdminInfo"></small></div><button class="sw" role="switch" data-sw="settings.autostart_admin" aria-label="Запускать с правами администратора"></button></div>
                   <div class="row"><span class="lbl">Сворачивать в трей</span><button class="sw" role="switch" data-sw="settings.tray" aria-label="Сворачивать в трей"></button></div>
                   <div class="row"><span class="lbl">Показывать уведомления</span><button class="sw" role="switch" data-sw="settings.notify" aria-label="Показывать уведомления"></button></div>
-                  <div class="row"><span class="lbl">Проверять обновления автоматически</span><button class="sw" role="switch" data-sw="settings.autoupdate" aria-label="Проверять обновления автоматически"></button></div>
+                  <div class="row"><div class="lbl">Автообновление Бунта<small>При запуске проверять и устанавливать обновления Бунта. После установки программа перезапустится.</small></div><button class="sw" role="switch" data-sw="settings.autoupdate" aria-label="Автообновление Бунта"></button></div>
                   <div class="row"><div class="lbl">Анимации интерфейса<small>Анимации значков меню.</small></div><button class="sw" role="switch" data-sw="settings.animations" aria-label="Анимации интерфейса"></button></div>
                   <div class="row"><div class="lbl">Стиль заголовка окна<small>Классический использует заголовок Windows, кастомный — кнопки Бунта.</small></div><select class="field" id="titlebarStyle" data-bind="settings.titlebar_style" style="width:170px" aria-label="Стиль заголовка окна"><option value="classic">Классический</option><option value="custom">Кастомный</option></select></div>
                   <div class="row window-size-row"><div class="lbl">Размер окна</div><select class="field" id="windowResolution" data-bind="settings.window_resolution" style="width:220px" aria-label="Размер окна"><option value="x2">x2 — маленькое · 800 × 600</option><option value="x3">x3 — среднее · 1000 × 700</option><option value="x4">x4 — стандарт · 1180 × 780</option></select></div>
@@ -890,16 +890,13 @@
     <defs>
       <linearGradient id="pineDark" x1="70" y1="20" x2="70" y2="175" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2fe3a5"/><stop offset="45%" stop-color="#1b8a6b"/><stop offset="100%" stop-color="#0f5242"/></linearGradient>
       <linearGradient id="pineLight" x1="70" y1="20" x2="70" y2="175" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4ff7bd"/><stop offset="100%" stop-color="#1e9e7a"/></linearGradient>
-      <radialGradient id="groundGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#2fe3a5" stop-opacity=".22"/><stop offset="100%" stop-color="#2fe3a5" stop-opacity="0"/></radialGradient>
     </defs>
-    <ellipse cx="70" cy="188" rx="58" ry="14" fill="url(#groundGlow)"/>
-    <path d="M22 190 C35 178 105 178 118 190 C105 199 35 199 22 190 Z" fill="#cfe6f7" opacity=".85"/>
-    <g id="tree-trunk" class="tree-part"><rect x="62" y="156" width="16" height="24" rx="3" fill="#5c3d2e"/><rect x="62" y="156" width="6" height="24" rx="2" fill="#734d3b"/></g>
+    <g id="tree-trunk" class="tree-part"><rect x="62" y="156" width="16" height="44" rx="3" fill="#5c3d2e"/><rect x="62" y="156" width="6" height="44" rx="2" fill="#734d3b"/></g>
     <g id="tree-sprout" class="tree-part"><path d="M70 155 C66 164 58 172 54 179 C63 177 68 178 70 180 C72 178 77 177 86 179 C82 172 74 164 70 155 Z" fill="url(#pineLight)"/></g>
     <g id="tree-crown" class="tree-part">
-      <g id="tier-1" class="tree-tier"><path d="M70 105 L22 162 C36 167 54 164 70 160 C86 164 104 167 118 162 Z" fill="url(#pineDark)"/><path d="M24 161 C32 165 42 164 48 161 C41 160 32 158 24 161 Z" fill="#e6f4ff" opacity=".75"/><path d="M116 161 C108 165 98 164 92 161 C99 160 108 158 116 161 Z" fill="#e6f4ff" opacity=".75"/></g>
-      <g id="tier-2" class="tree-tier"><path d="M70 76 L30 128 C44 133 57 130 70 127 C83 130 96 133 110 128 Z" fill="url(#pineLight)"/><path d="M32 127 C39 131 48 130 54 127 C47 126 39 124 32 127 Z" fill="#e6f4ff" opacity=".8"/></g>
-      <g id="tier-3" class="tree-tier"><path d="M70 50 L39 95 C50 99 60 97 70 94 C80 97 90 99 101 95 Z" fill="url(#pineDark)"/><path d="M100 94 C93 98 84 97 79 94 C85 93 93 91 100 94 Z" fill="#e6f4ff" opacity=".8"/></g>
+      <g id="tier-1" class="tree-tier"><path d="M70 105 L22 162 C36 167 54 164 70 160 C86 164 104 167 118 162 Z" fill="url(#pineDark)"/></g>
+      <g id="tier-2" class="tree-tier"><path d="M70 76 L30 128 C44 133 57 130 70 127 C83 130 96 133 110 128 Z" fill="url(#pineLight)"/></g>
+      <g id="tier-3" class="tree-tier"><path d="M70 50 L39 95 C50 99 60 97 70 94 C80 97 90 99 101 95 Z" fill="url(#pineDark)"/></g>
       <g id="tier-4" class="tree-tier"><path d="M70 26 L48 64 C56 67 63 66 70 64 C77 66 84 67 92 64 Z" fill="url(#pineLight)"/></g>
     </g>
     <g id="ornaments-1" class="tree-part">

@@ -518,7 +518,7 @@ section[data-soon] > :not(.soon) { display: none !important; }
 .bunt-xmas-tree {
   position: fixed;
   right: 24px;
-  bottom: 0;
+  bottom: -15px;
   z-index: 16;
   width: min(130px, 24vw);
   height: min(186px, 34vw);

@@ -1,7 +1,6 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'bunt-snow';
   var DENSITY = 6500;
   var MIN_FLAKES = 30;
   var MAX_FLAKES = 180;
@@ -34,16 +33,26 @@
   var enabled = false, running = false, raf = 0, lastT = 0;
   var pos = null, pendX = 0, pendY = 0;
   var polling = !appWindow || !appWindow.onMoved;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var snowSeasonActive = isSnowSeason(new Date());
+
+  function isSnowSeason(date) {
+    var month = date.getMonth(), day = date.getDate();
+    return (month === 11 && day >= 15) || (month === 0 && day <= 14);
+  }
 
   function onWindowPos(x, y) {
-    if (pos && running) {
+    var now = performance.now();
+    if (pos) {
       var dx = x - pos.x, dy = y - pos.y;
       if (Math.abs(dx) <= MAX_JUMP && Math.abs(dy) <= MAX_JUMP) {
-        pendX += dx;
-        pendY += dy;
+        if (running) {
+          pendX += dx;
+          pendY += dy;
+        }
       }
     }
-    pos = { x: x, y: y };
+    pos = { x: x, y: y, time: now };
   }
 
   function listenTauri() {
@@ -323,13 +332,9 @@
     cancelAnimationFrame(raf);
   }
 
-  function setEnabled(on, persist) {
+  function setEnabled(on) {
     var was = enabled;
     enabled = !!on;
-    if (persist !== false) {
-      try { localStorage.setItem(STORAGE_KEY, String(enabled)); }
-      catch (err) { console.warn('Не удалось сохранить настройку снега:', err); }
-    }
     var toggle = document.getElementById('snowSwitch');
     if (toggle) toggle.setAttribute('aria-checked', String(enabled));
     if (enabled) {
@@ -345,10 +350,12 @@
     }
   }
 
-  var stored = null;
-  try { stored = localStorage.getItem(STORAGE_KEY); }
-  catch (err) { console.warn('Не удалось прочитать настройку снега:', err); }
-  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function updateSnowSeason() {
+    var active = isSnowSeason(new Date());
+    if (active === snowSeasonActive) return;
+    snowSeasonActive = active;
+    setEnabled(active && !reduceMotion);
+  }
 
   listenTauri();
   window.addEventListener('resize', function () { if (running) resize(); });
@@ -363,8 +370,12 @@
     });
   }
   var toggle = document.getElementById('snowSwitch');
-  if (toggle) toggle.addEventListener('click', function () { setEnabled(!enabled); });
+  if (toggle) toggle.addEventListener('click', function () {
+    setEnabled(!enabled);
+  });
 
   window.BuntSnow = { setEnabled: setEnabled, isEnabled: function () { return enabled; } };
-  setEnabled(stored === null ? !reduceMotion : stored === 'true', false);
+  setEnabled(snowSeasonActive && !reduceMotion);
+  window.setInterval(updateSnowSeason, 1000);
+  window.addEventListener('focus', updateSnowSeason);
 })();

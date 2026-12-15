@@ -6,10 +6,10 @@
 
 use serde::Serialize;
 use std::sync::{
-    atomic::{AtomicU64, AtomicU8, Ordering},
+    atomic::{AtomicU8, Ordering},
     Mutex,
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "tray";
@@ -31,9 +31,11 @@ pub struct TrayState {
     discord: AtomicU8,
     /// Куда нажали на значок трея (физические пиксели экрана).
     click: Mutex<(f64, f64)>,
-    /// Когда меню спряталось в последний раз (мс). Нужен, чтобы щелчок по значку, из-за которого
+    /// Когда меню спряталось в последний раз. Нужен, чтобы щелчок по значку, из-за которого
     /// меню потеряло фокус, не открывал его заново.
-    hidden_at: AtomicU64,
+    hidden_at: Mutex<Option<Instant>>,
+    /// Последняя высота меню (логические px), чтобы показывать окно без JS.
+    height: Mutex<f64>,
 }
 
 impl TrayState {
@@ -48,13 +50,6 @@ pub struct TrayInfo {
     admin: bool,
     discord: Option<bool>,
     version: String,
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 /// Создаёт скрытое окно меню. Страница сама попросит показать его, когда загрузится.
@@ -80,13 +75,23 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
 pub fn open(app: &AppHandle, x: f64, y: f64) {
     let state = app.state::<TrayState>();
     // Щелчок, из-за которого меню только что спряталось, повторно его не открывает
-    if now_ms().saturating_sub(state.hidden_at.load(Ordering::Relaxed)) < 250 {
-        return;
+    if let Some(t) = *state.hidden_at.lock().unwrap() {
+        if t.elapsed() < Duration::from_millis(250) {
+            return;
+        }
     }
     *state.click.lock().unwrap() = (x, y);
     match app.get_webview_window(LABEL) {
         Some(window) => {
-            let _ = window.eval("window.trayShow && window.trayShow()");
+            let h = *state.height.lock().unwrap();
+            if h > 0.0 {
+                if let Err(e) = present(app, h) {
+                    eprintln!("меню трея: {e}");
+                }
+            }
+            if let Err(e) = window.eval("window.trayShow && window.trayShow()") {
+                eprintln!("меню трея: eval: {e}");
+            }
         }
         None => {
             let app = app.clone();
@@ -104,7 +109,7 @@ pub fn hide(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.hide();
     }
-    app.state::<TrayState>().hidden_at.store(now_ms(), Ordering::Relaxed);
+    *app.state::<TrayState>().hidden_at.lock().unwrap() = Some(Instant::now());
 }
 
 /// Действие пункта меню (то же, что делало системное меню).
@@ -145,8 +150,7 @@ pub fn tray_state(app: AppHandle) -> TrayInfo {
 }
 
 /// Страница меню сообщает свою высоту, и окно показывается у значка трея.
-#[tauri::command(async)]
-pub fn tray_present(app: AppHandle, height: f64) -> Result<(), String> {
+fn present(app: &AppHandle, height: f64) -> Result<(), String> {
     let window = app
         .get_webview_window(LABEL)
         .ok_or_else(|| "окно меню не создано".to_string())?;
@@ -191,7 +195,13 @@ pub fn tray_present(app: AppHandle, height: f64) -> Result<(), String> {
     window.set_position(PhysicalPosition::new(x as i32, y as i32)).map_err(|e| e.to_string())?;
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())?;
+    *app.state::<TrayState>().height.lock().unwrap() = height;
     Ok(())
+}
+
+#[tauri::command(async)]
+pub fn tray_present(app: AppHandle, height: f64) -> Result<(), String> {
+    present(&app, height)
 }
 
 /// Нажатие на пункт меню.

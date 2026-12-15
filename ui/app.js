@@ -129,6 +129,8 @@
     ] },
     settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
   };
+  var sidePillTimer = null;
+  var sidePillDismissed = false;
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
     try { if (localStorage.getItem('bunt-titlebar-style') === 'custom') S.settings.titlebar_style = 'custom'; } catch (_) {}
@@ -260,9 +262,41 @@
     var p = $('#sidePill');
     var dot = $('#navDot');
     if (dot) dot.hidden = !n;
-    if (isChecking()) { p.className = 'pill'; p.innerHTML = '<span class="spin"></span>Проверяем обновления…'; }
-    else if (n) { p.className = 'pill warn'; p.innerHTML = ico('refresh') + 'Доступно обновлений: ' + n; }
-    else { p.className = 'pill'; p.innerHTML = ico('check') + 'Все системы работают'; }
+    if (isChecking()) {
+      window.clearTimeout(sidePillTimer);
+      sidePillTimer = null;
+      sidePillDismissed = false;
+      p.hidden = false;
+      p.className = 'pill';
+      p.innerHTML = '<span class="spin"></span>Проверяем обновления…';
+    } else if (comp('app').busy != null) {
+      window.clearTimeout(sidePillTimer);
+      sidePillTimer = null;
+      sidePillDismissed = false;
+      p.hidden = false;
+      p.className = 'pill';
+      p.innerHTML = '<span class="spin"></span>Устанавливаем обновление…';
+    } else if (n) {
+      window.clearTimeout(sidePillTimer);
+      sidePillTimer = null;
+      sidePillDismissed = false;
+      p.hidden = false;
+      p.className = 'pill warn';
+      p.innerHTML = ico('refresh') + 'Доступно обновлений: ' + n;
+    } else {
+      p.className = 'pill';
+      p.innerHTML = ico('check') + 'Все системы работают';
+      p.hidden = sidePillDismissed;
+      if (!sidePillDismissed && sidePillTimer === null) {
+        sidePillTimer = window.setTimeout(function () {
+          sidePillTimer = null;
+          if (!checking && !live().some(function (c) { return c.next; })) {
+            sidePillDismissed = true;
+            p.hidden = true;
+          }
+        }, 3000);
+      }
+    }
   }
 
   function validPorts(s) {
@@ -2534,7 +2568,7 @@
     if (!silent || n) toast(n ? 'Доступно обновлений: ' + n : 'Все компоненты актуальны');
     renderAll();
   }
-  /* silent: проверка при запуске, о результате сообщаем только если есть новая версия */
+  /* Проверяет обновления Бунта и установленных компонентов для раздела обновлений. */
   function checkUpdates(silent) {
     if (checking) return;
     checking = true;
@@ -2565,6 +2599,46 @@
           ? 'Ключ подписи обновлений не настроен. См. README.'
           : 'Не удалось проверить обновления. Проверьте сеть и наличие релиза на GitHub.', 'warn');
       }
+      renderAll();
+    });
+  }
+  function autoUpdateBunt() {
+    if (!inTauri || !S.settings.autoupdate || checking) return;
+    checking = true;
+    renderAll();
+    T.core.invoke('check_update').then(function (info) {
+      var c = comp('app');
+      c.cur = info.current;
+      c.next = info.available ? info.latest : null;
+      c.notes = info.notes ? [info.notes] : [];
+      c.checked = true;
+      S.verErr = null;
+      checking = false;
+      renderAll();
+      if (!info.available) {
+        addLog({ m: 'Автообновление Бунта — установлена последняя версия.' });
+        return;
+      }
+      if (!S.settings.autoupdate) return;
+
+      c.busy = 0;
+      c.stage = 'Загрузка обновления Бунта';
+      addLog({ svc: 'Бунт', m: 'Найдено обновление ' + (info.latest || '') + ', устанавливаем автоматически…' });
+      toast('Найдено обновление Бунта. Устанавливаем…');
+      renderAll();
+      T.core.invoke('install_update').catch(function (err) {
+        c.busy = null;
+        c.stage = null;
+        var message = String(err);
+        addLog({ svc: 'Бунт', m: 'Ошибка автоматического обновления: ' + message });
+        toast('Не удалось установить обновление: ' + message.slice(0, 140), 'warn');
+        renderAll();
+      });
+    }).catch(function (err) {
+      checking = false;
+      comp('app').checked = true;
+      S.verErr = String(err);
+      addLog({ m: 'Автообновление Бунта — ошибка проверки: ' + String(err) });
       renderAll();
     });
   }
@@ -3103,6 +3177,7 @@
         toast('Сейчас включён автозапуск с правами администратора, он заменяет обычный. Выключите его, если нужен обычный.', 'warn');
         return;
       }
+      if (d.sw === 'settings.autoupdate' && S.settings.autoupdate) autoUpdateBunt();
       if (d.sw === 'tgc.autostart') { tgAutostart(S.tgc.autostart); renderAll(); return; }
       if (d.sw.indexOf('tgc.') === 0) { renderAll(); tgAuto(); return; }
       if (d.sw.indexOf('w.config.') === 0) { wSaveConfig(); renderAll(); return; }
@@ -3339,7 +3414,7 @@
       sync();
       renderAutostart();
       checkAdminTask();
-      if (S.settings.autoupdate) checkUpdates(true); else renderAll();
+      if (S.settings.autoupdate) autoUpdateBunt(); else renderAll();
     });
   }
 
