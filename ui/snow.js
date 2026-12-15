@@ -27,7 +27,7 @@
   var canvas = document.createElement('canvas');
   canvas.id = 'snowCanvas';
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:15;display:none';
+  canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none';
   document.body.appendChild(canvas);
   var ctx = canvas.getContext('2d');
 
