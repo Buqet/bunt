@@ -911,7 +911,7 @@ html.app-shell body.app.custom-titlebar .view { height: 100%; min-height: 0; }
 
 /* Keep navigation and page content visually distinct, like separate music-app panels. */
 .window .shell {
-  grid-template-columns: minmax(260px, 280px) minmax(840px, 920px);
+  grid-template-columns: clamp(180px, 24vw, 280px) minmax(0, 1fr);
   gap: 10px;
   padding: 8px;
   background: none;
@@ -935,4 +935,13 @@ html.app-shell body.app.custom-titlebar .side,
 html.app-shell body.app.custom-titlebar .view { height: auto; }
 @media (max-width: 760px) {
   .window .shell { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1000px) {
+  .window .view { padding: 18px 18px 24px; }
+}
+@media (max-width: 850px) {
+  .window .shell { gap: 8px; padding: 6px; }
+  .window .side { padding: 10px 8px; }
+  .window .view { padding: 14px 12px 20px; }
+  .window .side .nav { gap: 8px; padding-right: 8px; padding-left: 8px; font-size: 12.5px; }
 }
