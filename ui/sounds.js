@@ -76,4 +76,6 @@
     isEnabled: function () { return enabled; },
     getVolume: function () { return volume; }
   };
+  if (typeof window.__buntApplySoundSettings === 'function') window.__buntApplySoundSettings();
+  window.dispatchEvent(new Event('bunt-sounds-ready'));
 })();
