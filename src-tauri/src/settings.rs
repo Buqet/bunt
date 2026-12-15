@@ -48,7 +48,7 @@ impl Default for Settings {
             notify: true,
             autoupdate: true,
             animations: true,
-            titlebar_style: "classic".into(),
+            titlebar_style: "custom".into(),
             window_resolution: "x4".into(),
             window_width: 1180,
             window_height: 780,

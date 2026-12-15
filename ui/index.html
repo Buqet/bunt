@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Бунт</title>
 <link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="styles.css?v=ui-redesign-8">
+<link rel="stylesheet" href="styles.css?v=ui-redesign-10">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -835,6 +835,16 @@
                   <div class="row"><span class="lbl">Язык интерфейса</span>
                     <select class="field" style="width:170px" aria-label="Язык интерфейса"><option>Русский</option><option disabled>English (скоро)</option></select></div>
                 </div>
+                <div class="panel" id="developerSettings" hidden>
+                  <h3>Для разработчиков</h3>
+                  <div class="row"><div class="lbl">Снег<small>Снежинки реагируют на перемещение окна.</small></div><button class="sw" id="snowSwitch" role="switch" aria-checked="false" aria-label="Снег"></button></div>
+                  <div class="row"><div class="lbl">Новогодняя ёлка<small>Можно принудительно включить или выключить ёлку независимо от даты.</small></div><button class="sw" id="treeSwitch" role="switch" aria-checked="false" aria-label="Новогодняя ёлка"></button></div>
+                  <div class="row tree-stage-row">
+                    <label class="lbl" for="treeStage">Стадия эволюции ёлки<small id="treeStageLabel">Авто: вне сезона</small></label>
+                    <input class="tree-stage-range" id="treeStage" type="range" min="1" max="10" step="1" value="1" aria-label="Стадия эволюции ёлки">
+                  </div>
+                  <div class="row"><div class="lbl">Автоматический режим<small>Стадия определяется по системной дате.</small></div><button class="btn sm ghost" id="treeAuto">Авто по дате</button></div>
+                </div>
               </div>
               <div class="stack">
                 <div class="panel">
@@ -875,7 +885,48 @@
   </div>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<div id="buntXmasTree" class="holiday-tree bunt-xmas-tree" hidden aria-hidden="true" role="img">
+  <svg viewBox="0 0 140 200" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="pineDark" x1="70" y1="20" x2="70" y2="175" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2fe3a5"/><stop offset="45%" stop-color="#1b8a6b"/><stop offset="100%" stop-color="#0f5242"/></linearGradient>
+      <linearGradient id="pineLight" x1="70" y1="20" x2="70" y2="175" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4ff7bd"/><stop offset="100%" stop-color="#1e9e7a"/></linearGradient>
+      <radialGradient id="groundGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#2fe3a5" stop-opacity=".22"/><stop offset="100%" stop-color="#2fe3a5" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="70" cy="188" rx="58" ry="14" fill="url(#groundGlow)"/>
+    <path d="M22 190 C35 178 105 178 118 190 C105 199 35 199 22 190 Z" fill="#cfe6f7" opacity=".85"/>
+    <g id="tree-trunk" class="tree-part"><rect x="62" y="156" width="16" height="24" rx="3" fill="#5c3d2e"/><rect x="62" y="156" width="6" height="24" rx="2" fill="#734d3b"/></g>
+    <g id="tree-sprout" class="tree-part"><path d="M70 155 C66 164 58 172 54 179 C63 177 68 178 70 180 C72 178 77 177 86 179 C82 172 74 164 70 155 Z" fill="url(#pineLight)"/></g>
+    <g id="tree-crown" class="tree-part">
+      <g id="tier-1" class="tree-tier"><path d="M70 105 L22 162 C36 167 54 164 70 160 C86 164 104 167 118 162 Z" fill="url(#pineDark)"/><path d="M24 161 C32 165 42 164 48 161 C41 160 32 158 24 161 Z" fill="#e6f4ff" opacity=".75"/><path d="M116 161 C108 165 98 164 92 161 C99 160 108 158 116 161 Z" fill="#e6f4ff" opacity=".75"/></g>
+      <g id="tier-2" class="tree-tier"><path d="M70 76 L30 128 C44 133 57 130 70 127 C83 130 96 133 110 128 Z" fill="url(#pineLight)"/><path d="M32 127 C39 131 48 130 54 127 C47 126 39 124 32 127 Z" fill="#e6f4ff" opacity=".8"/></g>
+      <g id="tier-3" class="tree-tier"><path d="M70 50 L39 95 C50 99 60 97 70 94 C80 97 90 99 101 95 Z" fill="url(#pineDark)"/><path d="M100 94 C93 98 84 97 79 94 C85 93 93 91 100 94 Z" fill="#e6f4ff" opacity=".8"/></g>
+      <g id="tier-4" class="tree-tier"><path d="M70 26 L48 64 C56 67 63 66 70 64 C77 66 84 67 92 64 Z" fill="url(#pineLight)"/></g>
+    </g>
+    <g id="ornaments-1" class="tree-part">
+      <circle cx="52" cy="144" r="4.5" fill="#ff5e7e"/><circle cx="50.5" cy="142.5" r="1.3" fill="#fff" opacity=".7"/>
+      <circle cx="86" cy="116" r="4.5" fill="#ffd166"/><circle cx="84.5" cy="114.5" r="1.3" fill="#fff" opacity=".7"/>
+      <circle cx="62" cy="82" r="4" fill="#4cc9f0"/><circle cx="60.8" cy="80.8" r="1.1" fill="#fff" opacity=".7"/>
+    </g>
+    <g id="ornaments-2" class="tree-part">
+      <circle cx="88" cy="148" r="4.8" fill="#4cc9f0"/><circle cx="86.5" cy="146.5" r="1.3" fill="#fff" opacity=".7"/>
+      <circle cx="70" cy="136" r="4.2" fill="#c77dff"/><circle cx="54" cy="112" r="4.2" fill="#ff5e7e"/>
+      <circle cx="81" cy="86" r="4" fill="#ffd166"/><circle cx="68" cy="54" r="3.5" fill="#ff5e7e"/>
+      <path d="M44 152 L49 155 L44 158 Z M54 152 L49 155 L54 158 Z" fill="#ffd166"/>
+    </g>
+    <g id="garland-group" class="tree-part">
+      <path d="M55 58 Q70 67 84 56 M46 86 Q70 98 93 84 M37 118 Q70 134 102 116 M29 150 Q70 168 111 148" stroke="#2a3b47" stroke-width="1.5" stroke-linecap="round"/>
+      <circle class="bulb-a" cx="58" cy="61" r="2.6" fill="#ffd166"/><circle class="bulb-b" cx="71" cy="63" r="2.6" fill="#ff5e7e"/><circle class="bulb-c" cx="82" cy="59" r="2.6" fill="#4cc9f0"/>
+      <circle class="bulb-b" cx="49" cy="89" r="2.8" fill="#2fe3a5"/><circle class="bulb-c" cx="63" cy="93" r="2.8" fill="#ffd166"/><circle class="bulb-a" cx="78" cy="92" r="2.8" fill="#ff5e7e"/><circle class="bulb-b" cx="90" cy="87" r="2.8" fill="#4cc9f0"/>
+      <circle class="bulb-c" cx="41" cy="121" r="3" fill="#ff5e7e"/><circle class="bulb-a" cx="56" cy="126" r="3" fill="#4cc9f0"/><circle class="bulb-b" cx="72" cy="127" r="3" fill="#ffd166"/><circle class="bulb-c" cx="87" cy="124" r="3" fill="#2fe3a5"/><circle class="bulb-a" cx="99" cy="119" r="3" fill="#ff5e7e"/>
+      <circle class="bulb-a" cx="34" cy="153" r="3" fill="#ffd166"/><circle class="bulb-b" cx="50" cy="159" r="3" fill="#2fe3a5"/><circle class="bulb-c" cx="68" cy="161" r="3" fill="#ff5e7e"/><circle class="bulb-a" cx="86" cy="159" r="3" fill="#4cc9f0"/><circle class="bulb-b" cx="104" cy="152" r="3" fill="#ffd166"/>
+      <polygon id="tree-star" points="70,10 73.5,18 82,19 75.5,24.5 77.5,33 70,28.5 62.5,33 64.5,24.5 58,19 66.5,18" fill="#ffd166" stroke="#ff9f1c" stroke-width="1"/>
+    </g>
+    <g id="tree-gift" class="tree-part"><rect x="82" y="164" width="24" height="20" rx="2.5" fill="#ff5e7e"/><rect x="80" y="161" width="28" height="5" rx="1.5" fill="#ff7591"/><rect x="92" y="161" width="4" height="23" fill="#ffd166"/><rect x="82" y="172" width="24" height="3.5" fill="#ffd166"/><path d="M94 161 C89 155 84 158 88 161 Z M94 161 C99 155 104 158 100 161 Z" fill="#ffd166"/></g>
+  </svg>
+</div>
 
 <script src="app.js"></script>
+<script src="snow.js"></script>
+<script src="tree.js"></script>
 </body>
 </html>

@@ -127,7 +127,7 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: 'x4', window_width: 1180, window_height: 780 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
   };
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
@@ -3053,12 +3053,29 @@
 
   /* Постоянные пункты боковой панели получают прямой обработчик навигации.
      Это не зависит от делегирования кликов динамического содержимого страницы. */
+  var settingsTapCount = 0, settingsTapLast = 0;
   $$('.side [data-go]').forEach(function (button) {
     button.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
       animateNavIcon(button);
       go(button.dataset.go);
+      if (button.dataset.go === 'settings') {
+        var now = Date.now();
+        settingsTapCount = now - settingsTapLast <= 600 ? settingsTapCount + 1 : 1;
+        settingsTapLast = now;
+        if (settingsTapCount >= 5) {
+          settingsTapCount = 0;
+          settingsTapLast = 0;
+          var developerSettings = $('#developerSettings');
+          if (developerSettings) {
+            developerSettings.hidden = false;
+            setTimeout(function () {
+              developerSettings.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }, 120);
+          }
+        }
+      }
     });
   });
 

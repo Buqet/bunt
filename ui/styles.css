@@ -512,6 +512,43 @@ section[data-soon] > :not(.soon) { display: none !important; }
 .toast { max-width: 560px; overflow-wrap: anywhere; background: #142433; border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5); font-size: 13px; }
 .toast.warn { border-color: rgba(242, 180, 65, 0.5); }
 
+.tree-stage-row .lbl { flex-basis: 100%; }
+.tree-stage-range { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.holiday-tree,
+.bunt-xmas-tree {
+  position: fixed;
+  right: 24px;
+  bottom: 0;
+  z-index: 16;
+  width: min(130px, 24vw);
+  height: min(186px, 34vw);
+  pointer-events: none;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.24));
+  transform-origin: 50% 100%;
+  animation: tree-arrive .7s cubic-bezier(.2,.8,.3,1) both;
+}
+.holiday-tree svg,
+.bunt-xmas-tree svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.holiday-tree-changing svg { transform-origin: 50% 100%; animation: tree-stage-pop .55s cubic-bezier(.2,.8,.3,1) both; }
+.holiday-tree .tree-part,
+.holiday-tree .tree-tier { transform-box: view-box; transform-origin: 70px 180px; transition: opacity .4s ease, transform .55s cubic-bezier(.34,1.56,.64,1); }
+.holiday-tree .tree-part { opacity: 0; }
+.holiday-tree .tree-part.visible { opacity: 1; }
+.holiday-tree #tier-3,
+.holiday-tree #tier-4 { opacity: 0; transition: opacity .4s ease; }
+.holiday-tree #tier-3.visible,
+.holiday-tree #tier-4.visible { opacity: 1; }
+.holiday-tree .garland-lit .bulb-a { transform-box: fill-box; transform-origin: center; animation: tree-bulb-a 1.6s ease-in-out infinite; }
+.holiday-tree .garland-lit .bulb-b { transform-box: fill-box; transform-origin: center; animation: tree-bulb-b 1.6s ease-in-out infinite; }
+.holiday-tree .garland-lit .bulb-c { transform-box: fill-box; transform-origin: center; animation: tree-bulb-a 2.1s ease-in-out .5s infinite; }
+.holiday-tree #tree-star.star-lit { animation: tree-star-pulse 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.holiday-tree-active .view { padding-bottom: 220px; }
+@keyframes tree-arrive { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes tree-stage-pop { from { opacity: .7; transform: scale(.88); } to { opacity: 1; transform: scale(1); } }
+@keyframes tree-bulb-a { 0%, 100% { opacity: .4; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.2); } }
+@keyframes tree-bulb-b { 0%, 100% { opacity: 1; transform: scale(1.15); } 50% { opacity: .35; transform: scale(.85); } }
+@keyframes tree-star-pulse { 0%, 100% { filter: drop-shadow(0 0 4px rgba(255,215,64,.6)); } 50% { filter: drop-shadow(0 0 10px rgba(255,215,64,1)); } }
+
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .side { flex-direction: row; overflow-x: auto; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -527,6 +564,12 @@ section[data-soon] > :not(.soon) { display: none !important; }
   *:not(.nav-animating):not(.nav-animating *),
   *:not(.nav-animating):not(.nav-animating *)::before,
   *:not(.nav-animating):not(.nav-animating *)::after { animation: none !important; }
+  .holiday-tree { animation: none; }
+  .holiday-tree-changing svg { animation: none; }
+  .holiday-tree .garland-lit .bulb-a,
+  .holiday-tree .garland-lit .bulb-b,
+  .holiday-tree .garland-lit .bulb-c,
+  .holiday-tree #tree-star.star-lit { animation: none; }
 }
 
 /* --- сброс, который в превью добавляла платформа --- */
