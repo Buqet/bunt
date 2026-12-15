@@ -46,7 +46,7 @@
   updatesNav.dataset.go = 'updates';
   updatesNav.setAttribute('aria-label', 'Проверка обновлений');
   updatesNav.title = 'Проверка обновлений';
-  updatesNav.innerHTML = '<svg class="ic update-refresh" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="transparent"/><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 0 0 6.34 6.34L4 9M4 4v5h5"/><path d="M4 13a8 8 0 0 0 13.66 4.66L20 15M20 20v-5h-5"/></g></g></g></svg>';
+  updatesNav.innerHTML = '<svg class="ic update-refresh" viewBox="0 0 24 24" aria-hidden="true"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 0 0 6.34 6.34L4 9M4 4v5h5"/><path d="M4 13a8 8 0 0 0 13.66 4.66L20 15M20 20v-5h-5"/></g></g></g></svg>';
   var settingsNav = $('.side-icon-nav [data-go="settings"]');
   $('.side-icon-nav').insertBefore(updatesNav, settingsNav);
   if (titlebar && appWindow && appWindow.startDragging) {

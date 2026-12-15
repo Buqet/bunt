@@ -77,9 +77,7 @@ button { font: inherit; color: inherit; }
 #updatesNav .update-refresh .turn { transition: transform .7s cubic-bezier(.4,0,.2,1); }
 #updatesNav .update-refresh .idle { animation: updates-nav-refresh-idle 3s linear infinite paused; }
 @keyframes updates-nav-refresh-idle { to { transform: rotate(-360deg); } }
-@media (hover: hover) {
-  #updatesNav:hover .update-refresh .idle { animation-play-state: running; }
-}
+#updatesNav:hover .update-refresh .idle { animation-play-state: running; }
 #updatesNav:active .update-refresh .turn { transform: rotate(180deg); transition: none; }
 @media (prefers-reduced-motion: reduce) {
   #updatesNav .update-refresh .press, #updatesNav .update-refresh .turn { transition: none; }
