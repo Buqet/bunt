@@ -156,20 +156,7 @@
                 <h1>Zapret для Discord и YouTube</h1>
                 <p class="sub">Один раздел вместо bat-файлов и service.bat. Стратегии и обновления берутся из репозитория Flowseal.</p>
               </div>
-              <div class="head-sw with-core-selector">
-                <div class="core-version-picker">
-                  <label for="zapretCoreVersion">Версия ядра</label>
-                  <div class="core-version-dropdown" id="zapretCorePicker">
-                    <button class="core-version-select" id="zapretCoreVersion" type="button" aria-label="Версия ядра Zapret" aria-haspopup="listbox" aria-expanded="false" aria-controls="zapretCoreVersionMenu" title="Макет: выбор не меняет установленное ядро">
-                      <span id="zapretCoreVersionValue">v1.8.5 · текущая</span><span class="core-version-chevron" aria-hidden="true"></span>
-                    </button>
-                    <div class="core-version-menu" id="zapretCoreVersionMenu" role="listbox" aria-label="Доступные версии ядра" hidden>
-                      <button class="core-version-option" type="button" role="option" aria-selected="true"><span class="core-version-option-label">v1.8.5 · текущая</span></button>
-                      <button class="core-version-option" type="button" role="option" aria-selected="false"><span class="core-version-option-label">v1.8.4</span></button>
-                      <button class="core-version-option" type="button" role="option" aria-selected="false"><span class="core-version-option-label">v1.8.3</span></button>
-                    </div>
-                  </div>
-                </div>
+              <div class="head-sw">
                 <span class="state" data-state="discord"></span><button class="sw" role="switch" data-svc="discord" aria-label="Zapret для Discord и YouTube"></button>
               </div>
             </div>
@@ -842,7 +829,7 @@
                   <div class="row"><span class="lbl">Проверять обновления автоматически</span><button class="sw" role="switch" data-sw="settings.autoupdate" aria-label="Проверять обновления автоматически"></button></div>
                   <div class="row"><div class="lbl">Анимации интерфейса<small>Анимации значков меню.</small></div><button class="sw" role="switch" data-sw="settings.animations" aria-label="Анимации интерфейса"></button></div>
                   <div class="row"><div class="lbl">Стиль заголовка окна<small>Классический использует заголовок Windows, кастомный — кнопки Бунта.</small></div><select class="field" id="titlebarStyle" data-bind="settings.titlebar_style" style="width:170px" aria-label="Стиль заголовка окна"><option value="classic">Классический</option><option value="custom">Кастомный</option></select></div>
-                  <div class="row"><div class="lbl">Размер окна</div><select class="field" id="windowResolution" data-bind="settings.window_resolution" style="width:220px" aria-label="Размер окна"><option value="x2">x2 — маленькое · 800 × 600</option><option value="x3">x3 — среднее · 1000 × 700</option><option value="x4">x4 — стандарт · 1180 × 780</option></select></div>
+                  <div class="row window-size-row"><div class="lbl">Размер окна</div><select class="field" id="windowResolution" data-bind="settings.window_resolution" style="width:220px" aria-label="Размер окна"><option value="x2">x2 — маленькое · 800 × 600</option><option value="x3">x3 — среднее · 1000 × 700</option><option value="x4">x4 — стандарт · 1180 × 780</option></select></div>
                   <div class="row"><span class="lbl">Тема интерфейса</span>
                     <select class="field" id="themeSelect" style="width:170px" aria-label="Тема интерфейса"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
                   <div class="row"><span class="lbl">Язык интерфейса</span>
