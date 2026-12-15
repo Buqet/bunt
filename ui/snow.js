@@ -15,6 +15,10 @@
   var SHAKE_MIN = 350;
   var PUFF_AREA = 18;
   var MAX_PUFFS = 80;
+  var BLOCKS = '.panel, .card';
+  var BLOCK_MAX = 4.5;
+  var BLOCK_SHARE = 0.35;
+  var BLOCK_PAD = 5;
 
   var T = window.__TAURI__;
   var appWindow = null;
@@ -30,6 +34,7 @@
   var W = 0, H = 0, dpr = 1;
   var flakes = [], puffs = [], pile = new Float32Array(0);
   var puffBudget = 0, pileFill = null, sprite = null;
+  var blockPiles = new WeakMap(), blocks = [];
   var enabled = false, running = false, raf = 0, lastT = 0;
   var pos = null, pendX = 0, pendY = 0;
   var polling = !appWindow || !appWindow.onMoved;
@@ -112,6 +117,7 @@
       ph: Math.random() * Math.PI * 2,
       c: 0.7 - z * 0.55,
       tau: 0.2 + z * 0.6 + Math.random() * 0.15,
+      land: Math.random() < BLOCK_SHARE,
       ux: 0,
       uy: 0
     };
@@ -151,6 +157,90 @@
         }
       }
     }
+  }
+
+  function findBlocks() {
+    blocks = [];
+    var view = document.querySelector('.view');
+    var viewRect = view && view.getBoundingClientRect();
+    var list = document.querySelectorAll(BLOCKS);
+    for (var i = 0; i < list.length; i++) {
+      var element = list[i];
+      if (!element.getClientRects().length) continue;
+      var rect = element.getBoundingClientRect();
+      var left = rect.left + BLOCK_PAD;
+      var right = rect.right - BLOCK_PAD;
+      if (right - left < COL || rect.top < 1 || rect.top > H - 20 || rect.bottom < 0) continue;
+      if (viewRect && view.contains(element) && (rect.top < viewRect.top || rect.top > viewRect.bottom)) continue;
+      blocks.push({
+        x: left,
+        y: rect.top,
+        pile: blockPiles.get(element) || createBlockPile(element, right - left)
+      });
+    }
+  }
+
+  function createBlockPile(element, width) {
+    var pileForBlock = new Float32Array(Math.ceil(width / COL) + 1);
+    blockPiles.set(element, pileForBlock);
+    return pileForBlock;
+  }
+
+  function landOnBlock(flake, previousY) {
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      var column = Math.round((flake.x - block.x) / COL);
+      if (column < 0 || column >= block.pile.length) continue;
+      var surfaceY = block.y - block.pile[column];
+      if (previousY > surfaceY || flake.y < surfaceY) continue;
+      for (var spread = -2; spread <= 2; spread++) {
+        var index = column + spread;
+        if (index >= 0 && index < block.pile.length) {
+          block.pile[index] = Math.min(BLOCK_MAX,
+            block.pile[index] + flake.r * flake.r * (3 - Math.abs(spread)) / 14);
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function stepBlocks(dt, wx, wy) {
+    var speed = Math.hypot(wx, wy);
+    var blow = speed > SHAKE_MIN ? Math.min(1, (speed - SHAKE_MIN) / 1500) * 3 * dt : 0;
+    blocks.forEach(function (block) {
+      for (var i = 0; i < block.pile.length; i++) {
+        var height = block.pile[i];
+        if (height <= 0) continue;
+        if (blow && Math.random() < blow * 0.3 && puffs.length < MAX_PUFFS) {
+          puffs.push({
+            x: block.x + i * COL,
+            y: block.y - height,
+            vx: -wx * 0.2,
+            vy: -(30 + Math.random() * 60),
+            r: 1.2 + Math.random(),
+            age: 0,
+            life: 0.6 + Math.random() * 0.6
+          });
+        }
+        height = height * (1 - blow) - (MELT_BASE + height * MELT_REL) * dt;
+        block.pile[i] = height > 0.02 ? height : 0;
+      }
+    });
+  }
+
+  function drawBlocks() {
+    ctx.fillStyle = isLight() ? 'rgba(170,200,222,0.95)' : 'rgba(238,246,255,0.92)';
+    blocks.forEach(function (block) {
+      ctx.beginPath();
+      ctx.moveTo(block.x, block.y);
+      for (var i = 0; i < block.pile.length; i++) {
+        ctx.lineTo(block.x + i * COL, block.y - block.pile[i]);
+      }
+      ctx.lineTo(block.x + (block.pile.length - 1) * COL, block.y);
+      ctx.closePath();
+      ctx.fill();
+    });
   }
 
   function resize() {
@@ -244,6 +334,7 @@
     pendX = pendY = 0;
     var wx = dx / dt, wy = dy / dt;
     var margin = 12, wrapWidth = W + margin * 2;
+    findBlocks();
 
     for (var i = 0; i < flakes.length; i++) {
       var flake = flakes[i];
@@ -252,6 +343,7 @@
       flake.uy += (flake.c * wy - flake.uy) * response;
       flake.ux = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, flake.ux));
       flake.uy = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, flake.uy));
+      var previousY = flake.y;
       flake.x += flake.ux * dt - dx + Math.sin(time * flake.sf + flake.ph) * flake.sway * dt;
       flake.y += flake.uy * dt - dy + flake.fall * dt;
 
@@ -263,6 +355,12 @@
         flake.x = Math.random() * W;
         flake.y = -flake.r - Math.random() * 14 - Math.max(0, -dy) * Math.random();
         flake.ux = flake.uy = 0;
+        flake.land = Math.random() < BLOCK_SHARE;
+      } else if (flake.land && landOnBlock(flake, previousY)) {
+        flake.x = Math.random() * W;
+        flake.y = -flake.r - Math.random() * 14;
+        flake.ux = flake.uy = 0;
+        flake.land = Math.random() < BLOCK_SHARE;
       } else if (flake.y < -margin) {
         flake.x = Math.random() * W;
         flake.y = H - pileAt(flake.x) - 4 - Math.random() * Math.max(10, dy);
@@ -273,6 +371,7 @@
     relax();
     shake(wx, wy, dt);
     stepPuffs(dt, dx, dy);
+    stepBlocks(dt, wx, wy);
   }
 
   function draw() {
@@ -304,6 +403,7 @@
     ctx.closePath();
     ctx.fillStyle = pileFill;
     ctx.fill();
+    drawBlocks();
   }
 
   function frame(now) {
@@ -342,6 +442,8 @@
         pile = new Float32Array(pile.length);
         puffs = [];
         puffBudget = 0;
+        blockPiles = new WeakMap();
+        blocks = [];
       }
       start();
     } else {
