@@ -3,5 +3,8 @@
   "identifier": "default",
   "description": "Разрешения главного окна",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging"
+  ]
 }

@@ -27,11 +27,32 @@ pub struct Settings {
     pub tray: bool,
     pub notify: bool,
     pub autoupdate: bool,
+    /// Анимации значков и эффекты интерфейса
+    pub animations: bool,
+    /// Стиль заголовка окна: classic или custom
+    pub titlebar_style: String,
+    /// Предустановленный размер окна: x2, x3 или x4.
+    pub window_resolution: String,
+    /// Ширина окна в логических пикселях.
+    pub window_width: u32,
+    /// Высота окна в логических пикселях.
+    pub window_height: u32,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { autostart: false, autostart_admin: false, tray: true, notify: true, autoupdate: true }
+        Settings {
+            autostart: false,
+            autostart_admin: false,
+            tray: true,
+            notify: true,
+            autoupdate: true,
+            animations: true,
+            titlebar_style: "custom".into(),
+            window_resolution: "x4".into(),
+            window_width: 1180,
+            window_height: 780,
+        }
     }
 }
 

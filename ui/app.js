@@ -17,12 +17,12 @@
   applyTheme(initialTheme, false);
 
   var SVC = {
-    discord: { name: 'Zapret (Discord)', icon: 'chat', cls: 'b-discord' },
-    telegram: { name: 'Zapret (Telegram)', icon: 'plane', cls: 'b-telegram' },
-    fptn: { name: 'FPTN', icon: 'tunnel', cls: 'b-fptn' },
-    vless: { name: 'VLESS', icon: 'net', cls: 'b-vless' },
-    proxy: { name: 'Proxy', icon: 'wifi', cls: 'b-proxy' },
-    wg: { name: 'WireGuard / AmneziaWG', icon: 'vpn', cls: 'b-wg' }
+    discord: { name: 'Zapret (Discord)', icon: 'chat', cls: 'b-discord', repo: 'https://github.com/Flowseal/zapret-discord-youtube' },
+    telegram: { name: 'Zapret (Telegram)', icon: 'plane', cls: 'b-telegram', repo: 'https://github.com/Flowseal/tg-ws-proxy' },
+    fptn: { name: 'FPTN', icon: 'tunnel', cls: 'b-fptn', beta: true, repo: 'https://github.com/fptn-project/fptn' },
+    vless: { name: 'VLESS', icon: 'net', cls: 'b-vless', beta: true, repo: 'https://github.com/XTLS/Xray-core' },
+    proxy: { name: 'Proxy', icon: 'wifi', cls: 'b-proxy', beta: true, repo: 'https://github.com/XTLS/Xray-core' },
+    wg: { name: 'WireGuard / AmneziaWG', icon: 'vpn', cls: 'b-wg', beta: true, repo: 'https://github.com/amnezia-vpn/amneziawg-windows-client' }
   };
   var IDS = Object.keys(SVC);
   /* разделы-заглушки: чтобы вернуть раздел, уберите его из SOON и удалите data-soon у секции */
@@ -30,11 +30,33 @@
   /* внутри Tauri доступны настоящие команды, в обычном браузере остаётся макет */
   var T = window.__TAURI__;
   var inTauri = !!(T && T.core && T.core.invoke);
+  var appWindow = inTauri && T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
   var appMode = inTauri || /[?&]app\b/.test(location.search);
-  if (appMode) document.body.classList.add('app');
+  if (appMode) {
+    document.body.classList.add('app');
+    document.documentElement.classList.add('app-shell');
+  }
+  var titlebar = document.querySelector('.titlebar');
+  var journalNav = $('#jbtn');
+  if (journalNav) journalNav.title = 'Журнал';
+  var updatesNav = document.createElement('button');
+  updatesNav.type = 'button';
+  updatesNav.className = 'nav nav-icon';
+  updatesNav.dataset.go = 'updates';
+  updatesNav.setAttribute('aria-label', 'Проверка обновлений');
+  updatesNav.title = 'Проверка обновлений';
+  updatesNav.innerHTML = ico('refresh');
+  var settingsNav = $('.side-icon-nav [data-go="settings"]');
+  $('.side-icon-nav').insertBefore(updatesNav, settingsNav);
+  if (titlebar && appWindow && appWindow.startDragging) {
+    titlebar.addEventListener('pointerdown', function (event) {
+      if (event.button !== 0 || event.target.closest('.wctl')) return;
+      appWindow.startDragging().catch(function () {});
+    });
+  }
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
-  var PAGES = ['home', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'security', 'updates', 'settings'];
+  var PAGES = ['home', 'modules', 'journal', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'speed', 'security', 'updates', 'settings'];
   var SUFFIX = ['', 'ALT'];
   for (var q = 2; q <= 13; q++) SUFFIX.push('ALT' + q);
   SUFFIX = SUFFIX.concat(['EXP', 'FAKE TLS AUTO', 'FAKE TLS AUTO ALT', 'FAKE TLS AUTO ALT2', 'FAKE TLS AUTO ALT3', 'SIMPLE FAKE', 'SIMPLE FAKE ALT', 'SIMPLE FAKE ALT2']);
@@ -53,6 +75,7 @@
     { id: 'video', label: 'YouTube: видео', host: 'redirector.googlevideo.com' }
   ];
   var scanning = null, flash = null, testing = false, probing = false, testRan = [], testCancel = false;
+  var speedTestState = { running: false, result: null, error: '' };
 
   var S = {
     page: 'home',
@@ -104,8 +127,14 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
   };
+  var sidePillTimer = null;
+  var sidePillDismissed = false;
+  if (!inTauri) {
+    try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
+    try { if (localStorage.getItem('bunt-titlebar-style') === 'custom') S.settings.titlebar_style = 'custom'; } catch (_) {}
+  }
   if (!inTauri) {   /* в обычном браузере показываем примерные серверы */
     S.fptn.tokenSet = true; S.fptn.hint = 'fptnb…demo';
     S.v.profiles = [
@@ -151,27 +180,20 @@
   }
 
   function renderCards() {
-    var meta = {
-      fptn: function () { return [['Метод', S.fc.bypass_method === 'obfuscation' ? 'Обфускация' : 'SNI-маскировка'], ['Адаптер', S.fc.tun_name]]; },
-      discord: function () { return [['Метод', 'winws'], ['Режим', S.discord.mode === 'auto' ? 'Авто' : 'Вручную']]; },
-      telegram: function () { return [['Метод', 'MTProto-прокси'], ['Порт', String(S.telegram.port)]]; },
-      vless: function () { var p = S.v.profiles.filter(function (x) { return x.id === S.v.config.active; })[0]; return [['Сервер', p ? p.name : 'Не выбран'], ['Режим', S.v.config.mode === 'proxy' ? 'Прокси' : 'TUN']]; },
-      proxy: function () { var p = S.p.profiles.filter(function (x) { return x.id === S.p.config.active; })[0]; return [['Прокси', p ? p.name : 'Не выбран'], ['Режим', S.p.config.mode === 'proxy' ? 'Системный прокси' : 'TUN']]; },
-      wg: function () { var a = S.w.config.active, p = S.w.profiles.filter(function (x) { return x.name === a; })[0]; return [['Профиль', a || 'Не выбран'], ['Тип', p ? (p.awg ? 'AmneziaWG' : 'WireGuard') : '–']]; }
-    };
-    var host = $('#cards');
+    var host = $('#moduleCards');
     if (!host) return;
     host.innerHTML = IDS.map(function (id) {
-      var on = S.on[id], s = SVC[id], ni = !SOON[id] && !installed(id);
-      if (ni) return '<article class="card noinst"><div class="card-top"><button class="card-open" data-go="' + id + '"><span class="badge ' + s.cls + '">' + ico(s.icon) + '</span>' +
-        '<span class="who"><span class="card-name">' + s.name + '</span><span class="state">Не установлено</span></span></button>' +
-        '<button class="btn sm primary" data-act="installComp" data-arg="' + id + '">Установить</button></div>' +
-        '<div class="meta"><div>Версия на GitHub: <b>' + esc(comp(id).latest) + '</b></div></div></article>';
-      return '<article class="card ' + (on ? 'on' : '') + '">' +
-        '<div class="card-top"><button class="card-open" data-go="' + id + '"><span class="badge ' + s.cls + '">' + ico(s.icon) + '</span>' +
-        '<span class="who"><span class="card-name">' + s.name + '</span><span class="state ' + (on ? 'on' : '') + '">' + (on ? '<i class="dot"></i>Активен' : 'Отключен') + '</span></span></button>' +
-        '<button class="sw" role="switch" data-svc="' + id + '" aria-label="' + s.name + '"></button></div>' +
-        '<div class="meta">' + meta[id]().map(function (r) { return '<div>' + r[0] + ': <b>' + esc(r[1]) + '</b></div>'; }).join('') + '</div></article>';
+      var s = SVC[id], c = comp(id), isInstalled = installed(id), busy = c.busy != null;
+      var progress = c.busy == null ? '' : '<div class="module-progress"><span class="bar-track"><span class="bar-fill" style="width:' + Math.max(c.busy, 3) + '%"></span></span><small>' + esc(c.stage || 'Загрузка') + ' · ' + c.busy + '%</small></div>';
+      var action = busy ? '' : isInstalled
+        ? '<button class="btn sm danger" data-act="uninstallAsk" data-arg="' + id + '">Удалить</button>'
+        : '<button class="btn sm primary" data-act="installComp" data-arg="' + id + '">Установить</button>';
+      var state = busy ? 'Установка…' : isInstalled ? 'Установлен · ' + c.cur : 'Не установлен';
+      return '<article class="card ' + (isInstalled ? 'installed' : 'noinst') + '"><div class="card-top"><div class="card-open"><span class="badge ' + s.cls + '">' + ico(s.icon) + '</span>' +
+        '<span class="who"><span class="card-name">' + s.name + '</span><span class="state">' + esc(state) + '</span></span></div>' +
+        action + '</div>' + progress +
+        '<div class="meta"><div>Последняя версия: <b>' + esc(c.latest || c.cur || '…') + '</b></div>' +
+        '<div class="repo-label">' + esc(s.repo.replace('https://github.com/', '')) + '</div></div></article>';
     }).join('');
   }
 
@@ -222,14 +244,59 @@
     $('#trayIcons').textContent = 'Служб активно: ' + n;
   }
 
+  function renderModulesNav() {
+    var host = $('#moduleNavList');
+    if (!host) return;
+    var navNames = { discord: 'Zapret', telegram: 'tg-ws-proxy', wg: 'AWG & WG' };
+    var links = IDS.filter(function (id) { return installed(id); }).map(function (id) {
+      return { id: id, name: navNames[id] || SVC[id].name, icon: SVC[id].icon };
+    });
+    links.push({ id: 'dns', name: 'DNS', icon: 'globe' });
+    host.innerHTML = links.map(function (item) {
+      return '<button type="button" class="nav module-link" data-go="' + item.id + '"' + (S.page === item.id ? ' aria-current="page"' : '') + '>' + ico(item.icon) + '<span>' + esc(item.name) + '</span>' + (SVC[item.id] && SVC[item.id].beta ? '<span class="beta">Бета</span>' : '') + '</button>';
+    }).join('');
+  }
+
   function renderSide() {
     var n = live().filter(function (c) { return c.next; }).length;
     var p = $('#sidePill');
     var dot = $('#navDot');
     if (dot) dot.hidden = !n;
-    if (isChecking()) { p.className = 'pill'; p.innerHTML = '<span class="spin"></span>Проверяем обновления…'; }
-    else if (n) { p.className = 'pill warn'; p.innerHTML = ico('refresh') + 'Доступно обновлений: ' + n; }
-    else { p.className = 'pill'; p.innerHTML = ico('check') + 'Все системы работают'; }
+    if (isChecking()) {
+      window.clearTimeout(sidePillTimer);
+      sidePillTimer = null;
+      sidePillDismissed = false;
+      p.hidden = false;
+      p.className = 'pill';
+      p.innerHTML = '<span class="spin"></span>Проверяем обновления…';
+    } else if (comp('app').busy != null) {
+      window.clearTimeout(sidePillTimer);
+      sidePillTimer = null;
+      sidePillDismissed = false;
+      p.hidden = false;
+      p.className = 'pill';
+      p.innerHTML = '<span class="spin"></span>Устанавливаем обновление…';
+    } else if (n) {
+      window.clearTimeout(sidePillTimer);
+      sidePillTimer = null;
+      sidePillDismissed = false;
+      p.hidden = false;
+      p.className = 'pill warn';
+      p.innerHTML = ico('refresh') + 'Доступно обновлений: ' + n;
+    } else {
+      p.className = 'pill';
+      p.innerHTML = ico('check') + 'Все системы работают';
+      p.hidden = sidePillDismissed;
+      if (!sidePillDismissed && sidePillTimer === null) {
+        sidePillTimer = window.setTimeout(function () {
+          sidePillTimer = null;
+          if (!checking && !live().some(function (c) { return c.next; })) {
+            sidePillDismissed = true;
+            p.hidden = true;
+          }
+        }, 3000);
+      }
+    }
   }
 
   function validPorts(s) {
@@ -528,6 +595,31 @@
     if (inTauri) T.core.invoke('open_url', { url: u }).catch(function (e) { toast(String(e), 'warn'); });
     else window.open(u, '_blank', 'noopener');
   }
+  function applyTitlebarStyle(style, persist) {
+    style = style === 'custom' ? 'custom' : 'classic';
+    S.settings.titlebar_style = style;
+    document.body.classList.toggle('custom-titlebar', style === 'custom');
+    document.documentElement.classList.toggle('custom-titlebar', style === 'custom');
+    if (inTauri) {
+      T.core.invoke('window_set_decorations', { decorations: style === 'classic' }).catch(function (e) { toast(String(e), 'warn'); });
+    } else {
+      try { localStorage.setItem('bunt-titlebar-style', style); } catch (_) {}
+    }
+    if (persist) saveSettings();
+  }
+  function applyWindowResolution(value, persist) {
+    var presets = { x2: [800, 600], x3: [1000, 700], x4: [1180, 780] };
+    value = Object.prototype.hasOwnProperty.call(presets, value) ? value : 'x4';
+    var width = presets[value][0], height = presets[value][1];
+    S.settings.window_resolution = value;
+    S.settings.window_width = width;
+    S.settings.window_height = height;
+    if (inTauri) {
+      T.core.invoke('window_set_resizable', { resizable: false }).catch(function (e) { toast(String(e), 'warn'); });
+      T.core.invoke('window_set_size', { width: width, height: height }).catch(function (e) { toast(String(e), 'warn'); });
+    }
+    if (persist) saveSettings();
+  }
   /* настройки сохраняются сразу при переключении */
   function saveSettings() {
     if (!inTauri) return;
@@ -591,11 +683,11 @@
     var ve = $('#verErr');
     ve.hidden = !S.verErr;
     ve.textContent = S.verErr ? 'Не удалось проверить обновления: ' + S.verErr : '';
-    $('#verList').innerHTML = live().map(function (c) {
+    $('#verList').innerHTML = live().filter(function (c) { return c.id === 'app' || installed(c.id); }).map(function (c) {
       var unchecked = !c.checked && (c.id === 'app' || REAL[c.id]);
       var latest = c.next || (unchecked ? '…' : (c.cur || c.latest || '…')), stat;
       if (c.busy != null) stat = '<span class="tag">' + c.busy + '%</span>';
-      else if (!c.cur) stat = '<button class="btn sm primary" data-act="installComp" data-arg="' + c.id + '">Установить</button>';
+      else if (!c.cur) stat = '<span class="tag">Не установлено</span>';
       else if (c.next) stat = '<button class="btn sm primary" data-act="updateOne" data-arg="' + c.id + '">Обновить</button>';
       else if (unchecked) stat = isChecking() ? '<span class="tag"><span class="spin"></span>Проверяем…</span>' : '<span class="tag">Не проверено</span>';
       else stat = '<span class="tag ok">Актуально</span>';
@@ -605,7 +697,6 @@
         '<div class="vcell"><small>На GitHub</small><span class="v ' + (c.next ? 'new' : '') + '">' + latest + '</span></div>' +
         '<div class="vstat">' + stat + '</div>' +
         (c.busy != null ? '<div class="vbar"><span class="bar-track"><span class="bar-fill" style="width:' + Math.max(c.busy, 3) + '%"></span></span><small>' + esc(c.stage ? c.stage + '…' : 'Загрузка…') + '</small></div>' : '') +
-        (inTauri && REAL[c.id] && c.cur && c.busy == null ? '<div class="vmore"><button class="btn sm" data-act="reinstallAsk" data-arg="' + c.id + '">Переустановить</button><button class="btn sm danger" data-act="uninstallAsk" data-arg="' + c.id + '">Удалить</button></div>' : '') +
         '</div>';
     }).join('');
   }
@@ -641,6 +732,7 @@
 
 
   function sync() {
+    document.documentElement.classList.toggle('animations-disabled', S.settings.animations === false);
     $$('.sw[data-svc]').forEach(function (b) { b.setAttribute('aria-checked', String(!!S.on[b.dataset.svc])); });
     $$('[data-sw]').forEach(function (b) { b.setAttribute('aria-checked', String(!!get(b.dataset.sw))); });
     $$('[data-seg]').forEach(function (g) {
@@ -650,10 +742,331 @@
     $$('[data-bind]').forEach(function (el) { if (document.activeElement !== el) el.value = get(el.dataset.bind); });
   }
 
+  function enhanceSelect(select) {
+    if (!select || select.dataset.uiSelect === 'true') return;
+    select.dataset.uiSelect = 'true';
+    var wrap = document.createElement('div');
+    wrap.className = 'ui-select';
+    wrap.style.width = select.style.width || '100%';
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    select.classList.add('ui-select-native');
+
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ui-select-button';
+    button.setAttribute('aria-haspopup', 'listbox');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-label', select.getAttribute('aria-label') || 'Выбор');
+    var label = document.createElement('span');
+    label.className = 'ui-select-label';
+    var chevron = document.createElement('span');
+    chevron.className = 'ui-select-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    button.appendChild(label);
+    button.appendChild(chevron);
+    wrap.appendChild(button);
+
+    var menu = document.createElement('div');
+    menu.className = 'ui-select-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+    wrap.appendChild(menu);
+
+    var setOpen = function (open, focusOption) {
+      menu.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+      if (open && focusOption) {
+        var active = menu.querySelector('[aria-selected="true"]') || menu.querySelector('.ui-select-option:not([aria-disabled="true"])');
+        if (active) active.focus();
+      }
+    };
+    var rebuild = function () {
+      menu.innerHTML = '';
+      Array.prototype.forEach.call(select.options, function (option, index) {
+        var item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'ui-select-option';
+        item.textContent = option.textContent;
+        item.dataset.value = option.value;
+        item.dataset.index = String(index);
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(option.selected));
+        if (option.disabled) {
+          item.disabled = true;
+          item.setAttribute('aria-disabled', 'true');
+        }
+        menu.appendChild(item);
+      });
+    };
+    var syncLabel = function () {
+      var option = select.options[select.selectedIndex];
+      label.textContent = option ? option.textContent : '';
+      rebuild();
+      button.disabled = select.disabled;
+    };
+    button.addEventListener('click', function () { setOpen(menu.hidden, menu.hidden); });
+    button.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true, true); }
+      else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(menu.hidden, menu.hidden); }
+    });
+    menu.addEventListener('click', function (event) {
+      var item = event.target.closest('.ui-select-option');
+      if (!item || item.disabled) return;
+      select.value = item.dataset.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      syncLabel();
+      setOpen(false, false);
+      button.focus();
+    });
+    menu.addEventListener('keydown', function (event) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll('.ui-select-option:not([disabled])'));
+      var index = items.indexOf(event.target);
+      if (event.key === 'Escape') { event.preventDefault(); setOpen(false, false); button.focus(); return; }
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.target.click(); return; }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        var next = event.key === 'ArrowDown' ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
+        items[next].focus();
+      }
+    });
+    document.addEventListener('pointerdown', function (event) {
+      if (!wrap.contains(event.target)) setOpen(false, false);
+    });
+    rebuild();
+    syncLabel();
+  }
+
+  function enhanceSelects() {
+    $$('select.field:not([data-ui-select="true"])').forEach(enhanceSelect);
+  }
+
   function renderAll() {
-    renderSide(); renderCards(); renderTray(); renderHeads(); renderLog();
+    renderSide(); renderModulesNav(); renderCards(); renderTray(); renderHeads(); renderLog();
     renderInstall(); renderDiscord(); renderTelegram(); renderFptn(); renderWg(); renderDn(); renderVless(); renderProxy();
-    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); syncTray();
+    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); enhanceSelects(); syncTray(); renderSpeedTest();
+  }
+
+  function renderSpeedTest() {
+    var button = $('#speedStart'), status = $('#speedStatus');
+    if (!button || !status) return;
+    var result = speedTestState.result;
+    var activity = $('#speedActivity'), details = $('#speedDetails'), chart = $('#speedChart');
+    var chartHint = $('#speedChartHint');
+    button.disabled = speedTestState.running;
+    button.setAttribute('aria-busy', String(speedTestState.running));
+    button.classList.toggle('is-running', speedTestState.running);
+    if (activity) activity.hidden = !speedTestState.running;
+    if (details) details.hidden = !result;
+    if (chartHint) chartHint.hidden = !result;
+    if (chart && !result) chart.hidden = true;
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.disabled = !result;
+    });
+    var label = $('#speedStartLabel');
+    if (label) label.textContent = speedTestState.running ? 'Проверяем…' : result ? 'Ещё раз' : 'Старт';
+    status.textContent = speedTestState.error || (speedTestState.running
+      ? 'Проверяем задержку, загрузку и отдачу серией проб. Обычно это занимает около 8–15 секунд…'
+      : result ? 'Готово. Показаны медианы повторных замеров.' : 'Нажмите «Старт», чтобы начать проверку.');
+    var latency = $('#speedLatency'), download = $('#speedDownload'), upload = $('#speedUpload');
+    if (latency) latency.textContent = result ? String(Math.round(result.latency_ms)) : '—';
+    if (download) download.textContent = result && isFinite(Number(result.download_mbps)) ? Number(result.download_mbps).toFixed(1) : '—';
+    if (upload) upload.textContent = result && isFinite(Number(result.upload_mbps)) ? Number(result.upload_mbps).toFixed(1) : '—';
+
+    function value(value, digits) {
+      var n = Number(value);
+      return isFinite(n) ? n.toFixed(digits) : '—';
+    }
+    function setText(id, text) {
+      var element = $(id);
+      if (element) element.textContent = text;
+    }
+    function setQuality(cardId, qualityId, kind, rawValue) {
+      var card = $('#' + cardId), labelElement = $('#' + qualityId);
+      if (!card || !labelElement) return;
+      ['quality-poor', 'quality-average', 'quality-good', 'quality-excellent'].forEach(function (name) { card.classList.remove(name); });
+      if (!result) { labelElement.textContent = '—'; return; }
+      var n = Number(rawValue), level, text;
+      if (!isFinite(n)) { labelElement.textContent = '—'; return; }
+      if (kind === 'latency') {
+        level = n <= 20 ? 'excellent' : n <= 50 ? 'good' : n <= 100 ? 'average' : 'poor';
+      } else if (kind === 'download') {
+        level = n >= 100 ? 'excellent' : n >= 25 ? 'good' : n >= 5 ? 'average' : 'poor';
+      } else {
+        level = n >= 20 ? 'excellent' : n >= 5 ? 'good' : n >= 1 ? 'average' : 'poor';
+      }
+      text = level === 'excellent' ? 'Отлично' : level === 'good' ? 'Хорошо' : level === 'average' ? 'Средне' : 'Плохо';
+      card.classList.add('quality-' + level);
+      labelElement.textContent = text;
+    }
+    setQuality('speedLatencyCard', 'speedLatencyQuality', 'latency', result && result.latency_ms);
+    setQuality('speedDownloadCard', 'speedDownloadQuality', 'download', result && result.download_mbps);
+    setQuality('speedUploadCard', 'speedUploadQuality', 'upload', result && result.upload_mbps);
+    setText('#speedLatencyRange', result ? value(result.latency_min_ms, 0) + '–' + value(result.latency_max_ms, 0) + ' мс' : '—');
+    setText('#speedDownloadRange', result ? value(result.download_min_mbps, 1) + '–' + value(result.download_max_mbps, 1) + ' Мбит/с' : '—');
+    setText('#speedDownloadSpread', result ? value(result.download_spread_pct, 1) + '%' : '—');
+    setText('#speedUploadRange', result ? value(result.upload_min_mbps, 1) + '–' + value(result.upload_max_mbps, 1) + ' Мбит/с' : '—');
+    setText('#speedUploadSpread', result ? value(result.upload_spread_pct, 1) + '%' : '—');
+    setText('#speedDuration', result ? value(Number(result.duration_ms) / 1000, 1) + ' с' : '—');
+
+    var stability = $('#speedStability');
+    if (stability) {
+      stability.classList.remove('stable-high', 'stable-medium', 'stable-low');
+      if (!result) {
+        stability.textContent = '—';
+      } else {
+        var spread = Math.max(Number(result.download_spread_pct) || 0, Number(result.upload_spread_pct) || 0);
+        var level = spread <= 10 ? 'high' : spread <= 25 ? 'medium' : 'low';
+        stability.textContent = level === 'high' ? 'Высокая' : level === 'medium' ? 'Средняя' : 'Низкая';
+        stability.classList.add('stable-' + level);
+        setText('#speedStabilityMeta', 'разброс до ' + spread.toFixed(1) + '%');
+      }
+    }
+    if (!result) setText('#speedStabilityMeta', 'Разброс повторных проб');
+
+    if (result) {
+      var downBytes = Number(result.downloaded_bytes), upBytes = Number(result.uploaded_bytes);
+      if (isFinite(downBytes) && isFinite(upBytes)) {
+        var mib = 1024 * 1024;
+        setText('#speedTraffic', ((downBytes + upBytes) / mib).toFixed(2) + ' МиБ всего · ↓ ' + (downBytes / mib).toFixed(2) + ' · ↑ ' + (upBytes / mib).toFixed(2));
+      } else {
+        setText('#speedTraffic', '—');
+      }
+    } else {
+      setText('#speedTraffic', '—');
+    }
+
+    var componentList = $('#speedComponentsList');
+    if (componentList && result) {
+      var components = speedTestState.enabledComponents || [];
+      componentList.innerHTML = components.length
+        ? components.map(function (name) { return '<li>' + esc(name) + '</li>'; }).join('')
+        : '<li class="is-empty">По данным Бунта, сетевые компоненты выключены</li>';
+    }
+
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.setAttribute('aria-expanded', String(!!(chart && !chart.hidden && speedTestState.chartMetric && card.dataset.arg === speedTestState.chartMetric)));
+    });
+  }
+
+  function speedProfileName(profiles, id) {
+    if (!id || !profiles) return '';
+    for (var i = 0; i < profiles.length; i++) {
+      if (profiles[i].id === id) return profiles[i].name || profiles[i].label || profiles[i].address || '';
+    }
+    return '';
+  }
+
+  function speedComponentsSnapshot() {
+    var items = [];
+    if (S.on.discord) items.push('Zapret для Discord и YouTube');
+    if (S.on.telegram) items.push('Zapret для Telegram');
+    if (S.on.fptn) items.push('FPTN');
+    if (S.on.vless) items.push('VLESS' + (speedProfileName(S.v.profiles, S.v.config.active) ? ' · ' + speedProfileName(S.v.profiles, S.v.config.active) : ''));
+    if (S.on.proxy) items.push('Proxy' + (speedProfileName(S.p.profiles, S.p.config.active) ? ' · ' + speedProfileName(S.p.profiles, S.p.config.active) : ''));
+    if (S.on.wg) items.push('WireGuard / AmneziaWG' + (S.w.tunnel ? ' · ' + S.w.tunnel : speedProfileName(S.w.profiles, S.w.config.active) ? ' · ' + speedProfileName(S.w.profiles, S.w.config.active) : ''));
+    if (S.dn && S.dn.config && S.dn.config.doh) items.push('DNS-over-HTTPS (DoH)');
+    if (typeof dnOn === 'function' && dnOn()) {
+      var dnsId = S.dn.config.last || '';
+      var dnsPreset = (S.dn.presets || []).filter(function (preset) { return preset.id === dnsId; })[0];
+      items.push('Выбранный DNS' + (dnsPreset ? ' · ' + (dnsPreset.name || dnsPreset.label || dnsPreset.id) : dnsId === 'custom' ? ' · пользовательский' : ''));
+    }
+    return items;
+  }
+
+  function openSpeedChart(metric) {
+    var result = speedTestState.result;
+    var chart = $('#speedChart'), canvas = $('#speedChartCanvas');
+    if (!result || !chart || !canvas) return;
+    var config = {
+      latency: { title: 'Задержка', values: result.latency_samples_ms, times: result.latency_sample_times_ms, unit: 'мс', median: result.latency_ms, decimals: 0 },
+      download: { title: 'Скорость загрузки', values: result.download_samples_mbps, times: result.download_sample_times_ms, unit: 'Мбит/с', median: result.download_mbps, decimals: 1 },
+      upload: { title: 'Скорость отдачи', values: result.upload_samples_mbps, times: result.upload_sample_times_ms, unit: 'Мбит/с', median: result.upload_mbps, decimals: 1 }
+    }[metric];
+    if (!config) return;
+    var values = (config.values || []).map(Number).filter(function (n) { return isFinite(n); });
+    if (!values.length) return;
+    var times = config.times || [], width = 640, height = 280, left = 56, right = 18, top = 20, bottom = 48;
+    var plotWidth = width - left - right, plotHeight = height - top - bottom;
+    var low = Math.min.apply(Math, values), high = Math.max.apply(Math, values);
+    var padding = (high - low) * 0.18 || Math.max(Math.abs(high) * 0.15, 1);
+    var minY = Math.max(0, low - padding), maxY = high + padding;
+    if (maxY <= minY) maxY = minY + 1;
+    function xAt(index) { return values.length < 2 ? left + plotWidth / 2 : left + index * plotWidth / (values.length - 1); }
+    function yAt(value) { return top + (maxY - value) * plotHeight / (maxY - minY); }
+    function pointTime(index) {
+      var stamp = Number(times[index]);
+      return isFinite(stamp) ? (stamp / 1000).toFixed(1) + 'с' : String(index + 1);
+    }
+    var svg = '<svg class="speed-chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="График изменения: ' + config.title + '"><title>' + config.title + ' по отдельным пробам</title>';
+    svg += '<text class="speed-chart-label" x="' + left + '" y="12">' + config.unit + '</text>';
+    for (var tick = 0; tick <= 4; tick++) {
+      var y = top + tick * plotHeight / 4, tickValue = maxY - tick * (maxY - minY) / 4;
+      svg += '<line class="speed-chart-grid" x1="' + left + '" y1="' + y.toFixed(1) + '" x2="' + (width - right) + '" y2="' + y.toFixed(1) + '"></line>';
+      svg += '<text class="speed-chart-label" x="' + (left - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + tickValue.toFixed(config.decimals) + '</text>';
+    }
+    svg += '<line class="speed-chart-axis" x1="' + left + '" y1="' + top + '" x2="' + left + '" y2="' + (top + plotHeight) + '"></line>';
+    svg += '<line class="speed-chart-axis" x1="' + left + '" y1="' + (top + plotHeight) + '" x2="' + (width - right) + '" y2="' + (top + plotHeight) + '"></line>';
+    var medianValue = Number(config.median);
+    if (isFinite(medianValue)) {
+      var medianY = yAt(medianValue);
+      svg += '<line class="speed-chart-median" x1="' + left + '" y1="' + medianY.toFixed(1) + '" x2="' + (width - right) + '" y2="' + medianY.toFixed(1) + '"></line>';
+    }
+    var points = values.map(function (v, index) { return xAt(index).toFixed(1) + ',' + yAt(v).toFixed(1); }).join(' ');
+    svg += '<polyline class="speed-chart-line" points="' + points + '"></polyline>';
+    values.forEach(function (v, index) {
+      var x = xAt(index), y = yAt(v);
+      svg += '<circle class="speed-chart-point" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"><title>Проба ' + (index + 1) + ': ' + v.toFixed(config.decimals) + ' ' + config.unit + '</title></circle>';
+      svg += '<text class="speed-chart-label" x="' + x.toFixed(1) + '" y="' + (top + plotHeight + 18) + '" text-anchor="middle">' + pointTime(index) + '</text>';
+    });
+    svg += '<text class="speed-chart-label" x="' + (left + plotWidth / 2) + '" y="' + (height - 5) + '" text-anchor="middle">Время от начала теста · секунды</text></svg>';
+    canvas.innerHTML = svg;
+    $('#speedChartTitle').textContent = config.title + ' по пробам';
+    $('#speedChartCaption').textContent = 'Показаны ' + values.length + ' отдельные пробы; пунктиром отмечена итоговая медиана ' + Number(config.median).toFixed(config.decimals) + ' ' + config.unit + '. Нажмите на другую карточку, чтобы сменить график.';
+    chart.className = 'speed-chart chart-' + metric;
+    chart.hidden = false;
+    speedTestState.chartMetric = metric;
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.setAttribute('aria-expanded', String(card.dataset.arg === metric));
+    });
+  }
+
+  function closeSpeedChart() {
+    var chart = $('#speedChart');
+    if (chart) chart.hidden = true;
+    speedTestState.chartMetric = null;
+    ['speedLatencyCard', 'speedDownloadCard', 'speedUploadCard'].forEach(function (id) {
+      var card = $('#' + id);
+      if (card) card.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function runSpeedTest() {
+    if (speedTestState.running) return;
+    if (!inTauri) {
+      speedTestState.error = 'Проверка доступна в установленном приложении Бунт.';
+      renderSpeedTest();
+      return;
+    }
+    speedTestState.running = true;
+    speedTestState.result = null;
+    speedTestState.error = '';
+    speedTestState.enabledComponents = speedComponentsSnapshot();
+    speedTestState.chartMetric = null;
+    var chart = $('#speedChart');
+    if (chart) chart.hidden = true;
+    renderSpeedTest();
+    T.core.invoke('speed_test').then(function (result) {
+      speedTestState.result = result;
+    }).catch(function (error) {
+      speedTestState.error = 'Не удалось выполнить проверку: ' + String(error).slice(0, 220);
+    }).then(function () {
+      speedTestState.running = false;
+      renderSpeedTest();
+    });
   }
 
   /* жёлтая подсветка пункта настроек: гаснет по таймеру или как только пользователь нажал на пункт */
@@ -668,6 +1081,26 @@
       void r.offsetWidth; r.classList.add('hl-pulse');
       hlTimer = setTimeout(function () { r.classList.remove('hl-pulse'); }, 3300);
     }, 120);
+  }
+  function animateNavIcon(button) {
+    var page = button.dataset.go;
+    if (page !== 'home' && page !== 'dns' && page !== 'updates' && page !== 'settings' && page !== 'discord' && page !== 'security' && page !== 'journal') return;
+    if (page === 'dns') {
+      var from = button.dataset.planetAngle || '-20deg';
+      var to = from === '-20deg' ? '20deg' : '-20deg';
+      button.dataset.planetAngle = to;
+      button.style.setProperty('--planet-from', from);
+      button.style.setProperty('--planet-to', to);
+      button.style.setProperty('--planet-angle', to);
+    }
+    if (button._navAnimationTimer) clearTimeout(button._navAnimationTimer);
+    button.classList.remove('nav-animating');
+    void button.offsetWidth;
+    button.classList.add('nav-animating');
+    button._navAnimationTimer = setTimeout(function () {
+      button.classList.remove('nav-animating');
+      button._navAnimationTimer = null;
+    }, 1200);
   }
   function go(page) {
     if (PAGES.indexOf(page) < 0) page = 'home';
@@ -1390,6 +1823,24 @@
     if (last === 'custom' && (d.c1 || '').trim()) { dApply('custom'); return; }
     dApply(known ? last : (d.presets[0] ? d.presets[0].id : 'cloudflare'));
   }
+  function dDohToggle() {
+    var d = S.dn, enabled = !!d.config.doh;
+    function reject(message) {
+      d.config.doh = !enabled;
+      renderAll();
+      if (message) toast(message, 'warn');
+    }
+    if (!inTauri) { reject('Смена DNS работает в приложении Бунт.'); return; }
+    if (d.busy || d.vpn) { reject('Сначала завершите текущую операцию и отключите VPN.'); return; }
+    var p = d.presets.filter(function (x) { return x.id === d.active; })[0];
+    if (!d.doh_supported || !p || !p.doh) {
+      reject('Выберите поддерживаемый DNS-пресет на Windows 11, чтобы изменить DoH.');
+      return;
+    }
+    if (!dnSel().length) { reject('Отметьте хотя бы один адаптер.'); return; }
+    if (adminNeeded()) { reject(''); return; }
+    dApply(p.id);
+  }
   function dApply(id) {
     var d = S.dn;
     if (!inTauri) { toast('Смена DNS работает в приложении Бунт.', 'warn'); return; }
@@ -1455,7 +1906,14 @@
     var v = $('#dVpn'); if (v) v.hidden = !d.vpn;
     var cb = $('#dCustomBtn'); if (cb) cb.disabled = off;
     var pb = $('#dPingBtn'); if (pb) { pb.disabled = d.pinging; pb.textContent = d.pinging ? 'Проверяем…' : 'Проверить скорость'; }
-    var dr = $('#dDohRow'); if (dr) dr.style.opacity = d.doh_supported || !d.loaded ? '' : '.5';
+    var activeDohPreset = d.presets.filter(function (p) { return p.id === d.active; })[0];
+    var dohReady = d.doh_supported && !!activeDohPreset && !!activeDohPreset.doh;
+    var dr = $('#dDohRow');
+    if (dr) {
+      dr.style.opacity = dohReady || !d.loaded ? '' : '.5';
+      var dohSwitch = dr.querySelector('[data-sw="dn.config.doh"]');
+      if (dohSwitch) dohSwitch.disabled = !d.loaded || !dohReady || off;
+    }
     var sn = $('#dSnapNote'); if (sn) sn.textContent = d.has_snapshot ? 'Бунт запомнил DNS, который стоял до первой смены' : 'Появятся после первой смены DNS';
     var rs = $('#dRestore'); if (rs) rs.disabled = !d.has_snapshot || off;
     var m = $('#dMsg'); if (m) { m.hidden = !d.msg; m.textContent = d.msg; }
@@ -2110,7 +2568,7 @@
     if (!silent || n) toast(n ? 'Доступно обновлений: ' + n : 'Все компоненты актуальны');
     renderAll();
   }
-  /* silent: проверка при запуске, о результате сообщаем только если есть новая версия */
+  /* Проверяет обновления Бунта и установленных компонентов для раздела обновлений. */
   function checkUpdates(silent) {
     if (checking) return;
     checking = true;
@@ -2141,6 +2599,46 @@
           ? 'Ключ подписи обновлений не настроен. См. README.'
           : 'Не удалось проверить обновления. Проверьте сеть и наличие релиза на GitHub.', 'warn');
       }
+      renderAll();
+    });
+  }
+  function autoUpdateBunt() {
+    if (!inTauri || !S.settings.autoupdate || checking) return;
+    checking = true;
+    renderAll();
+    T.core.invoke('check_update').then(function (info) {
+      var c = comp('app');
+      c.cur = info.current;
+      c.next = info.available ? info.latest : null;
+      c.notes = info.notes ? [info.notes] : [];
+      c.checked = true;
+      S.verErr = null;
+      checking = false;
+      renderAll();
+      if (!info.available) {
+        addLog({ m: 'Автообновление Бунта — установлена последняя версия.' });
+        return;
+      }
+      if (!S.settings.autoupdate) return;
+
+      c.busy = 0;
+      c.stage = 'Загрузка обновления Бунта';
+      addLog({ svc: 'Бунт', m: 'Найдено обновление ' + (info.latest || '') + ', устанавливаем автоматически…' });
+      toast('Найдено обновление Бунта. Устанавливаем…');
+      renderAll();
+      T.core.invoke('install_update').catch(function (err) {
+        c.busy = null;
+        c.stage = null;
+        var message = String(err);
+        addLog({ svc: 'Бунт', m: 'Ошибка автоматического обновления: ' + message });
+        toast('Не удалось установить обновление: ' + message.slice(0, 140), 'warn');
+        renderAll();
+      });
+    }).catch(function (err) {
+      checking = false;
+      comp('app').checked = true;
+      S.verErr = String(err);
+      addLog({ m: 'Автообновление Бунта — ошибка проверки: ' + String(err) });
       renderAll();
     });
   }
@@ -2215,7 +2713,7 @@
     closeModal();
     var c = comp(id);
     if (!c || c.busy != null || adminNeeded()) return;
-    T.core.invoke('uninstall_component', { id: id }).then(function () {
+    function done() {
       c.cur = null; c.next = null; S.on[id] = false;
       if (id === 'telegram') S.telegram.link = '';
       if (id === 'fptn') { S.fptn.tokenSet = false; S.fptn.hint = ''; S.fptn.adapter = { exists: false, status: '', description: '' }; S.fptn.dirty = false; }
@@ -2226,7 +2724,9 @@
       addLog({ svc: c.name, m: 'Компонент удалён.' });
       toast(c.name + ' удалён');
       renderAll();
-    }).catch(function (err) {
+    }
+    if (!inTauri) { done(); return; }
+    T.core.invoke('uninstall_component', { id: id }).then(done).catch(function (err) {
       toast('Не удалось удалить: ' + String(err).slice(0, 180), 'warn');
     });
   }
@@ -2590,6 +3090,8 @@
     vSubAdd: vSubAdd, vSubRefresh: function (a) { vSubRefresh(a); }, vSubRemove: function (a) { vSubRemove(a); },
     pickWg: function () { $('#wgFile').click(); },
     dToggle: function () { dToggle(); }, dApply: function (a) { dApply(a); }, dApplyCustom: function () { dApply('custom'); }, dReset: function (a) { dReset(a); }, dPing: dPing, dAd: function (a) { dAd(a); },
+    speedTest: runSpeedTest,
+    speedChart: function (a) { openSpeedChart(a); }, speedChartClose: closeSpeedChart,
     vpnSwitch: function (a) { vpnSwitch(a); },
     wPaste: function () { S.w.paste = !S.w.paste; renderAll(); },
     wImportText: wImportText, wRepair: wRepair, wLog: wLog,
@@ -2606,6 +3108,12 @@
     reinstallDo: reinstallDo,
     uninstallAsk: uninstallAsk,
     uninstallDo: uninstallDo,
+    windowMinimize: function () {
+      if (inTauri) T.core.invoke('window_minimize').catch(failToast); else toast('В настоящем приложении окно свернётся.');
+    },
+    windowClose: function () {
+      if (inTauri) T.core.invoke('window_close').catch(failToast); else toast('В настоящем приложении окно закроется.');
+    },
     exitApp: function () { toast('В настоящем приложении здесь закроется Бунт.'); },
     stub: function (a) { toast(a || 'Скоро'); },
     toggleTray: function () {
@@ -2617,6 +3125,34 @@
     }
   };
 
+  /* Постоянные пункты боковой панели получают прямой обработчик навигации.
+     Это не зависит от делегирования кликов динамического содержимого страницы. */
+  var settingsTapCount = 0, settingsTapLast = 0;
+  $$('.side [data-go]').forEach(function (button) {
+    button.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      animateNavIcon(button);
+      go(button.dataset.go);
+      if (button.dataset.go === 'settings') {
+        var now = Date.now();
+        settingsTapCount = now - settingsTapLast <= 600 ? settingsTapCount + 1 : 1;
+        settingsTapLast = now;
+        if (settingsTapCount >= 5) {
+          settingsTapCount = 0;
+          settingsTapLast = 0;
+          var developerSettings = $('#developerSettings');
+          if (developerSettings) {
+            developerSettings.hidden = false;
+            setTimeout(function () {
+              developerSettings.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }, 120);
+          }
+        }
+      }
+    });
+  });
+
   document.addEventListener('click', function (e) {
     var hl = e.target.closest('.hl-pulse');
     if (hl) hl.classList.remove('hl-pulse');
@@ -2624,11 +3160,14 @@
     if (!el) return;
     var d = el.dataset;
     if (d.url) { openUrl(d.url); return; }
-    if (d.go) { go(d.go); return; }
+    if (d.go) { if (el.classList.contains('nav')) animateNavIcon(el); go(d.go); return; }
     if (d.strat) { pickStrat(d.strat); return; }
     if (d.svc) { setSvc(d.svc, !S.on[d.svc]); return; }
     if (d.sw) {
       set(d.sw, !get(d.sw));
+      if (d.sw === 'settings.animations' && !inTauri) {
+        try { localStorage.setItem('bunt-ui-animations', String(S.settings.animations)); } catch (_) {}
+      }
       if (d.sw === 'settings.autostart_admin') {
         if (inTauri && S.admin === false) { S.settings.autostart_admin = !S.settings.autostart_admin; adminNeeded(); sync(); return; }
         if (S.settings.autostart_admin) S.settings.autostart = false;
@@ -2638,9 +3177,11 @@
         toast('Сейчас включён автозапуск с правами администратора, он заменяет обычный. Выключите его, если нужен обычный.', 'warn');
         return;
       }
+      if (d.sw === 'settings.autoupdate' && S.settings.autoupdate) autoUpdateBunt();
       if (d.sw === 'tgc.autostart') { tgAutostart(S.tgc.autostart); renderAll(); return; }
       if (d.sw.indexOf('tgc.') === 0) { renderAll(); tgAuto(); return; }
       if (d.sw.indexOf('w.config.') === 0) { wSaveConfig(); renderAll(); return; }
+      if (d.sw === 'dn.config.doh') { dDohToggle(); return; }
       if (d.sw.indexOf('dn.') === 0) { renderAll(); return; }
       if (d.sw === 'v.config.sub_auto') { vSave(); if (S.v.config.sub_auto) vAutoSubs(); return; }
       if (d.sw.indexOf('v.config.') === 0) { vApplyNote(); vSave(); return; }
@@ -2678,6 +3219,8 @@
     var el = e.target;
     if (el.id === 'themeSelect') { applyTheme(el.value, true); return; }
     if (el.dataset && el.dataset.bind) {
+      if (el.dataset.bind === 'settings.titlebar_style') { applyTitlebarStyle(el.value, true); renderAll(); return; }
+      if (el.dataset.bind === 'settings.window_resolution') { applyWindowResolution(el.value, true); renderAll(); return; }
       set(el.dataset.bind, el.value); renderAll();
       var bn = el.dataset.bind;
       if (bn.indexOf('tgc.') === 0) { tgAuto(); return; }
@@ -2857,12 +3400,21 @@
     });
     T.event.listen('update-installing', function () { toast('Устанавливаем обновление. Бунт перезапустится.'); });
     T.event.listen('navigate', function (e) { go(String(e.payload)); });
-    T.core.invoke('settings_get').then(function (s) { S.settings = s; }).catch(function () {}).then(function () {
+    T.core.invoke('settings_get').then(function (s) {
+      var previousResolution = s.window_resolution;
+      var previousWidth = s.window_width;
+      var previousHeight = s.window_height;
+      S.settings = s;
+      applyTitlebarStyle(s.titlebar_style, false);
+      applyWindowResolution(s.window_resolution, false);
+      if (previousResolution !== S.settings.window_resolution || Number(previousWidth) !== S.settings.window_width ||
+          Number(previousHeight) !== S.settings.window_height) saveSettings();
+    }).catch(function () {}).then(function () {
       startPending = false;
       sync();
       renderAutostart();
       checkAdminTask();
-      if (S.settings.autoupdate) checkUpdates(true); else renderAll();
+      if (S.settings.autoupdate) autoUpdateBunt(); else renderAll();
     });
   }
 
@@ -2875,4 +3427,38 @@
   }
   tick();
   setInterval(tick, 1000);
+})();
+
+
+/* Лёгкая плавная прокрутка основного окна колёсиком */
+(function () {
+  var view = document.getElementById('view');
+  if (!view) return;
+  var SCROLL_SMOOTHNESS = 7;
+  var SPEED = 0.46 - (SCROLL_SMOOTHNESS - 1) * 0.04;
+  var target = 0, pos = 0, raf = 0;
+
+  function stop() { cancelAnimationFrame(raf); raf = 0; }
+
+  function step() {
+    // прокрутили чем-то другим (полоса, клавиши, смена раздела) — не мешаем
+    if (Math.abs(view.scrollTop - pos) > 2) { raf = 0; return; }
+    pos += (target - pos) * SPEED;
+    if (Math.abs(target - pos) < 0.5) pos = target;
+    view.scrollTop = pos;
+    raf = pos === target ? 0 : requestAnimationFrame(step);
+  }
+
+  view.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || e.deltaMode !== 0 || !e.deltaY) return;
+    // вложенные списки со своей прокруткой работают как обычно
+    for (var el = e.target; el && el !== view; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) { stop(); return; }
+    }
+    e.preventDefault();
+    if (!raf || Math.abs(view.scrollTop - pos) > 2) { stop(); target = pos = view.scrollTop; }
+    var max = view.scrollHeight - view.clientHeight;
+    target = Math.max(0, Math.min(max, target + e.deltaY));
+    if (!raf) raf = requestAnimationFrame(step);
+  }, { passive: false });
 })();
