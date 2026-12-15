@@ -771,16 +771,29 @@
     menu.className = 'ui-select-menu';
     menu.setAttribute('role', 'listbox');
     menu.hidden = true;
-    wrap.appendChild(menu);
+    document.body.appendChild(menu);
 
     var setOpen = function (open, focusOption) {
-      menu.hidden = !open;
-      button.setAttribute('aria-expanded', String(open));
-      if (open && focusOption) {
-        var active = menu.querySelector('[aria-selected="true"]') || menu.querySelector('.ui-select-option:not([aria-disabled="true"])');
-        if (active) active.focus();
-      }
-    };
+  if (open) {
+    var rect = button.getBoundingClientRect();
+
+    menu.style.position = 'fixed';
+    menu.style.left = rect.left + 'px';
+    menu.style.top = (rect.bottom + 6) + 'px';
+    menu.style.width = Math.max(rect.width, 168) + 'px';
+    menu.style.zIndex = '10000';
+  }
+
+  menu.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+
+  if (open && focusOption) {
+    var active = menu.querySelector('[aria-selected="true"]') ||
+      menu.querySelector('.ui-select-option:not([aria-disabled="true"])');
+
+    if (active) active.focus();
+  }
+};
     var rebuild = function () {
       menu.innerHTML = '';
       Array.prototype.forEach.call(select.options, function (option, index) {
@@ -831,7 +844,9 @@
       }
     });
     document.addEventListener('pointerdown', function (event) {
-      if (!wrap.contains(event.target)) setOpen(false, false);
+      if (!wrap.contains(event.target) && !menu.contains(event.target)) {
+  setOpen(false, false);
+}
     });
     rebuild();
     syncLabel();
