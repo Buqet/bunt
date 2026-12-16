@@ -49,6 +49,65 @@
   updatesNav.innerHTML = '<svg class="ic update-refresh" viewBox="0 0 24 24" aria-hidden="true"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 0 0 6.34 6.34L4 9M4 4v5h5"/><path d="M4 13a8 8 0 0 0 13.66 4.66L20 15M20 20v-5h-5"/></g></g></g></svg>';
   var settingsNav = $('.side-icon-nav [data-go="settings"]');
   $('.side-icon-nav').insertBefore(updatesNav, settingsNav);
+  var collapseBlockSeq = 0;
+  function directChildMatching(parent, selector) {
+    for (var i = 0; i < parent.children.length; i++) {
+      if (parent.children[i].matches(selector)) return parent.children[i];
+    }
+    return null;
+  }
+  function initCollapsibleBlocks(root) {
+    var list = [];
+    if (root.matches && root.matches('.panel, .card')) list.push(root);
+    Array.prototype.forEach.call(root.querySelectorAll('.panel, .card'), function (block) { list.push(block); });
+    list.forEach(function (block) {
+      if (block.dataset.buntCollapseReady) return;
+      var header, type;
+      if (block.classList.contains('card')) {
+        header = directChildMatching(block, '.card-top');
+        type = 'card';
+      } else {
+        header = directChildMatching(block, '.panel-head');
+        type = 'panel-head';
+        if (!header) {
+          header = directChildMatching(block, 'h2, h3, h4');
+          type = 'panel-title';
+          if (header) header.classList.add('bunt-collapse-heading');
+        }
+      }
+      if (!header) return;
+      block.dataset.buntCollapseReady = 'true';
+      block.classList.add('bunt-collapsible', 'bunt-' + type);
+      if (!block.id) block.id = 'bunt-collapsible-' + (++collapseBlockSeq);
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'block-collapse-toggle';
+      toggle.setAttribute('aria-expanded', 'true');
+      toggle.setAttribute('aria-controls', block.id);
+      toggle.setAttribute('aria-label', 'Свернуть блок');
+      toggle.title = 'Свернуть блок';
+      toggle.innerHTML = '<img class="block-collapse-icon" src="./chevron.svg" alt="" aria-hidden="true">';
+      toggle.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (window.BuntSnow && window.BuntSnow.shedBlock) window.BuntSnow.shedBlock(block);
+        var collapsed = block.classList.toggle('is-collapsed');
+        var label = collapsed ? 'Развернуть блок' : 'Свернуть блок';
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        toggle.setAttribute('aria-label', label);
+        toggle.title = label;
+      });
+      header.appendChild(toggle);
+    });
+  }
+  var collapseView = $('.view');
+  if (collapseView) {
+    initCollapsibleBlocks(collapseView);
+    if (window.MutationObserver) {
+      var blockObserver = new MutationObserver(function () { initCollapsibleBlocks(collapseView); });
+      blockObserver.observe(collapseView, { childList: true, subtree: true });
+    }
+  }
   if (titlebar && appWindow && appWindow.startDragging) {
     titlebar.addEventListener('pointerdown', function (event) {
       if (event.button !== 0 || event.target.closest('.wctl')) return;
