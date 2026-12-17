@@ -50,11 +50,76 @@
   var settingsNav = $('.side-icon-nav [data-go="settings"]');
   $('.side-icon-nav').insertBefore(updatesNav, settingsNav);
   var collapseBlockSeq = 0;
+  var collapseTargets = new WeakMap();
+  var collapseAnimations = new WeakMap();
   function directChildMatching(parent, selector) {
     for (var i = 0; i < parent.children.length; i++) {
       if (parent.children[i].matches(selector)) return parent.children[i];
     }
     return null;
+  }
+  function animateBlockCollapse(block, header, collapsed) {
+    var previous = collapseAnimations.get(block);
+    var state = { animations: [], children: [] };
+    collapseAnimations.set(block, state);
+    if (previous) {
+      previous.animations.forEach(function (animation) { animation.cancel(); });
+      previous.children.forEach(function (item) { item.element.style.overflow = item.overflow; });
+    }
+    block.classList.remove('is-collapsed', 'is-collapsing', 'is-expanding');
+    block.classList.add(collapsed ? 'is-collapsing' : 'is-expanding');
+
+    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var duration = reducedMotion ? 0 : 240;
+    var children = Array.prototype.filter.call(block.children, function (child) { return child !== header; });
+    if (!duration || !children.length) {
+      if (collapsed) block.classList.add('is-collapsed');
+      block.classList.remove('is-collapsing', 'is-expanding');
+      collapseAnimations.delete(block);
+      return;
+    }
+
+    children.forEach(function (child) {
+      var style = window.getComputedStyle(child);
+      if (style.display === 'none') return;
+      var height = child.getBoundingClientRect().height;
+      if (height <= 0) return;
+      var expanded = {
+        height: height + 'px', opacity: 1,
+        marginTop: style.marginTop, marginBottom: style.marginBottom,
+        paddingTop: style.paddingTop, paddingBottom: style.paddingBottom,
+        borderTopWidth: style.borderTopWidth, borderBottomWidth: style.borderBottomWidth
+      };
+      var collapsedFrame = {
+        height: '0px', opacity: 0,
+        marginTop: '0px', marginBottom: '0px',
+        paddingTop: '0px', paddingBottom: '0px',
+        borderTopWidth: '0px', borderBottomWidth: '0px'
+      };
+      state.children.push({ element: child, overflow: child.style.overflow });
+      child.style.overflow = 'hidden';
+      state.animations.push(child.animate(
+        collapsed ? [expanded, collapsedFrame] : [collapsedFrame, expanded],
+        { duration: duration, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' }
+      ));
+    });
+
+    if (!state.animations.length) {
+      if (collapsed) block.classList.add('is-collapsed');
+      block.classList.remove('is-collapsing', 'is-expanding');
+      collapseAnimations.delete(block);
+      return;
+    }
+    Promise.all(state.animations.map(function (animation) {
+      return animation.finished.then(function () {}, function () {});
+    })).then(function () {
+      if (collapseAnimations.get(block) !== state) return;
+      if (collapsed) block.classList.add('is-collapsed');
+      block.classList.remove('is-collapsing', 'is-expanding');
+      state.animations.forEach(function (animation) { animation.cancel(); });
+      state.children.forEach(function (item) { item.element.style.overflow = item.overflow; });
+      collapseAnimations.delete(block);
+    });
   }
   function initCollapsibleBlocks(root) {
     var list = [];
@@ -91,11 +156,13 @@
         event.preventDefault();
         event.stopPropagation();
         if (window.BuntSnow && window.BuntSnow.shedBlock) window.BuntSnow.shedBlock(block);
-        var collapsed = block.classList.toggle('is-collapsed');
+        var collapsed = !collapseTargets.get(block);
+        collapseTargets.set(block, collapsed);
         var label = collapsed ? 'Развернуть блок' : 'Свернуть блок';
         toggle.setAttribute('aria-expanded', String(!collapsed));
         toggle.setAttribute('aria-label', label);
         toggle.title = label;
+        animateBlockCollapse(block, header, collapsed);
       });
       header.appendChild(toggle);
     });

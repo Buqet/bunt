@@ -348,7 +348,7 @@ h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: bala
 .speed-note { max-width: 720px; text-align: center; line-height: 1.5; }
 @media (max-width: 760px) { .speed-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .speed-check { padding: 20px 14px; } .speed-metrics { grid-template-columns: 1fr; } .speed-detail-grid { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .speed-start, .speed-metric-click { transition: none; } .speed-start::before, .speed-activity i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .speed-start, .speed-metric-click, .block-collapse-icon { transition: none; } .speed-start::before, .speed-activity i { animation: none; } }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .panel-head h3 { margin: 0; }
 .bunt-collapse-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -357,7 +357,8 @@ h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: bala
 .block-collapse-toggle:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 .block-collapse-icon { display: block; width: 14px; height: 14px; opacity: .85; filter: brightness(0) invert(1); transform: rotate(90deg); transition: transform .18s ease; pointer-events: none; }
 [data-theme="light"] .block-collapse-icon { filter: brightness(0); }
-.bunt-collapsible.is-collapsed .block-collapse-icon { transform: rotate(0); }
+.bunt-collapsible.is-collapsed .block-collapse-icon, .bunt-collapsible.is-collapsing .block-collapse-icon { transform: rotate(0); }
+.bunt-collapsible.is-expanding .block-collapse-icon { transform: rotate(90deg); }
 .panel.bunt-collapsible.is-collapsed.bunt-panel-head > :not(.panel-head) { display: none !important; }
 .panel.bunt-collapsible.is-collapsed.bunt-panel-title > :not(.bunt-collapse-heading) { display: none !important; }
 .card.bunt-collapsible.is-collapsed > :not(.card-top) { display: none !important; }
