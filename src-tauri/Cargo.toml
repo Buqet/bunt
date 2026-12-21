@@ -28,3 +28,4 @@ sha2 = "0.10"
 hex = "0.4"
 base64 = "0.22"
 brotli-decompressor = "4"
+vereteno = { git = "https://github.com/Buqet/telegram-vereteno.git", rev = "1304ffc", default-features = false, features = ["fake-tls", "cloudflare", "http2"] }

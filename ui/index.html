@@ -266,6 +266,7 @@
               <div class="stack">
                 <div class="panel">
                   <h3>Подключение MTProto</h3>
+                  <div class="row"><div class="lbl">Транспорт<small>Выберите реализацию Telegram-прокси. При смене работающий прокси будет перезапущен.</small></div><select class="field mono" data-bind="tgc.backend" aria-label="Транспорт" style="width:150px"><option value="tg-ws">tg-ws</option><option value="vereteno">Vereteno</option></select></div>
                   <div class="row"><div class="lbl">Доступ из локальной сети<small id="tgLanDesc"></small></div><button class="sw" role="switch" id="tgLanSw" data-act="tgLan" aria-label="Доступ из локальной сети"></button></div>
                   <div class="row"><div class="lbl">IP-адрес<small>Адрес, на котором прокси принимает подключения. Обычно 127.0.0.1 — локальная сеть, 0.0.0.0 - все интерфейсы</small></div><input class="field mono" data-bind="tgc.host" aria-label="IP-адрес" style="width:150px"></div>
                   <div class="row"><div class="lbl">Порт<small>В Telegram Desktop в настройках прокси должен быть указан тот же порт</small></div><input class="field mono" data-bind="tgc.port" inputmode="numeric" maxlength="5" aria-label="Порт" style="width:110px"></div>
