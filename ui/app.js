@@ -622,7 +622,15 @@
     var p = String(S.tgc.port).replace(/\D/g, '') || '1443';
     $('#tgLink').value = S.telegram.link || (inTauri ? '' : 'tg://proxy?server=127.0.0.1&port=' + p + '&secret=dd00000000000000000000000000000000');
     var tv = $('#tVer'); if (tv) tv.textContent = comp('telegram').cur || '–';
+    renderTgBackend();
     renderTgExtras();
+  }
+
+  function renderTgBackend() {
+    var backend = S.tgc.backend === 'vereteno' ? 'vereteno' : 'tg-ws';
+    $$('[data-tg-backend]').forEach(function (el) { el.hidden = el.dataset.tgBackend !== backend; });
+    var source = $('#tgSource');
+    if (source) source.textContent = backend === 'vereteno' ? 'Buqet/telegram-vereteno' : 'Flowseal/tg-ws-proxy';
   }
 
   /* телефон в локальной сети, QR-код, состояние прокси */

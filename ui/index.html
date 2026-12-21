@@ -298,28 +298,28 @@
                 <div class="panel">
                   <h3>Cloudflare Proxy</h3>
                   <div class="row"><div class="lbl">Включить CF-прокси<small>Использовать Cloudflare прокси для недоступных датацентров</small></div><button class="sw" role="switch" data-sw="tgc.cfproxy" aria-label="Включить CF-прокси"></button></div>
-                  <div class="row"><div class="lbl">Мультиплексирование медиа (HTTP/2)<small>Объединять загрузку медиа через Cloudflare в общее HTTP/2-соединение для каждого датацентра и домена. Требуется включённый CF-прокси и включённый TLS.</small></div><button class="sw" role="switch" data-sw="tgc.h2" aria-label="Мультиплексирование медиа (HTTP/2)"></button></div>
-                  <div class="row"><div class="lbl">Свой домен<small>Указать свои домены вместо автоматического выбора. Несколько доменов указывайте через запятую</small></div><button class="sw" role="switch" data-sw="tgc.cf_domain_on" aria-label="Свой домен"></button></div>
-                  <input class="field mono mt-s" data-bind="tgc.cf_domain" placeholder="example.com, второй.example.com" spellcheck="false" aria-label="Свой домен">
-                  <h3 class="mt">Cloudflare Worker</h3>
-                  <div class="row"><div class="lbl">Cloudflare Worker домены (через запятую)<small>Например, name.account.workers.dev. Прокси передаёт через них подключение к Telegram DC по IP</small></div><button class="sw" role="switch" data-sw="tgc.cf_worker_on" aria-label="Cloudflare Worker домены"></button></div>
-                  <input class="field mono mt-s" data-bind="tgc.cf_worker" placeholder="worker.example.workers.dev" spellcheck="false" aria-label="Cloudflare Worker домены">
+                  <div class="row" data-tg-backend="tg-ws"><div class="lbl">Мультиплексирование медиа (HTTP/2)<small>Объединять загрузку медиа через Cloudflare в общее HTTP/2-соединение для каждого датацентра и домена. Требуется включённый CF-прокси и включённый TLS.</small></div><button class="sw" role="switch" data-sw="tgc.h2" aria-label="Мультиплексирование медиа (HTTP/2)"></button></div>
+                  <div class="row" data-tg-backend="tg-ws"><div class="lbl">Свой домен<small>Указать свои домены вместо автоматического выбора. Несколько доменов указывайте через запятую</small></div><button class="sw" role="switch" data-sw="tgc.cf_domain_on" aria-label="Свой домен"></button></div>
+                  <input class="field mono mt-s" data-tg-backend="tg-ws" data-bind="tgc.cf_domain" placeholder="example.com, второй.example.com" spellcheck="false" aria-label="Свой домен">
+                  <h3 class="mt" data-tg-backend="tg-ws">Cloudflare Worker</h3>
+                  <div class="row" data-tg-backend="tg-ws"><div class="lbl">Cloudflare Worker домены (через запятую)<small>Например, name.account.workers.dev. Прокси передаёт через них подключение к Telegram DC по IP</small></div><button class="sw" role="switch" data-sw="tgc.cf_worker_on" aria-label="Cloudflare Worker домены"></button></div>
+                  <input class="field mono mt-s" data-tg-backend="tg-ws" data-bind="tgc.cf_worker" placeholder="worker.example.workers.dev" spellcheck="false" aria-label="Cloudflare Worker домены">
                 </div>
                 <div class="panel">
-                  <div class="panel-head"><h3>Состояние</h3><div class="inl"><button class="btn sm" data-act="tgCheck" id="tgCheckBtn">Проверить</button><button class="btn sm" data-act="tgRestart">Перезапустить</button><button class="btn sm" data-act="tgLog">Лог</button></div></div>
+                  <div class="panel-head"><h3>Состояние</h3><div class="inl"><button class="btn sm" data-act="tgCheck" id="tgCheckBtn">Проверить</button><button class="btn sm" data-act="tgRestart">Перезапустить</button><button class="btn sm" data-tg-backend="tg-ws" data-act="tgLog">Лог</button></div></div>
                   <div class="note" id="tgStats"></div>
                   <div id="tgChecks"></div>
                 </div>
                 <div class="panel">
                   <h3>Логи и производительность</h3>
-                  <div class="row"><div class="lbl">Подробное логирование (verbose)<small>Если включено, в файл логов пишется больше подробностей — необходимо при поиске неполадок</small></div><button class="sw" role="switch" data-sw="tgc.verbose" aria-label="Подробное логирование (verbose)"></button></div>
-                  <div class="row" id="tgNoSecureRow"><div class="lbl">Выключить TLS для CF-прокси и CF-worker<small>Если включено, прокси будет использовать 80 порт для CF-прокси и CF-worker подключений</small></div><button class="sw" role="switch" data-sw="tgc.no_secure" aria-label="Выключить TLS для CF-прокси и CF-worker"></button></div>
-                  <div class="row"><div class="lbl">Буфер, КБ (по умолчанию 256)<small>Размер буфера приёма/передачи в килобайтах. Больше значение — больше выделение памяти на сокет</small></div><input class="field mono" data-bind="tgc.buf_kb" inputmode="numeric" aria-label="Буфер, КБ" style="width:100px"></div>
-                  <div class="row"><div class="lbl">Пул WebSocket-сессий (по умолчанию 4)<small>Сколько готовых WebSocket-соединений держать для каждого датацентра. 0 отключает прямой DC->IP WebSocket-маршрут</small></div><input class="field mono" data-bind="tgc.pool_size" inputmode="numeric" aria-label="Пул WebSocket-сессий" style="width:100px"></div>
-                  <div class="row"><div class="lbl">Макс. размер лога, МБ (по умолчанию 5)<small>При достижении лимита файл перезаписывается</small></div><input class="field mono" data-bind="tgc.log_max_mb" inputmode="numeric" aria-label="Макс. размер лога, МБ" style="width:100px"></div>
+                  <div class="row" data-tg-backend="tg-ws"><div class="lbl">Подробное логирование (verbose)<small>Если включено, в файл логов пишется больше подробностей — необходимо при поиске неполадок</small></div><button class="sw" role="switch" data-sw="tgc.verbose" aria-label="Подробное логирование (verbose)"></button></div>
+                  <div class="row" id="tgNoSecureRow" data-tg-backend="tg-ws"><div class="lbl">Выключить TLS для CF-прокси и CF-worker<small>Если включено, прокси будет использовать 80 порт для CF-прокси и CF-worker подключений</small></div><button class="sw" role="switch" data-sw="tgc.no_secure" aria-label="Выключить TLS для CF-прокси и CF-worker"></button></div>
+                  <div class="row" data-tg-backend="tg-ws"><div class="lbl">Буфер, КБ (по умолчанию 256)<small>Размер буфера приёма/передачи в килобайтах. Больше значение — больше выделение памяти на сокет</small></div><input class="field mono" data-bind="tgc.buf_kb" inputmode="numeric" aria-label="Буфер, КБ" style="width:100px"></div>
+                  <div class="row" data-tg-backend="tg-ws"><div class="lbl">Пул WebSocket-сессий (по умолчанию 4)<small>Сколько готовых WebSocket-соединений держать для каждого датацентра. 0 отключает прямой DC->IP WebSocket-маршрут</small></div><input class="field mono" data-bind="tgc.pool_size" inputmode="numeric" aria-label="Пул WebSocket-сессий" style="width:100px"></div>
+                  <div class="row" data-tg-backend="tg-ws"><div class="lbl">Макс. размер лога, МБ (по умолчанию 5)<small>При достижении лимита файл перезаписывается</small></div><input class="field mono" data-bind="tgc.log_max_mb" inputmode="numeric" aria-label="Макс. размер лога, МБ" style="width:100px"></div>
                   <h3 class="mt">Запуск Windows</h3>
                   <div class="row"><div class="lbl">Автозапуск при включении компьютера<small>Если переместить программу в другую папку, запись автозапуска может сброситься.</small></div><button class="sw" role="switch" data-sw="tgc.autostart" aria-label="Автозапуск при включении компьютера"></button></div>
-                  <details class="mt"><summary class="note" style="cursor:pointer">Только в Бунте (в оригинале нет)</summary>
+                  <details class="mt" data-tg-backend="tg-ws"><summary class="note" style="cursor:pointer">Только в Бунте (в оригинале нет)</summary>
                   <div class="row"><div class="lbl">Тестовые дата-центры<small>Весь трафик на тестовые DC Telegram</small></div><button class="sw" role="switch" data-sw="tgc.force_test_dc" aria-label="Тестовые дата-центры"></button></div>
                   <div class="row"><div class="lbl">Fake TLS, домен<small>Маскировка под обычный HTTPS. Пусто: выключено</small></div><input class="field mono" data-bind="tgc.fake_tls_domain" placeholder="example.com" spellcheck="false" aria-label="Fake TLS" style="width:190px"></div>
                   <div class="row"><div class="lbl">Старых логов<small>Сколько файлов хранить после ротации, от 1 до 20</small></div><input class="field mono" data-bind="tgc.log_backups" inputmode="numeric" aria-label="Старых логов" style="width:110px"></div>
@@ -333,8 +333,8 @@
                 <div class="panel">
                   <h3>Компонент</h3>
                   <div class="row"><span class="lbl">Версия</span><span class="val" id="tVer">–</span></div>
-                  <div class="row"><span class="lbl">Источник</span><span class="val">Flowseal/tg-ws-proxy</span></div>
-                  <div class="row"><span class="lbl">Лог</span><span class="val mono">modules\telegram\data\proxy.log</span></div>
+                  <div class="row"><span class="lbl">Источник</span><span class="val" id="tgSource">Flowseal/tg-ws-proxy</span></div>
+                  <div class="row" data-tg-backend="tg-ws"><span class="lbl">Лог</span><span class="val mono">modules\telegram\data\proxy.log</span></div>
                 </div>
               </div>
             </div>
