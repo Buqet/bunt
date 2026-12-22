@@ -38,10 +38,13 @@ fn other_mode() -> Option<bool> {
 
 include!("xray_engine.rs");
 
-
 /// Работает ли ядро этого экземпляра и в каком режиме (для проверки конфликтов между вкладками).
 pub(crate) fn running_mode() -> Option<bool> {
-    if running() { Some(load_config().mode != "proxy") } else { None }
+    if running() {
+        Some(load_config().mode != "proxy")
+    } else {
+        None
+    }
 }
 
 #[tauri::command]
@@ -103,4 +106,3 @@ pub async fn proxy_processes() -> Result<Vec<Proc>, String> {
 pub async fn proxy_log() -> Result<String, String> {
     cmd_vless_log().await
 }
-

@@ -15,10 +15,14 @@ use std::{os::windows::process::CommandExt, process::Command};
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-const NEED_ADMIN: &str = "Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта.";
+const NEED_ADMIN: &str =
+    "Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта.";
 
 fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn root_file(name: &str) -> Result<PathBuf, String> {
@@ -26,19 +30,26 @@ fn root_file(name: &str) -> Result<PathBuf, String> {
 }
 
 fn read_json(path: &Path) -> serde_json::Value {
-    fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| serde_json::json!({}))
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
 }
 
 /// Мелкие настройки раздела: когда обновляли ipset, какие фейки выбраны, какой стратегией установлена служба.
 pub(crate) fn meta() -> serde_json::Value {
-    root_file("zapret-lists.json").map(|p| read_json(&p)).unwrap_or_else(|_| serde_json::json!({}))
+    root_file("zapret-lists.json")
+        .map(|p| read_json(&p))
+        .unwrap_or_else(|_| serde_json::json!({}))
 }
 
 pub(crate) fn set_meta(key: &str, value: serde_json::Value) {
-    let Ok(path) = root_file("zapret-lists.json") else { return };
+    let Ok(path) = root_file("zapret-lists.json") else {
+        return;
+    };
     let mut m = read_json(&path);
     m[key] = value;
-    let _ = fs::write(path, m.to_string());
+    let _ = crate::atomic_file::write_json(&path, &m);
 }
 
 /// Режим YouTube WS (настройка «YouTube WS» из service.bat Flowseal): disabled | ws-fake | ws-disorder | ws-disorder2.
@@ -68,7 +79,12 @@ async fn download(urls: &[&str]) -> Result<String, String> {
         .map_err(|e| e.to_string())?;
     let mut last = String::from("нет адресов");
     for url in urls {
-        match client.get(*url).send().await.and_then(|r| r.error_for_status()) {
+        match client
+            .get(*url)
+            .send()
+            .await
+            .and_then(|r| r.error_for_status())
+        {
             Ok(r) => match r.text().await {
                 Ok(t) if t.len() <= 5_000_000 => return Ok(t),
                 Ok(_) => last = "файл слишком большой".into(),
@@ -103,7 +119,10 @@ fn active_dir() -> Result<PathBuf, String> {
 
 /// Строки списка без пустых и комментариев.
 fn entries(text: &str) -> Vec<&str> {
-    text.lines().map(|l| l.trim()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect()
+    text.lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect()
 }
 
 fn valid_ip_line(s: &str) -> bool {
@@ -118,7 +137,10 @@ fn valid_ip_line(s: &str) -> bool {
 }
 
 fn valid_domain_line(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 253 && !s.contains(char::is_whitespace) && !s.contains(['/', '\\', '"', '%', '^', '&'])
+    !s.is_empty()
+        && s.len() <= 253
+        && !s.contains(char::is_whitespace)
+        && !s.contains(['/', '\\', '"', '%', '^', '&'])
 }
 
 /// Приводит текст списка к виду, который понимает winws, и проверяет строки.
@@ -132,15 +154,30 @@ fn normalize_list(key: &str, text: &str) -> Result<String, String> {
             out.push(line.to_string());
             continue;
         }
-        let ok = if is_ip { valid_ip_line(line) } else { valid_domain_line(line) };
+        let ok = if is_ip {
+            valid_ip_line(line)
+        } else {
+            valid_domain_line(line)
+        };
         if !ok {
-            return Err(format!("Строка {}: «{}» не подходит для этого списка.", n + 1, line.chars().take(60).collect::<String>()));
+            return Err(format!(
+                "Строка {}: «{}» не подходит для этого списка.",
+                n + 1,
+                line.chars().take(60).collect::<String>()
+            ));
         }
         out.push(line.to_string());
     }
     // winws не любит пустые списки: Flowseal кладёт в них заглушку.
     if entries(&out.join("\n")).is_empty() && key != "ipset" {
-        out.push(if is_ip { PLACEHOLDER_IP } else { PLACEHOLDER_DOMAIN }.to_string());
+        out.push(
+            if is_ip {
+                PLACEHOLDER_IP
+            } else {
+                PLACEHOLDER_DOMAIN
+            }
+            .to_string(),
+        );
     }
     while out.last().map(|l| l.is_empty()).unwrap_or(false) {
         out.pop();
@@ -151,7 +188,10 @@ fn normalize_list(key: &str, text: &str) -> Result<String, String> {
 /// Список «loaded» хранится в `ipset-all.txt.backup`. Если его нет, а в ipset-all.txt лежит настоящий список, берём его.
 fn ensure_backup(dir: &Path) {
     let lists = dir.join("lists");
-    let (target, backup) = (lists.join("ipset-all.txt"), lists.join("ipset-all.txt.backup"));
+    let (target, backup) = (
+        lists.join("ipset-all.txt"),
+        lists.join("ipset-all.txt.backup"),
+    );
     if backup.exists() {
         return;
     }
@@ -190,11 +230,25 @@ pub async fn zapret_lists() -> Result<ListsReply, String> {
         .iter()
         .map(|&(key, file, title, hint, editable)| {
             let text = fs::read_to_string(lists.join(file)).unwrap_or_default();
-            let count = entries(&text).iter().filter(|l| **l != PLACEHOLDER_DOMAIN && **l != PLACEHOLDER_IP).count();
-            ListInfo { key, file, title, hint, editable, text, count }
+            let count = entries(&text)
+                .iter()
+                .filter(|l| **l != PLACEHOLDER_DOMAIN && **l != PLACEHOLDER_IP)
+                .count();
+            ListInfo {
+                key,
+                file,
+                title,
+                hint,
+                editable,
+                text,
+                count,
+            }
         })
         .collect();
-    Ok(ListsReply { lists: infos, ipset_updated: meta().get("ipset_updated").and_then(|v| v.as_u64()) })
+    Ok(ListsReply {
+        lists: infos,
+        ipset_updated: meta().get("ipset_updated").and_then(|v| v.as_u64()),
+    })
 }
 
 #[tauri::command]
@@ -226,7 +280,10 @@ fn check_ipset(text: &str) -> Result<usize, String> {
         return Err("Скачанный список пустой".into());
     }
     if let Some(bad) = e.iter().find(|l| !valid_ip_line(l)) {
-        return Err(format!("В скачанном списке есть строка, которая не похожа на адрес: «{}»", bad.chars().take(60).collect::<String>()));
+        return Err(format!(
+            "В скачанном списке есть строка, которая не похожа на адрес: «{}»",
+            bad.chars().take(60).collect::<String>()
+        ));
     }
     Ok(e.len())
 }
@@ -245,7 +302,11 @@ pub async fn zapret_ipset_update() -> Result<IpsetReply, String> {
     let count = check_ipset(&text)?;
     let lists = dir.join("lists");
     fs::create_dir_all(&lists).map_err(|e| e.to_string())?;
-    fs::write(lists.join("ipset-all.txt.backup"), text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+    fs::write(
+        lists.join("ipset-all.txt.backup"),
+        text.trim_start_matches('\u{feff}'),
+    )
+    .map_err(|e| e.to_string())?;
     let at = now_secs();
     set_meta("ipset_updated", at.into());
     Ok(IpsetReply { count, at })
@@ -253,7 +314,10 @@ pub async fn zapret_ipset_update() -> Result<IpsetReply, String> {
 
 // ───────────────────────── Фейки ─────────────────────────
 
-const ACTIVE: [(&str, &str, &str); 2] = [("discord", "ACTIVE_DISCORD_UDP.bin", "fake_discord"), ("game", "ACTIVE_GAME_UDP.bin", "fake_game")];
+const ACTIVE: [(&str, &str, &str); 2] = [
+    ("discord", "ACTIVE_DISCORD_UDP.bin", "fake_discord"),
+    ("game", "ACTIVE_GAME_UDP.bin", "fake_game"),
+];
 
 fn is_active_name(n: &str) -> bool {
     n.to_lowercase().starts_with("active_")
@@ -266,7 +330,10 @@ fn fake_files(bin: &Path) -> Vec<(String, u64)> {
             rd.flatten()
                 .filter_map(|e| {
                     let name = e.file_name().into_string().ok()?;
-                    let stem = name.strip_suffix(".bin").or_else(|| name.strip_suffix(".BIN"))?.to_string();
+                    let stem = name
+                        .strip_suffix(".bin")
+                        .or_else(|| name.strip_suffix(".BIN"))?
+                        .to_string();
                     if is_active_name(&name) {
                         return None;
                     }
@@ -300,13 +367,25 @@ fn file_hash(p: &Path) -> Option<String> {
 pub async fn zapret_fakes() -> Result<FakesReply, String> {
     let bin = active_dir()?.join("bin");
     let files = fake_files(&bin);
-    let hashes: Vec<(String, Option<String>)> = files.iter().map(|(n, _)| (n.clone(), file_hash(&bin.join(format!("{n}.bin"))))).collect();
+    let hashes: Vec<(String, Option<String>)> = files
+        .iter()
+        .map(|(n, _)| (n.clone(), file_hash(&bin.join(format!("{n}.bin")))))
+        .collect();
     let current = |active: &str| -> Option<String> {
         let h = file_hash(&bin.join(active))?;
-        hashes.iter().find(|(_, x)| x.as_deref() == Some(h.as_str())).map(|(n, _)| n.clone())
+        hashes
+            .iter()
+            .find(|(_, x)| x.as_deref() == Some(h.as_str()))
+            .map(|(n, _)| n.clone())
     };
     Ok(FakesReply {
-        fakes: files.iter().map(|(n, b)| Fake { name: n.clone(), bytes: *b }).collect(),
+        fakes: files
+            .iter()
+            .map(|(n, b)| Fake {
+                name: n.clone(),
+                bytes: *b,
+            })
+            .collect(),
         discord: current(ACTIVE[0].1),
         game: current(ACTIVE[1].1),
     })
@@ -320,7 +399,9 @@ fn copy_fake(bin: &Path, name: &str, active: &str) -> Result<(), String> {
     if !src.is_file() {
         return Err(format!("Файл {name}.bin не найден"));
     }
-    fs::copy(&src, bin.join(active)).map(|_| ()).map_err(|e| format!("Не удалось заменить {active}: {e}"))
+    fs::copy(&src, bin.join(active))
+        .map(|_| ())
+        .map_err(|e| format!("Не удалось заменить {active}: {e}"))
 }
 
 /// Заменяет `ACTIVE_DISCORD_UDP.bin` (target = discord) или `ACTIVE_GAME_UDP.bin` (target = game) выбранным образцом.
@@ -339,7 +420,9 @@ pub(crate) fn apply_saved_fakes(dir: &Path) {
     let m = meta();
     let bin = dir.join("bin");
     for (_, active, key) in ACTIVE {
-        let Some(name) = m.get(key).and_then(|v| v.as_str()) else { continue };
+        let Some(name) = m.get(key).and_then(|v| v.as_str()) else {
+            continue;
+        };
         let src = bin.join(format!("{name}.bin"));
         if src.is_file() && file_hash(&src) != file_hash(&bin.join(active)) {
             let _ = copy_fake(&bin, name, active);
@@ -353,12 +436,17 @@ const HOSTS_URLS: [&str; 2] = [
     "https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/refs/heads/main/.service/hosts",
     "https://cdn.jsdelivr.net/gh/Flowseal/zapret-discord-youtube@main/.service/hosts",
 ];
-const MARK_START: &str = "# >>> Бунт: записи Flowseal. Блок можно удалить в разделе «Запрет Discord»";
+const MARK_START: &str =
+    "# >>> Бунт: записи Flowseal. Блок можно удалить в разделе «Запрет Discord»";
 const MARK_END: &str = "# <<< Бунт";
 
 pub(crate) fn hosts_path() -> PathBuf {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
-    PathBuf::from(root).join("System32").join("drivers").join("etc").join("hosts")
+    PathBuf::from(root)
+        .join("System32")
+        .join("drivers")
+        .join("etc")
+        .join("hosts")
 }
 
 /// Разбирает скачанный файл: оставляет только строки «IP имя [имя…]». Любая другая строка это ошибка.
@@ -372,9 +460,18 @@ fn parse_hosts(text: &str) -> Result<Vec<String>, String> {
         let mut parts = line.split_whitespace();
         let ip = parts.next().unwrap_or("");
         let names: Vec<&str> = parts.collect();
-        let name_ok = |h: &str| !h.is_empty() && h.len() <= 253 && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_');
+        let name_ok = |h: &str| {
+            !h.is_empty()
+                && h.len() <= 253
+                && h.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
+        };
         if ip.parse::<IpAddr>().is_err() || names.is_empty() || !names.iter().all(|h| name_ok(h)) {
-            return Err(format!("Строка {} не похожа на запись hosts: «{}»", n + 1, line.chars().take(60).collect::<String>()));
+            return Err(format!(
+                "Строка {} не похожа на запись hosts: «{}»",
+                n + 1,
+                line.chars().take(60).collect::<String>()
+            ));
         }
         out.push(format!("{ip} {}", names.join(" ")));
     }
@@ -463,7 +560,11 @@ fn block_entries(text: &str) -> usize {
 pub async fn zapret_hosts_status() -> Result<HostsStatus, String> {
     let text = fs::read_to_string(hosts_path()).unwrap_or_default();
     let n = block_entries(&text);
-    Ok(HostsStatus { installed: n > 0, entries: n, youtube: youtube_lines(&text) })
+    Ok(HostsStatus {
+        installed: n > 0,
+        entries: n,
+        youtube: youtube_lines(&text),
+    })
 }
 
 /// Скачивает записи, чтобы показать их пользователю до записи в hosts.
@@ -483,7 +584,9 @@ fn write_hosts(text: &str) -> Result<(), String> {
             let _ = fs::copy(&path, backup);
         }
     }
-    fs::write(&path, text).map_err(|e| format!("Не удалось записать hosts: {e}. Возможно, файл защищён антивирусом."))?;
+    fs::write(&path, text).map_err(|e| {
+        format!("Не удалось записать hosts: {e}. Возможно, файл защищён антивирусом.")
+    })?;
     let _ = crate::fptn::ps("Clear-DnsClientCache");
     Ok(())
 }
@@ -552,13 +655,18 @@ try {
 "#;
 
 fn split_names(v: &str) -> Vec<String> {
-    v.split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+    v.split(';')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 /// Разбирает вывод скрипта диагностики: строки вида `ключ|значение`.
 fn parse_facts(out: &str, f: &mut Facts) {
     for line in out.lines() {
-        let Some((k, v)) = line.trim().split_once('|') else { continue };
+        let Some((k, v)) = line.trim().split_once('|') else {
+            continue;
+        };
         match k {
             "bfe" => f.bfe = Some(v == "1"),
             "proxy" => f.proxy = Some(v.to_string()),
@@ -587,14 +695,25 @@ pub struct Diag {
 }
 
 fn d(id: &'static str, level: &'static str, title: &str, detail: &str) -> Diag {
-    Diag { id, level, title: title.into(), detail: detail.into(), fix: None }
+    Diag {
+        id,
+        level,
+        title: title.into(),
+        detail: detail.into(),
+        fix: None,
+    }
 }
 
 fn diagnose(f: &Facts) -> Vec<Diag> {
     let mut v = Vec::new();
     match f.bfe {
         Some(true) => v.push(d("bfe", "ok", "Служба фильтрации (BFE) работает", "")),
-        Some(false) => v.push(d("bfe", "bad", "Служба Base Filtering Engine не запущена", "Она нужна запрету: без неё WinDivert не работает. Запустите её в services.msc.")),
+        Some(false) => v.push(d(
+            "bfe",
+            "bad",
+            "Служба Base Filtering Engine не запущена",
+            "Она нужна запрету: без неё WinDivert не работает. Запустите её в services.msc.",
+        )),
         None => {}
     }
     match &f.proxy {
@@ -605,7 +724,12 @@ fn diagnose(f: &Facts) -> Vec<Diag> {
     match f.tcp_timestamps {
         Some(true) => v.push(d("tcpts", "ok", "Метки времени TCP включены", "")),
         Some(false) => {
-            let mut x = d("tcpts", "warn", "Метки времени TCP выключены", "Многие стратегии используют их (параметр fooling=ts). Включите их кнопкой.");
+            let mut x = d(
+                "tcpts",
+                "warn",
+                "Метки времени TCP выключены",
+                "Многие стратегии используют их (параметр fooling=ts). Включите их кнопкой.",
+            );
             x.fix = Some("tcpts");
             v.push(x);
         }
@@ -615,18 +739,48 @@ fn diagnose(f: &Facts) -> Vec<Diag> {
         if found.is_empty() {
             d(id, "ok", &format!("{name}: не найден"), "")
         } else {
-            d(id, "bad", &format!("Найден {name}"), &format!("{} Службы: {}.", how, found.join(", ")))
+            d(
+                id,
+                "bad",
+                &format!("Найден {name}"),
+                &format!("{} Службы: {}.", how, found.join(", ")),
+            )
         }
     };
     v.push(if f.adguard {
-        d("adguard", "bad", "Найден процесс Adguard", "Adguard может мешать Discord. Закройте его или отключите фильтрацию HTTPS.")
+        d(
+            "adguard",
+            "bad",
+            "Найден процесс Adguard",
+            "Adguard может мешать Discord. Закройте его или отключите фильтрацию HTTPS.",
+        )
     } else {
         d("adguard", "ok", "Adguard: не найден", "")
     });
-    v.push(conflict("killer", &f.killer, "Killer Network", "Службы Killer конфликтуют с запретом. Отключите их в services.msc."));
-    v.push(conflict("intel", &f.intel, "Intel Connectivity Network Service", "Эта служба конфликтует с запретом. Отключите её в services.msc."));
-    v.push(conflict("checkpoint", &f.checkpoint, "Check Point", "Check Point конфликтует с запретом. Попробуйте удалить его."));
-    v.push(conflict("smartbyte", &f.smartbyte, "SmartByte", "SmartByte конфликтует с запретом. Удалите его или отключите в services.msc."));
+    v.push(conflict(
+        "killer",
+        &f.killer,
+        "Killer Network",
+        "Службы Killer конфликтуют с запретом. Отключите их в services.msc.",
+    ));
+    v.push(conflict(
+        "intel",
+        &f.intel,
+        "Intel Connectivity Network Service",
+        "Эта служба конфликтует с запретом. Отключите её в services.msc.",
+    ));
+    v.push(conflict(
+        "checkpoint",
+        &f.checkpoint,
+        "Check Point",
+        "Check Point конфликтует с запретом. Попробуйте удалить его.",
+    ));
+    v.push(conflict(
+        "smartbyte",
+        &f.smartbyte,
+        "SmartByte",
+        "SmartByte конфликтует с запретом. Удалите его или отключите в services.msc.",
+    ));
     if f.vpn.is_empty() {
         v.push(d("vpn", "ok", "VPN-службы не работают", ""));
     } else {
@@ -637,13 +791,23 @@ fn diagnose(f: &Facts) -> Vec<Diag> {
         Some(false) => v.push(d("doh", "warn", "Защищённый DNS не настроен", "YouTube и Discord могут не открываться с DNS провайдера. На вкладке DNS выберите сервер и включите DoH (нужна Windows 11) или настройте защищённый DNS в браузере.")),
         None => {}
     }
-    if f.path.chars().any(|c| ('а'..='я').contains(&c.to_ascii_lowercase()) || ('А'..='Я').contains(&c) || c == 'ё' || c == 'Ё') {
+    if f.path.chars().any(|c| {
+        ('а'..='я').contains(&c.to_ascii_lowercase())
+            || ('А'..='Я').contains(&c)
+            || c == 'ё'
+            || c == 'Ё'
+    }) {
         v.push(d("cyr", "warn", "В пути до Бунта есть кириллица", &format!("{}. Если обход не работает, переустановите Бунт в папку без русских букв, например C:\\Bunt.", f.path)));
     } else {
         v.push(d("cyr", "ok", "В пути до Бунта нет кириллицы", ""));
     }
     if f.path.to_lowercase().contains("onedrive") {
-        v.push(d("onedrive", "warn", "Бунт лежит в папке OneDrive", "OneDrive может блокировать файлы запрета. Перенесите Бунт в папку вне OneDrive."));
+        v.push(d(
+            "onedrive",
+            "warn",
+            "Бунт лежит в папке OneDrive",
+            "OneDrive может блокировать файлы запрета. Перенесите Бунт в папку вне OneDrive.",
+        ));
     }
     if f.windivert_sys {
         v.push(d("windivert", "ok", "Драйвер WinDivert на месте", ""));
@@ -653,7 +817,20 @@ fn diagnose(f: &Facts) -> Vec<Diag> {
     if f.hosts_youtube.is_empty() {
         v.push(d("hosts_yt", "ok", "В hosts нет записей про YouTube", ""));
     } else {
-        v.push(d("hosts_yt", "warn", "В hosts есть записи про YouTube", &format!("Они могут сломать открытие сайта: {}. Удалите их из файла hosts.", f.hosts_youtube.iter().take(3).cloned().collect::<Vec<_>>().join("; "))));
+        v.push(d(
+            "hosts_yt",
+            "warn",
+            "В hosts есть записи про YouTube",
+            &format!(
+                "Они могут сломать открытие сайта: {}. Удалите их из файла hosts.",
+                f.hosts_youtube
+                    .iter()
+                    .take(3)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+        ));
     }
     if f.foreign_winws.is_empty() && !f.foreign_service {
         v.push(d("foreign", "ok", "Чужого запрета не найдено", ""));
@@ -662,13 +839,34 @@ fn diagnose(f: &Facts) -> Vec<Diag> {
         if f.foreign_service {
             what.push("служба zapret".into());
         }
-        v.push(d("foreign", "bad", "Работает запрет не из Бунта", &format!("{}. Бунт может остановить его при запуске.", what.join(", "))));
+        v.push(d(
+            "foreign",
+            "bad",
+            "Работает запрет не из Бунта",
+            &format!(
+                "{}. Бунт может остановить его при запуске.",
+                what.join(", ")
+            ),
+        ));
     }
     if f.windivert_foreign {
-        v.push(d("windivert_foreign", "bad", "Драйвер WinDivert запущен из другой папки", "Остатки другого запрета мешают запуску. Бунт уберёт их при остановке чужого запрета."));
+        v.push(d(
+            "windivert_foreign",
+            "bad",
+            "Драйвер WinDivert запущен из другой папки",
+            "Остатки другого запрета мешают запуску. Бунт уберёт их при остановке чужого запрета.",
+        ));
     }
     if !f.other_bypass.is_empty() {
-        v.push(d("other", "warn", "Работают другие обходы блокировок", &format!("{}. Они мешают друг другу, оставьте один.", f.other_bypass.join(", "))));
+        v.push(d(
+            "other",
+            "warn",
+            "Работают другие обходы блокировок",
+            &format!(
+                "{}. Они мешают друг другу, оставьте один.",
+                f.other_bypass.join(", ")
+            ),
+        ));
     }
     v
 }
@@ -680,12 +878,21 @@ pub async fn zapret_diagnose() -> Result<Vec<Diag>, String> {
         parse_facts(&out, &mut f);
     }
     let dir = active_dir().ok();
-    f.path = dir.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-    f.windivert_sys = dir.as_ref().map(|p| p.join("bin").join("WinDivert64.sys").is_file()).unwrap_or(true);
+    f.path = dir
+        .as_ref()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    f.windivert_sys = dir
+        .as_ref()
+        .map(|p| p.join("bin").join("WinDivert64.sys").is_file())
+        .unwrap_or(true);
     f.hosts_youtube = youtube_lines(&fs::read_to_string(hosts_path()).unwrap_or_default());
     f.foreign_winws = zapret::foreign_winws();
     f.foreign_service = zapret::foreign_service();
-    f.windivert_foreign = zapret::service_exists("WinDivert") && zapret::service_binary("WinDivert").map(|p| !zapret::is_ours(&p)).unwrap_or(false);
+    f.windivert_foreign = zapret::service_exists("WinDivert")
+        && zapret::service_binary("WinDivert")
+            .map(|p| !zapret::is_ours(&p))
+            .unwrap_or(false);
     for name in ["goodbyedpi", "ciadpi", "byedpi", "spoofdpi"] {
         if !zapret::list_procs(name).is_empty() {
             f.other_bypass.push(format!("{name}.exe"));
@@ -723,7 +930,11 @@ const DISCORDS: [(&str, &str, &str); 4] = [
     ("Discord", "Discord.exe", "discord"),
     ("Discord PTB", "DiscordPTB.exe", "discordptb"),
     ("Discord Canary", "DiscordCanary.exe", "discordcanary"),
-    ("Discord Development", "DiscordDevelopment.exe", "discorddevelopment"),
+    (
+        "Discord Development",
+        "DiscordDevelopment.exe",
+        "discorddevelopment",
+    ),
 ];
 
 /// Закрывает Discord и чистит его кэш (Cache, Code Cache, GPUCache). Возвращает названия очищенных версий.
@@ -738,7 +949,10 @@ pub async fn zapret_clear_discord_cache() -> Result<Vec<String>, String> {
         }
         #[cfg(windows)]
         {
-            let _ = Command::new("taskkill").args(["/IM", process, "/F"]).creation_flags(CREATE_NO_WINDOW).output();
+            let _ = Command::new("taskkill")
+                .args(["/IM", process, "/F"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
         }
         #[cfg(not(windows))]
         let _ = process;
@@ -746,7 +960,9 @@ pub async fn zapret_clear_discord_cache() -> Result<Vec<String>, String> {
         for sub in ["Cache", "Code Cache", "GPUCache"] {
             let p = base.join(sub);
             if p.is_dir() {
-                fs::remove_dir_all(&p).map_err(|e| format!("Не удалось очистить {name}: {e}. Закройте Discord и повторите."))?;
+                fs::remove_dir_all(&p).map_err(|e| {
+                    format!("Не удалось очистить {name}: {e}. Закройте Discord и повторите.")
+                })?;
             }
         }
         done.push(name.to_string());
@@ -767,19 +983,40 @@ fn normalize_host(s: &str) -> Option<String> {
             h = r.to_string();
         }
     }
-    let h = h.split(['/', '?', '#']).next().unwrap_or("").trim_end_matches('.').to_string();
+    let h = h
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('.')
+        .to_string();
     let labels: Vec<&str> = h.split('.').collect();
     let ok = h.len() <= 253
         && labels.len() >= 2
-        && labels.iter().all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
-    if ok { Some(h) } else { None }
+        && labels.iter().all(|l| {
+            !l.is_empty()
+                && l.len() <= 63
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        });
+    if ok {
+        Some(h)
+    } else {
+        None
+    }
 }
 
 pub(crate) fn custom_targets() -> Vec<String> {
     root_file("zapret-targets.json")
         .map(|p| read_json(&p))
         .ok()
-        .and_then(|v| v.get("hosts").and_then(|h| h.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()))
+        .and_then(|v| {
+            v.get("hosts").and_then(|h| h.as_array()).map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect()
+            })
+        })
         .unwrap_or_default()
 }
 
@@ -795,7 +1032,12 @@ pub async fn zapret_targets_set(hosts: Vec<String>) -> Result<Vec<String>, Strin
         if h.trim().is_empty() {
             continue;
         }
-        let n = normalize_host(&h).ok_or_else(|| format!("«{}» не похоже на адрес сайта", h.trim().chars().take(60).collect::<String>()))?;
+        let n = normalize_host(&h).ok_or_else(|| {
+            format!(
+                "«{}» не похоже на адрес сайта",
+                h.trim().chars().take(60).collect::<String>()
+            )
+        })?;
         if !out.contains(&n) {
             out.push(n);
         }
@@ -803,7 +1045,11 @@ pub async fn zapret_targets_set(hosts: Vec<String>) -> Result<Vec<String>, Strin
     if out.len() > 20 {
         return Err("Можно добавить не больше 20 сайтов".into());
     }
-    fs::write(root_file("zapret-targets.json")?, serde_json::json!({ "hosts": out }).to_string()).map_err(|e| e.to_string())?;
+    crate::atomic_file::write_json(
+        &root_file("zapret-targets.json")?,
+        &serde_json::json!({ "hosts": out }),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(out)
 }
 
@@ -841,7 +1087,9 @@ pub struct ServiceStatus {
 }
 
 fn service_running() -> bool {
-    zapret::sc(&["query", "zapret"]).map(|s| s.contains("RUNNING")).unwrap_or(false)
+    zapret::sc(&["query", "zapret"])
+        .map(|s| s.contains("RUNNING"))
+        .unwrap_or(false)
 }
 
 #[tauri::command]
@@ -868,38 +1116,78 @@ pub async fn zapret_service_install(
     game_tcp: Option<String>,
     game_udp: Option<String>,
 ) -> Result<ServiceStatus, String> {
-    if strategy.contains(['/', '\\']) || strategy.contains("..") || !strategy.starts_with("general") {
+    if strategy.contains(['/', '\\']) || strategy.contains("..") || !strategy.starts_with("general")
+    {
         return Err("Неверное имя стратегии".into());
     }
     if !crate::settings::is_admin_sync() {
         return Err(NEED_ADMIN.into());
     }
+    let _operation_guard = state.operation_guard().await;
     if zapret::foreign_service() || !zapret::foreign_winws().is_empty() {
-        return Err("Запрет уже запущен не из Бунта. Остановите его, и службу можно будет поставить.".into());
+        return Err(
+            "Запрет уже запущен не из Бунта. Остановите его, и службу можно будет поставить."
+                .into(),
+        );
     }
     if zapret::our_service() {
-        state.remove_ours();
+        state.remove_ours_locked();
     } else {
-        state.stop();
+        state.stop_locked();
     }
     let dir = active_dir()?;
-    let bat = fs::read_to_string(dir.join(format!("{strategy}.bat"))).map_err(|_| format!("Не найден файл стратегии {strategy}.bat"))?;
+    let bat = fs::read_to_string(dir.join(format!("{strategy}.bat")))
+        .map_err(|_| format!("Не найден файл стратегии {strategy}.bat"))?;
     zapret::prepare_lists(&dir, &ipset)?;
     apply_saved_fakes(&dir);
     let ports = zapret::Ports::new(game_tcp, game_udp);
     let (tcp, udp) = zapret::game_ports(&game, &ports);
-    let parsed = zapret::parse_strategy(&dir, &bat, &tcp, &udp, &zapret::game_filter_value(&game, &ports))?;
-    let path = bin_path(&dir.join("bin").join(&parsed.exe).display().to_string(), &parsed.args);
+    let parsed = zapret::parse_strategy(
+        &dir,
+        &bat,
+        &tcp,
+        &udp,
+        &zapret::game_filter_value(&game, &ports),
+    )?;
+    let path = bin_path(
+        &dir.join("bin").join(&parsed.exe).display().to_string(),
+        &parsed.args,
+    );
 
-    let created = zapret::sc(&["create", "zapret", "binPath=", &path, "DisplayName=", "zapret", "start=", "auto"]);
+    let created = zapret::sc(&[
+        "create",
+        "zapret",
+        "binPath=",
+        &path,
+        "DisplayName=",
+        "zapret",
+        "start=",
+        "auto",
+    ]);
     if created.is_none() {
-        return Err("Не удалось создать службу. Проверьте, что Бунт запущен от администратора.".into());
+        return Err(
+            "Не удалось создать службу. Проверьте, что Бунт запущен от администратора.".into(),
+        );
     }
-    let _ = zapret::sc(&["description", "zapret", "Zapret DPI bypass, поставлено Бунтом"]);
+    let _ = zapret::sc(&[
+        "description",
+        "zapret",
+        "Zapret DPI bypass, поставлено Бунтом",
+    ]);
     #[cfg(windows)]
     {
         let _ = Command::new("reg")
-            .args(["add", "HKLM\\System\\CurrentControlSet\\Services\\zapret", "/v", "zapret-discord-youtube", "/t", "REG_SZ", "/d", &strategy, "/f"])
+            .args([
+                "add",
+                "HKLM\\System\\CurrentControlSet\\Services\\zapret",
+                "/v",
+                "zapret-discord-youtube",
+                "/t",
+                "REG_SZ",
+                "/d",
+                &strategy,
+                "/f",
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
     }
@@ -916,14 +1204,19 @@ pub async fn zapret_service_install(
 
 /// Удаляет службу zapret, остановив её и драйвер WinDivert из папки Бунта.
 #[tauri::command]
-pub async fn zapret_service_remove(state: tauri::State<'_, Zapret>) -> Result<ServiceStatus, String> {
+pub async fn zapret_service_remove(
+    state: tauri::State<'_, Zapret>,
+) -> Result<ServiceStatus, String> {
     if !crate::settings::is_admin_sync() {
         return Err(NEED_ADMIN.into());
     }
     if zapret::foreign_service() {
-        return Err("Эту службу поставили не из Бунта. Используйте «Остановить чужой запрет».".into());
+        return Err(
+            "Эту службу поставили не из Бунта. Используйте «Остановить чужой запрет».".into(),
+        );
     }
-    state.remove_ours();
+    let _operation_guard = state.operation_guard().await;
+    state.remove_ours_locked();
     zapret_service_status().await
 }
 
@@ -936,18 +1229,36 @@ mod tests {
         for ok in ["1.2.3.4", "10.0.0.0/8", "2001:db8::/32", "::1"] {
             assert!(valid_ip_line(ok), "{ok}");
         }
-        for bad in ["", "1.2.3", "1.2.3.4/33", "example.com", "1.2.3.4/x", "2001:db8::/129"] {
+        for bad in [
+            "",
+            "1.2.3",
+            "1.2.3.4/33",
+            "example.com",
+            "1.2.3.4/x",
+            "2001:db8::/129",
+        ] {
             assert!(!valid_ip_line(bad), "{bad}");
         }
     }
 
     #[test]
     fn normalizes_lists() {
-        assert_eq!(normalize_list("general", "").unwrap(), format!("{PLACEHOLDER_DOMAIN}\n"));
-        assert_eq!(normalize_list("ipsetEx", "# x\n").unwrap(), format!("# x\n{PLACEHOLDER_IP}\n"));
-        assert_eq!(normalize_list("general", "\u{feff}a.com  \n\nb.org\n\n\n").unwrap(), "a.com\n\nb.org\n");
+        assert_eq!(
+            normalize_list("general", "").unwrap(),
+            format!("{PLACEHOLDER_DOMAIN}\n")
+        );
+        assert_eq!(
+            normalize_list("ipsetEx", "# x\n").unwrap(),
+            format!("# x\n{PLACEHOLDER_IP}\n")
+        );
+        assert_eq!(
+            normalize_list("general", "\u{feff}a.com  \n\nb.org\n\n\n").unwrap(),
+            "a.com\n\nb.org\n"
+        );
         assert!(normalize_list("general", "bad domain").is_err());
-        assert!(normalize_list("ipset", "1.2.3.4\nnot-an-ip").unwrap_err().contains("Строка 2"));
+        assert!(normalize_list("ipset", "1.2.3.4\nnot-an-ip")
+            .unwrap_err()
+            .contains("Строка 2"));
         // пустой список loaded допустим: это режим «ничего не обрабатывать»
         assert_eq!(normalize_list("ipset", "").unwrap(), "\n");
     }
@@ -961,8 +1272,12 @@ mod tests {
 
     #[test]
     fn hosts_parse_and_block() {
-        let e = parse_hosts("# c\n1.2.3.4 a.example.com b.example.com\n\n::1  v6.example.com\n").unwrap();
-        assert_eq!(e, vec!["1.2.3.4 a.example.com b.example.com", "::1 v6.example.com"]);
+        let e = parse_hosts("# c\n1.2.3.4 a.example.com b.example.com\n\n::1  v6.example.com\n")
+            .unwrap();
+        assert_eq!(
+            e,
+            vec!["1.2.3.4 a.example.com b.example.com", "::1 v6.example.com"]
+        );
         assert!(parse_hosts("1.2.3.4").is_err());
         assert!(parse_hosts("evil.com 1.2.3.4").is_err());
         assert!(parse_hosts("1.2.3.4 a.com; rm -rf").is_err());
@@ -987,17 +1302,39 @@ mod tests {
     #[test]
     fn service_command_line() {
         assert_eq!(quote_arg("--wf-tcp=80,443"), "--wf-tcp=80,443");
-        assert_eq!(quote_arg("--hostlist=C:\\P F\\lists\\a.txt"), "--hostlist=\"C:\\P F\\lists\\a.txt\"");
+        assert_eq!(
+            quote_arg("--hostlist=C:\\P F\\lists\\a.txt"),
+            "--hostlist=\"C:\\P F\\lists\\a.txt\""
+        );
         assert_eq!(quote_arg("a b"), "\"a b\"");
-        let s = bin_path("C:\\P F\\bin\\winws.exe", &["--new".into(), "--ipset=C:\\P F\\x.txt".into()]);
-        assert_eq!(s, "\"C:\\P F\\bin\\winws.exe\" --new --ipset=\"C:\\P F\\x.txt\"");
+        let s = bin_path(
+            "C:\\P F\\bin\\winws.exe",
+            &["--new".into(), "--ipset=C:\\P F\\x.txt".into()],
+        );
+        assert_eq!(
+            s,
+            "\"C:\\P F\\bin\\winws.exe\" --new --ipset=\"C:\\P F\\x.txt\""
+        );
     }
 
     #[test]
     fn hosts_for_custom_targets() {
-        assert_eq!(normalize_host("https://Example.com/path?q=1").as_deref(), Some("example.com"));
-        assert_eq!(normalize_host(" rutracker.org. ").as_deref(), Some("rutracker.org"));
-        for bad in ["", "localhost", "a b.com", "-a.com", "a..com", "exa$mple.com"] {
+        assert_eq!(
+            normalize_host("https://Example.com/path?q=1").as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(
+            normalize_host(" rutracker.org. ").as_deref(),
+            Some("rutracker.org")
+        );
+        for bad in [
+            "",
+            "localhost",
+            "a b.com",
+            "-a.com",
+            "a..com",
+            "exa$mple.com",
+        ] {
             assert!(normalize_host(bad).is_none(), "{bad}");
         }
     }
@@ -1014,7 +1351,10 @@ mod tests {
         assert_eq!(level("bfe"), Some("ok"));
         assert_eq!(level("proxy"), Some("warn"));
         assert_eq!(level("tcpts"), Some("warn"));
-        assert_eq!(r.iter().find(|x| x.id == "tcpts").unwrap().fix, Some("tcpts"));
+        assert_eq!(
+            r.iter().find(|x| x.id == "tcpts").unwrap().fix,
+            Some("tcpts")
+        );
         assert_eq!(level("adguard"), Some("bad"));
         assert_eq!(level("killer"), Some("bad"));
         assert_eq!(level("intel"), Some("ok"));
@@ -1025,7 +1365,14 @@ mod tests {
         assert_eq!(level("hosts_yt"), Some("warn"));
         assert_eq!(level("foreign"), Some("ok"));
 
-        let clean = Facts { bfe: Some(true), tcp_timestamps: Some(true), doh: Some(true), path: "C:\\Bunt".into(), windivert_sys: true, ..Default::default() };
+        let clean = Facts {
+            bfe: Some(true),
+            tcp_timestamps: Some(true),
+            doh: Some(true),
+            path: "C:\\Bunt".into(),
+            windivert_sys: true,
+            ..Default::default()
+        };
         assert!(diagnose(&clean).iter().all(|x| x.level == "ok"));
     }
 }

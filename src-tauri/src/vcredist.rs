@@ -35,7 +35,10 @@ pub(crate) fn parse_version(s: &str) -> Option<(u32, u32, u32)> {
 
 /// Нужно ли ставить пакет: его нет или установленный старее того, что лежит в установщике.
 pub(crate) fn needs_install(installed: Option<&str>, bundled: Option<&str>) -> bool {
-    match (installed.and_then(parse_version), bundled.and_then(parse_version)) {
+    match (
+        installed.and_then(parse_version),
+        bundled.and_then(parse_version),
+    ) {
         (None, _) => true,
         // версию в установщике прочитать не удалось, а пакет в системе есть: не трогаем
         (Some(_), None) => false,
@@ -48,7 +51,10 @@ fn installed_version() -> Option<String> {
     #[cfg(windows)]
     {
         let out = Command::new("reg")
-            .args(["query", r"HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"])
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64",
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .ok()?;
@@ -64,7 +70,11 @@ fn installed_version() -> Option<String> {
                 version = Some(parts[2].to_string());
             }
         }
-        if installed { version } else { None }
+        if installed {
+            version
+        } else {
+            None
+        }
     }
     #[cfg(not(windows))]
     None
@@ -73,12 +83,20 @@ fn installed_version() -> Option<String> {
 /// Версия пакета, который лежит в установщике.
 fn file_version(path: &Path) -> Option<String> {
     let p = path.display().to_string().replace('\'', "''");
-    crate::fptn::ps(&format!("(Get-Item -LiteralPath '{p}').VersionInfo.ProductVersion")).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    crate::fptn::ps(&format!(
+        "(Get-Item -LiteralPath '{p}').VersionInfo.ProductVersion"
+    ))
+    .map(|s| s.trim().to_string())
+    .filter(|s| !s.is_empty())
 }
 
 #[cfg(windows)]
 fn vc_pids() -> Vec<u32> {
-    let Ok(o) = Command::new("tasklist").args(["/FI", "IMAGENAME eq vc_redist*", "/FO", "CSV", "/NH"]).creation_flags(CREATE_NO_WINDOW).output() else {
+    let Ok(o) = Command::new("tasklist")
+        .args(["/FI", "IMAGENAME eq vc_redist*", "/FO", "CSV", "/NH"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    else {
         return Vec::new();
     };
     String::from_utf8_lossy(&o.stdout)
@@ -90,7 +108,10 @@ fn vc_pids() -> Vec<u32> {
 
 #[cfg(windows)]
 fn kill_vc() {
-    let _ = Command::new("taskkill").args(["/IM", "vc_redist*", "/T", "/F"]).creation_flags(CREATE_NO_WINDOW).output();
+    let _ = Command::new("taskkill")
+        .args(["/IM", "vc_redist*", "/T", "/F"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
 }
 
 /// Следит за окном vc_redist, пока выполняется установка FPTN.
@@ -110,19 +131,28 @@ pub(crate) fn watch(staging: PathBuf) -> Watch {
                 if !handled && !vc_pids().is_empty() {
                     handled = true;
                     // путь запускающего процесса берём до закрытия окна, копию кладём к себе: временную папку установщик сотрёт
-                    let src = crate::zapret::list_procs("vc_redist*").into_iter().map(|(_, p)| p).find(|p| !p.is_empty());
+                    let src = crate::zapret::list_procs("vc_redist*")
+                        .into_iter()
+                        .map(|(_, p)| p)
+                        .find(|p| !p.is_empty());
                     let copy = src.as_ref().and_then(|p| {
                         let dst = staging.join("vc_redist.exe");
                         std::fs::copy(p, &dst).ok().map(|_| dst)
                     });
                     kill_vc();
                     let need = match &copy {
-                        Some(c) => needs_install(installed_version().as_deref(), file_version(c).as_deref()),
+                        Some(c) => needs_install(
+                            installed_version().as_deref(),
+                            file_version(c).as_deref(),
+                        ),
                         None => installed_version().is_none(),
                     };
                     if need {
                         if let Some(c) = copy {
-                            let _ = Command::new(&c).args(["/install", "/quiet", "/norestart"]).creation_flags(CREATE_NO_WINDOW).status();
+                            let _ = Command::new(&c)
+                                .args(["/install", "/quiet", "/norestart"])
+                                .creation_flags(CREATE_NO_WINDOW)
+                                .status();
                         }
                     }
                 }
@@ -134,7 +164,10 @@ pub(crate) fn watch(staging: PathBuf) -> Watch {
             let _ = (&flag, &staging);
         }
     });
-    Watch { stop, handle: Some(handle) }
+    Watch {
+        stop,
+        handle: Some(handle),
+    }
 }
 
 impl Watch {
@@ -161,9 +194,18 @@ mod tests {
     #[test]
     fn decides_install() {
         assert!(needs_install(None, Some("14.44.35211.0")));
-        assert!(needs_install(Some("v14.29.30133.00"), Some("14.44.35211.0")));
-        assert!(!needs_install(Some("v14.44.35211.00"), Some("14.44.35211.0")));
-        assert!(!needs_install(Some("v14.50.36000.00"), Some("14.44.35211.0")));
+        assert!(needs_install(
+            Some("v14.29.30133.00"),
+            Some("14.44.35211.0")
+        ));
+        assert!(!needs_install(
+            Some("v14.44.35211.00"),
+            Some("14.44.35211.0")
+        ));
+        assert!(!needs_install(
+            Some("v14.50.36000.00"),
+            Some("14.44.35211.0")
+        ));
         assert!(!needs_install(Some("v14.38.33135.00"), None));
     }
 }

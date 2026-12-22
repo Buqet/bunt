@@ -16,14 +16,22 @@ extern "system" {
 #[cfg(windows)]
 #[link(name = "gdi32")]
 extern "system" {
-    fn CreateRoundRectRgn(left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) -> isize;
+    fn CreateRoundRectRgn(
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+        width: i32,
+        height: i32,
+    ) -> isize;
 }
 
 #[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
     fn SetWindowRgn(hwnd: isize, region: isize, redraw: i32) -> i32;
-    fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, cx: i32, cy: i32, flags: u32)
+        -> i32;
     fn RedrawWindow(hwnd: isize, rect: *const std::ffi::c_void, region: isize, flags: u32) -> i32;
 }
 
@@ -39,7 +47,14 @@ pub fn apply(hwnd: isize, width: u32, height: u32, scale: f64, rounded: bool) {
         // Windows 10: DWM отвечает ошибкой, режем окно по контуру сами
         let diameter = (RADIUS * 2.0 * scale).round() as i32;
         unsafe {
-            let region = CreateRoundRectRgn(0, 0, width as i32 + 1, height as i32 + 1, diameter, diameter);
+            let region = CreateRoundRectRgn(
+                0,
+                0,
+                width as i32 + 1,
+                height as i32 + 1,
+                diameter,
+                diameter,
+            );
             if region != 0 {
                 // После успешного вызова регионом владеет система, удалять его не нужно
                 SetWindowRgn(hwnd, region, 1);

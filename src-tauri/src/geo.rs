@@ -101,9 +101,16 @@ fn emoji_code(s: &str) -> Option<String> {
 
 /// Название без флагов-эмодзи: на Windows они выглядят как две буквы.
 pub(crate) fn label(name: &str) -> String {
-    let s: String = name.chars().filter(|c| !(0x1F1E6..=0x1F1FF).contains(&(*c as u32))).collect();
+    let s: String = name
+        .chars()
+        .filter(|c| !(0x1F1E6..=0x1F1FF).contains(&(*c as u32)))
+        .collect();
     let s = s.trim_matches(|c: char| c.is_whitespace() || c == '-' || c == '_' || c == '|');
-    if s.is_empty() { name.trim().to_string() } else { s.to_string() }
+    if s.is_empty() {
+        name.trim().to_string()
+    } else {
+        s.to_string()
+    }
 }
 
 /// Код страны сервера или пустая строка. `hint`: поле страны из токена, если оно там есть.
@@ -116,7 +123,10 @@ pub(crate) fn code_for(name: &str, hint: &str) -> String {
         return c;
     }
     let l = label(name).to_lowercase();
-    let words: Vec<&str> = l.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let words: Vec<&str> = l
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
     for (code, names) in COUNTRIES {
         for n in names.split('|') {
             if l == n {
@@ -130,7 +140,10 @@ pub(crate) fn code_for(name: &str, hint: &str) -> String {
             if n.len() < 4 {
                 continue;
             }
-            let nw: Vec<&str> = n.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+            let nw: Vec<&str> = n
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .collect();
             if !nw.is_empty() && words.windows(nw.len()).any(|w| w == nw.as_slice()) {
                 return code.to_string();
             }

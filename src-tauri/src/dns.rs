@@ -33,13 +33,62 @@ pub(crate) struct Preset {
 }
 
 pub(crate) const PRESETS: &[Preset] = &[
-    Preset { id: "cloudflare", name: "Cloudflare", desc: "Быстрый и приватный", v4: ["1.1.1.1", "1.0.0.1"], v6: ["2606:4700:4700::1111", "2606:4700:4700::1001"], doh: Some("https://cloudflare-dns.com/dns-query") },
-    Preset { id: "google", name: "Google", desc: "Привычный и стабильный", v4: ["8.8.8.8", "8.8.4.4"], v6: ["2001:4860:4860::8888", "2001:4860:4860::8844"], doh: Some("https://dns.google/dns-query") },
-    Preset { id: "quad9", name: "Quad9", desc: "Блокирует вредоносные сайты", v4: ["9.9.9.9", "149.112.112.112"], v6: ["2620:fe::fe", "2620:fe::9"], doh: Some("https://dns.quad9.net/dns-query") },
-    Preset { id: "adguard", name: "AdGuard", desc: "Без рекламы и трекеров", v4: ["94.140.14.14", "94.140.15.15"], v6: ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"], doh: Some("https://dns.adguard-dns.com/dns-query") },
-    Preset { id: "yandex", name: "Яндекс DNS", desc: "Быстрый в России", v4: ["77.88.8.8", "77.88.8.1"], v6: ["2a02:6b8::feed:0ff", "2a02:6b8:0:1::feed:0ff"], doh: None },
-    Preset { id: "opendns", name: "OpenDNS", desc: "Cisco, с фильтрацией опасных сайтов", v4: ["208.67.222.222", "208.67.220.220"], v6: ["2620:119:35::35", "2620:119:53::53"], doh: Some("https://doh.opendns.com/dns-query") },
-    Preset { id: "comss", name: "Comss.one", desc: "Помогает открывать заблокированные сайты", v4: ["83.220.169.155", "212.109.195.93"], v6: ["", ""], doh: Some("https://dns.comss.one/dns-query") },
+    Preset {
+        id: "cloudflare",
+        name: "Cloudflare",
+        desc: "Быстрый и приватный",
+        v4: ["1.1.1.1", "1.0.0.1"],
+        v6: ["2606:4700:4700::1111", "2606:4700:4700::1001"],
+        doh: Some("https://cloudflare-dns.com/dns-query"),
+    },
+    Preset {
+        id: "google",
+        name: "Google",
+        desc: "Привычный и стабильный",
+        v4: ["8.8.8.8", "8.8.4.4"],
+        v6: ["2001:4860:4860::8888", "2001:4860:4860::8844"],
+        doh: Some("https://dns.google/dns-query"),
+    },
+    Preset {
+        id: "quad9",
+        name: "Quad9",
+        desc: "Блокирует вредоносные сайты",
+        v4: ["9.9.9.9", "149.112.112.112"],
+        v6: ["2620:fe::fe", "2620:fe::9"],
+        doh: Some("https://dns.quad9.net/dns-query"),
+    },
+    Preset {
+        id: "adguard",
+        name: "AdGuard",
+        desc: "Без рекламы и трекеров",
+        v4: ["94.140.14.14", "94.140.15.15"],
+        v6: ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"],
+        doh: Some("https://dns.adguard-dns.com/dns-query"),
+    },
+    Preset {
+        id: "yandex",
+        name: "Яндекс DNS",
+        desc: "Быстрый в России",
+        v4: ["77.88.8.8", "77.88.8.1"],
+        v6: ["2a02:6b8::feed:0ff", "2a02:6b8:0:1::feed:0ff"],
+        doh: None,
+    },
+    Preset {
+        id: "opendns",
+        name: "OpenDNS",
+        desc: "Cisco, с фильтрацией опасных сайтов",
+        v4: ["208.67.222.222", "208.67.220.220"],
+        v6: ["2620:119:35::35", "2620:119:53::53"],
+        doh: Some("https://doh.opendns.com/dns-query"),
+    },
+    Preset {
+        id: "comss",
+        name: "Comss.one",
+        desc: "Помогает открывать заблокированные сайты",
+        v4: ["83.220.169.155", "212.109.195.93"],
+        v6: ["", ""],
+        doh: Some("https://dns.comss.one/dns-query"),
+    },
 ];
 
 fn preset(id: &str) -> Option<&'static Preset> {
@@ -57,7 +106,12 @@ pub(crate) struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { last: String::new(), custom: [String::new(), String::new()], ipv6: true, doh: false }
+        Config {
+            last: String::new(),
+            custom: [String::new(), String::new()],
+            ipv6: true,
+            doh: false,
+        }
     }
 }
 
@@ -127,7 +181,11 @@ fn store_file() -> Result<PathBuf, String> {
 }
 
 fn load() -> Stored {
-    store_file().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    store_file()
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn save(s: &Stored) -> Result<(), String> {
@@ -135,7 +193,8 @@ fn save(s: &Stored) -> Result<(), String> {
     if let Some(d) = p.parent() {
         fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    fs::write(p, serde_json::to_string_pretty(s).map_err(|e| e.to_string())?).map_err(|e| format!("Не удалось сохранить настройки DNS: {e}"))
+    crate::atomic_file::write_json(&p, s)
+        .map_err(|e| format!("Не удалось сохранить настройки DNS: {e}"))
 }
 
 // ───────── проверка адресов ─────────
@@ -144,10 +203,16 @@ fn save(s: &Stored) -> Result<(), String> {
 pub(crate) fn valid_ip(s: &str) -> Option<IpAddr> {
     let ip: IpAddr = s.trim().parse().ok()?;
     let bad = match ip {
-        IpAddr::V4(a) => a.is_unspecified() || a.is_loopback() || a.is_multicast() || a.is_broadcast(),
+        IpAddr::V4(a) => {
+            a.is_unspecified() || a.is_loopback() || a.is_multicast() || a.is_broadcast()
+        }
         IpAddr::V6(a) => a.is_unspecified() || a.is_loopback() || a.is_multicast(),
     };
-    if bad { None } else { Some(ip) }
+    if bad {
+        None
+    } else {
+        Some(ip)
+    }
 }
 
 /// Разбирает введённые вручную адреса. Пустые поля пропускаются, но хотя бы один адрес нужен.
@@ -158,7 +223,8 @@ pub(crate) fn parse_custom(list: &[String]) -> Result<Vec<IpAddr>, String> {
         if t.is_empty() {
             continue;
         }
-        let ip = valid_ip(t).ok_or_else(|| format!("«{t}» не похож на адрес DNS-сервера. Пример: 1.1.1.1"))?;
+        let ip = valid_ip(t)
+            .ok_or_else(|| format!("«{t}» не похож на адрес DNS-сервера. Пример: 1.1.1.1"))?;
         if !out.contains(&ip) {
             out.push(ip);
         }
@@ -188,7 +254,11 @@ fn ps_quote(s: &str) -> String {
 }
 
 fn ps_list(addrs: &[String]) -> String {
-    addrs.iter().map(|a| format!("'{}'", ps_quote(a))).collect::<Vec<_>>().join(",")
+    addrs
+        .iter()
+        .map(|a| format!("'{}'", ps_quote(a)))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// Разбор ответа скрипта состояния: (сборка Windows, адаптеры).
@@ -199,7 +269,8 @@ pub(crate) fn parse_status(text: &str) -> (u32, Vec<Adapter>) {
         build: u32,
         ad: serde_json::Value,
     }
-    let raw: Raw = serde_json::from_str(text.trim().trim_start_matches('\u{feff}')).unwrap_or_default();
+    let raw: Raw =
+        serde_json::from_str(text.trim().trim_start_matches('\u{feff}')).unwrap_or_default();
     let list = match raw.ad {
         serde_json::Value::Array(a) => a,
         serde_json::Value::Object(o) => vec![serde_json::Value::Object(o)],
@@ -207,7 +278,10 @@ pub(crate) fn parse_status(text: &str) -> (u32, Vec<Adapter>) {
     };
     let one = |v: &serde_json::Value, k: &str| -> Vec<String> {
         match v.get(k) {
-            Some(serde_json::Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect(),
+            Some(serde_json::Value::Array(a)) => a
+                .iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .collect(),
             Some(serde_json::Value::String(s)) if !s.is_empty() => vec![s.clone()],
             _ => Vec::new(),
         }
@@ -218,8 +292,16 @@ pub(crate) fn parse_status(text: &str) -> (u32, Vec<Adapter>) {
             let index = v.get("index").and_then(|x| x.as_u64())? as u32;
             Some(Adapter {
                 index,
-                name: v.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                desc: v.get("desc").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                name: v
+                    .get("name")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                desc: v
+                    .get("desc")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 v4: one(v, "v4"),
                 v6: one(v, "v6"),
                 stat: v.get("stat").and_then(|x| x.as_bool()).unwrap_or(false),
@@ -272,19 +354,29 @@ pub(crate) fn detect(ads: &[Adapter]) -> String {
         "custom".into()
     };
     let first = kind(&ads[0]);
-    if ads.iter().all(|a| kind(a) == first) { first } else { "mixed".into() }
+    if ads.iter().all(|a| kind(a) == first) {
+        first
+    } else {
+        "mixed".into()
+    }
 }
 
 fn info(read_sys: bool) -> Info {
     let st = load();
-    let (build, ads) = if read_sys { read_system() } else { (0, Vec::new()) };
+    let (build, ads) = if read_sys {
+        read_system()
+    } else {
+        (0, Vec::new())
+    };
     Info {
         presets: PRESETS.to_vec(),
         active: detect(&ads),
         adapters: ads,
         has_snapshot: st.snapshot.is_some(),
         config: st.config,
-        vpn: crate::fptn::is_running() || crate::wg::is_running() || (crate::vless::is_running() || crate::proxy::is_running()),
+        vpn: crate::fptn::is_running()
+            || crate::wg::is_running()
+            || (crate::vless::is_running() || crate::proxy::is_running()),
         doh_supported: build >= 22000,
     }
 }
@@ -292,7 +384,10 @@ fn info(read_sys: bool) -> Info {
 fn flush() {
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("ipconfig").arg("/flushdns").creation_flags(CREATE_NO_WINDOW).output();
+        let _ = std::process::Command::new("ipconfig")
+            .arg("/flushdns")
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
     }
 }
 
@@ -312,13 +407,20 @@ pub(crate) fn parse_results(text: &str) -> (usize, Vec<String>) {
 
 fn parse_doh_errors(text: &str) -> Vec<String> {
     text.lines()
-        .filter_map(|line| line.trim().strip_prefix("doherr|").map(|rest| rest.replace('|', ": ")))
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("doherr|")
+                .map(|rest| rest.replace('|', ": "))
+        })
         .collect()
 }
 
 fn require_free() -> Result<(), String> {
     crate::fptn::require_admin()?;
-    if crate::fptn::is_running() || crate::wg::is_running() || (crate::vless::is_running() || crate::proxy::is_running()) {
+    if crate::fptn::is_running()
+        || crate::wg::is_running()
+        || (crate::vless::is_running() || crate::proxy::is_running())
+    {
         return Err("Сейчас включён VPN (FPTN, WireGuard или VLESS): он сам управляет DNS. Отключите его, затем меняйте DNS.".into());
     }
     Ok(())
@@ -329,7 +431,14 @@ fn finish(ok: usize, errs: Vec<String>, done: String) -> Result<String, String> 
         return Err(format!("Windows не применила DNS: {}", errs.join("; ")));
     }
     flush();
-    if errs.is_empty() { Ok(done) } else { Ok(format!("{done} Не вышло на части адаптеров: {}", errs.join("; "))) }
+    if errs.is_empty() {
+        Ok(done)
+    } else {
+        Ok(format!(
+            "{done} Не вышло на части адаптеров: {}",
+            errs.join("; ")
+        ))
+    }
 }
 
 // ───────── действия ─────────
@@ -338,23 +447,41 @@ fn apply_blocking(req: ApplyReq) -> Result<Done, String> {
     require_free()?;
     let (build, ads) = read_system();
     if ads.is_empty() {
-        return Err("Не найдено активных сетевых адаптеров. Подключитесь к сети и повторите.".into());
+        return Err(
+            "Не найдено активных сетевых адаптеров. Подключитесь к сети и повторите.".into(),
+        );
     }
-    let targets: Vec<&Adapter> = if req.adapters.is_empty() { ads.iter().collect() } else { ads.iter().filter(|a| req.adapters.contains(&a.index)).collect() };
+    let targets: Vec<&Adapter> = if req.adapters.is_empty() {
+        ads.iter().collect()
+    } else {
+        ads.iter()
+            .filter(|a| req.adapters.contains(&a.index))
+            .collect()
+    };
     if targets.is_empty() {
         return Err("Выбранные адаптеры больше не активны. Обновите список.".into());
     }
-    let (addrs, label, doh_url, doh_ips): (Vec<String>, String, Option<&str>, Vec<String>) = if req.preset == "custom" {
-        let ips = parse_custom(&req.custom)?;
-        let v: Vec<String> = ips.iter().filter(|i| i.is_ipv4() || req.ipv6).map(|i| i.to_string()).collect();
-        if v.is_empty() {
-            return Err("Введите хотя бы один адрес IPv4 или включите IPv6.".into());
-        }
-        (v, "свои адреса".into(), None, Vec::new())
-    } else {
-        let p = preset(&req.preset).ok_or("Неизвестный набор DNS.")?;
-        (preset_addrs(p, req.ipv6), p.name.to_string(), p.doh, p.v4.iter().map(|s| s.to_string()).collect())
-    };
+    let (addrs, label, doh_url, doh_ips): (Vec<String>, String, Option<&str>, Vec<String>) =
+        if req.preset == "custom" {
+            let ips = parse_custom(&req.custom)?;
+            let v: Vec<String> = ips
+                .iter()
+                .filter(|i| i.is_ipv4() || req.ipv6)
+                .map(|i| i.to_string())
+                .collect();
+            if v.is_empty() {
+                return Err("Введите хотя бы один адрес IPv4 или включите IPv6.".into());
+            }
+            (v, "свои адреса".into(), None, Vec::new())
+        } else {
+            let p = preset(&req.preset).ok_or("Неизвестный набор DNS.")?;
+            (
+                preset_addrs(p, req.ipv6),
+                p.name.to_string(),
+                p.doh,
+                p.v4.iter().map(|s| s.to_string()).collect(),
+            )
+        };
     let doh_on = req.doh && build >= 22000 && doh_url.is_some();
 
     let mut st = load();
@@ -403,10 +530,31 @@ fn apply_blocking(req: ApplyReq) -> Result<Done, String> {
             st.config.doh = false;
             save(&st)?;
         }
-        return Err(format!("Не удалось {} DoH: {}", if doh_on { "включить" } else { "выключить" }, doh_errs.join("; ")));
+        return Err(format!(
+            "Не удалось {} DoH: {}",
+            if doh_on {
+                "включить"
+            } else {
+                "выключить"
+            },
+            doh_errs.join("; ")
+        ));
     }
-    let msg = finish(ok, errs, format!("DNS: {label}. Применено к адаптерам: {ok}."))?;
-    Ok(Done { info: info(true), message: if doh_on { format!("{msg} Шифрование DoH включено.") } else if build >= 22000 && doh_url.is_some() { format!("{msg} Шифрование DoH выключено.") } else { msg } })
+    let msg = finish(
+        ok,
+        errs,
+        format!("DNS: {label}. Применено к адаптерам: {ok}."),
+    )?;
+    Ok(Done {
+        info: info(true),
+        message: if doh_on {
+            format!("{msg} Шифрование DoH включено.")
+        } else if build >= 22000 && doh_url.is_some() {
+            format!("{msg} Шифрование DoH выключено.")
+        } else {
+            msg
+        },
+    })
 }
 
 fn reset_blocking(mode: &str) -> Result<Done, String> {
@@ -414,21 +562,26 @@ fn reset_blocking(mode: &str) -> Result<Done, String> {
     let (_, ads) = read_system();
     let mut st = load();
     let mut script = String::from("$ErrorActionPreference='Stop'\n");
-    let label;
-    if mode == "restore" {
-        let snap = st.snapshot.clone().ok_or("Прежних настроек нет: Бунт ещё не менял DNS.")?;
+    let label = if mode == "restore" {
+        let snap = st
+            .snapshot
+            .clone()
+            .ok_or("Прежних настроек нет: Бунт ещё не менял DNS.")?;
         for a in &snap {
             let n = ps_quote(&a.name);
             let set = if a.stat {
                 let mut all = a.v4.clone();
                 all.extend(a.v6.clone());
-                format!("Set-DnsClientServerAddress -InterfaceAlias '{n}' -ServerAddresses @({})", ps_list(&all))
+                format!(
+                    "Set-DnsClientServerAddress -InterfaceAlias '{n}' -ServerAddresses @({})",
+                    ps_list(&all)
+                )
             } else {
                 format!("Set-DnsClientServerAddress -InterfaceAlias '{n}' -ResetServerAddresses")
             };
             script.push_str(&format!("try {{ {set}; 'ok|{}' }} catch {{ ('err|{n}|' + ($_.Exception.Message -replace '[\\r\\n|]+',' ')) }}\n", a.index));
         }
-        label = "возвращены прежние настройки";
+        "возвращены прежние настройки"
     } else {
         if ads.is_empty() {
             return Err("Не найдено активных сетевых адаптеров.".into());
@@ -439,8 +592,8 @@ fn reset_blocking(mode: &str) -> Result<Done, String> {
                 a.index, a.index, a.index
             ));
         }
-        label = "автоматически от роутера";
-    }
+        "автоматически от роутера"
+    };
     let out = crate::fptn::ps(&script).unwrap_or_default();
     let (ok, errs) = parse_results(&out);
     let msg = finish(ok, errs, format!("DNS {label}."))?;
@@ -452,14 +605,30 @@ fn reset_blocking(mode: &str) -> Result<Done, String> {
         st.config.last = String::new();
     }
     save(&st)?;
-    Ok(Done { info: info(true), message: msg })
+    Ok(Done {
+        info: info(true),
+        message: msg,
+    })
 }
 
 // ───────── замер скорости ─────────
 
 /// Пакет запроса A-записи для имени.
 pub(crate) fn build_query(id: u16, name: &str) -> Vec<u8> {
-    let mut p = vec![(id >> 8) as u8, id as u8, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
+    let mut p = vec![
+        (id >> 8) as u8,
+        id as u8,
+        0x01,
+        0x00,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ];
     for label in name.trim_end_matches('.').split('.') {
         let l = label.as_bytes();
         p.push(l.len().min(63) as u8);
@@ -476,7 +645,11 @@ pub(crate) fn is_reply(id: u16, buf: &[u8]) -> bool {
 
 /// Время одного запроса к серверу.
 pub(crate) fn rtt(server: SocketAddr, name: &str, id: u16, timeout: Duration) -> Option<Duration> {
-    let bind = if server.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+    let bind = if server.is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    };
     let sock = UdpSocket::bind(bind).ok()?;
     sock.set_read_timeout(Some(timeout)).ok()?;
     sock.connect(server).ok()?;
@@ -516,7 +689,14 @@ fn ping_blocking() -> Vec<Ping> {
                     let samples: Vec<u32> = NAMES
                         .iter()
                         .enumerate()
-                        .filter_map(|(i, n)| rtt(SocketAddr::new(ip, 53), n, 0x4200 + i as u16, Duration::from_millis(1500)))
+                        .filter_map(|(i, n)| {
+                            rtt(
+                                SocketAddr::new(ip, 53),
+                                n,
+                                0x4200 + i as u16,
+                                Duration::from_millis(1500),
+                            )
+                        })
                         .map(|d| d.as_millis() as u32)
                         .collect();
                     median(samples)
@@ -530,8 +710,12 @@ fn ping_blocking() -> Vec<Ping> {
 
 // ───────── команды ─────────
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -582,7 +766,20 @@ mod tests {
         assert!(valid_ip("1.1.1.1").is_some());
         assert!(valid_ip(" 192.168.1.1 ").is_some());
         assert!(valid_ip("2606:4700:4700::1111").is_some());
-        for bad in ["", "0.0.0.0", "127.0.0.1", "255.255.255.255", "224.0.0.1", "::", "::1", "1.1.1", "1.1.1.1; calc", "a.b.c.d", "1.1.1.1/24", "'x"] {
+        for bad in [
+            "",
+            "0.0.0.0",
+            "127.0.0.1",
+            "255.255.255.255",
+            "224.0.0.1",
+            "::",
+            "::1",
+            "1.1.1",
+            "1.1.1.1; calc",
+            "a.b.c.d",
+            "1.1.1.1/24",
+            "'x",
+        ] {
             assert!(valid_ip(bad).is_none(), "{bad}");
         }
     }
@@ -590,10 +787,17 @@ mod tests {
     #[test]
     fn custom_list() {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(parse_custom(&v(&["1.1.1.1", "", "1.1.1.1", "8.8.8.8"])).unwrap().len(), 2);
+        assert_eq!(
+            parse_custom(&v(&["1.1.1.1", "", "1.1.1.1", "8.8.8.8"]))
+                .unwrap()
+                .len(),
+            2
+        );
         assert!(parse_custom(&v(&["", " "])).is_err());
         assert!(parse_custom(&v(&["1.1.1.1", "evil'; Remove-Item"])).is_err());
-        assert!(parse_custom(&v(&["1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4", "5.5.5.5"])).is_err());
+        assert!(
+            parse_custom(&v(&["1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4", "5.5.5.5"])).is_err()
+        );
     }
 
     #[test]
@@ -619,7 +823,8 @@ mod tests {
         assert_eq!(a[1].v4, vec!["192.168.1.1"]);
         assert!(a[0].stat && !a[1].stat);
         // PowerShell сворачивает одиночный элемент в объект
-        let one = r#"{"build":19045,"ad":{"index":3,"name":"Eth","v4":["8.8.8.8"],"v6":[],"stat":true}}"#;
+        let one =
+            r#"{"build":19045,"ad":{"index":3,"name":"Eth","v4":["8.8.8.8"],"v6":[],"stat":true}}"#;
         assert_eq!(parse_status(one).1.len(), 1);
         assert_eq!(parse_status("\u{feff}{\"build\":1,\"ad\":[]}").1.len(), 0);
         assert_eq!(parse_status("мусор").1.len(), 0);
@@ -627,13 +832,28 @@ mod tests {
 
     #[test]
     fn detection() {
-        let ad = |stat: bool, v4: &[&str]| Adapter { index: 1, name: "e".into(), v4: v4.iter().map(|s| s.to_string()).collect(), stat, ..Default::default() };
+        let ad = |stat: bool, v4: &[&str]| Adapter {
+            index: 1,
+            name: "e".into(),
+            v4: v4.iter().map(|s| s.to_string()).collect(),
+            stat,
+            ..Default::default()
+        };
         assert_eq!(detect(&[]), "");
         assert_eq!(detect(&[ad(false, &["192.168.1.1"])]), "auto");
         assert_eq!(detect(&[ad(true, &["1.0.0.1", "1.1.1.1"])]), "cloudflare");
-        assert_eq!(detect(&[ad(true, &["1.1.1.1", "1.0.0.1"]), ad(true, &["1.1.1.1", "1.0.0.1"])]), "cloudflare");
+        assert_eq!(
+            detect(&[
+                ad(true, &["1.1.1.1", "1.0.0.1"]),
+                ad(true, &["1.1.1.1", "1.0.0.1"])
+            ]),
+            "cloudflare"
+        );
         assert_eq!(detect(&[ad(true, &["10.0.0.1"])]), "custom");
-        assert_eq!(detect(&[ad(true, &["8.8.8.8", "8.8.4.4"]), ad(false, &[])]), "mixed");
+        assert_eq!(
+            detect(&[ad(true, &["8.8.8.8", "8.8.4.4"]), ad(false, &[])]),
+            "mixed"
+        );
     }
 
     #[test]
@@ -655,7 +875,10 @@ mod tests {
     fn query_packet() {
         let q = build_query(0x1234, "www.a.com");
         assert_eq!(&q[..4], &[0x12, 0x34, 0x01, 0x00]);
-        assert_eq!(&q[12..], &[3, b'w', b'w', b'w', 1, b'a', 3, b'c', b'o', b'm', 0, 0, 1, 0, 1]);
+        assert_eq!(
+            &q[12..],
+            &[3, b'w', b'w', b'w', 1, b'a', 3, b'c', b'o', b'm', 0, 0, 1, 0, 1]
+        );
         assert!(!is_reply(0x1234, &q));
         let mut r = q.clone();
         r[2] |= 0x80;
@@ -686,6 +909,12 @@ mod tests {
         assert!(d.is_some());
         // сервера нет: таймаут
         let dead = UdpSocket::bind("127.0.0.1:0").unwrap();
-        assert!(rtt(dead.local_addr().unwrap(), "example.com", 1, Duration::from_millis(150)).is_none());
+        assert!(rtt(
+            dead.local_addr().unwrap(),
+            "example.com",
+            1,
+            Duration::from_millis(150)
+        )
+        .is_none());
     }
 }

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48"
+     fill="none" stroke="currentColor" stroke-width="2.5"
+     stroke-linecap="round" stroke-linejoin="round"
+     role="button" tabindex="0" aria-label="Развернуть список" aria-expanded="false"
+     style="cursor:pointer">
+  <rect width="24" height="24" fill="transparent" stroke="none"/>
+  <path d="M5 15Q8.5 12 12 9Q15.5 12 19 15"/>
+  <script><![CDATA[
+    (() => {
+      const svg = document.currentScript?.parentNode || document.documentElement;
+      const path = svg.querySelector('path');
+      let t = 0, raf;
+
+      const ease = x => {
+        x = Math.min(Math.max(x, 0), 1);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+      };
+
+      function draw() {
+        const mid = 9 + 6 * ease(t / 0.75);
+        const end = 15 - 6 * ease((t - 0.25) / 0.75);
+        const ctrl = (mid + end) / 2 + (mid - (9 + 6 * t)) * 0.35;
+        path.setAttribute('d', `M5 ${end}Q8.5 ${ctrl} 12 ${mid}Q15.5 ${ctrl} 19 ${end}`);
+      }
+
+      function toggle() {
+        const open = svg.getAttribute('aria-expanded') !== 'true';
+        svg.setAttribute('aria-expanded', open);
+        cancelAnimationFrame(raf);
+        let last = performance.now();
+        (function frame(now) {
+          const step = Math.max(now - last, 0) / 420;
+          last = now;
+          t = open ? Math.min(t + step, 1) : Math.max(t - step, 0);
+          draw();
+          if (t !== (open ? 1 : 0)) raf = requestAnimationFrame(frame);
+        })(last);
+      }
+
+      svg.addEventListener('click', toggle);
+      svg.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    })();
+  ]]></script>
+</svg>

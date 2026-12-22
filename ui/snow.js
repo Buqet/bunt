@@ -34,7 +34,7 @@
   var W = 0, H = 0, dpr = 1;
   var flakes = [], puffs = [], pile = new Float32Array(0);
   var puffBudget = 0, pileFill = null, sprite = null;
-  var blockPiles = new WeakMap(), blocks = [];
+  var blockPiles = new WeakMap(), blockPositions = new WeakMap(), blocks = [];
   var enabled = false, running = false, raf = 0, lastT = 0;
   var pos = null, pendX = 0, pendY = 0;
   var polling = !appWindow || !appWindow.onMoved;
@@ -159,6 +159,37 @@
     }
   }
 
+  function shedBlock(element, x, y, dx, dy) {
+    if (!enabled || !element) return;
+    var surface = blockPiles.get(element);
+    if (!surface) return;
+    var total = 0;
+    for (var i = 0; i < surface.length; i++) total += surface[i];
+    if (total < 0.05) return;
+    if (typeof x !== 'number' || typeof y !== 'number') {
+      var rect = element.getBoundingClientRect();
+      x = rect.left + BLOCK_PAD;
+      y = rect.top;
+      dx = dy = 0;
+    }
+    var step = Math.max(1, Math.floor(surface.length / 24));
+    for (i = 0; i < surface.length; i++) {
+      var height = surface[i];
+      if (height > 0.02 && i % step === 0 && puffs.length < MAX_PUFFS) {
+        puffs.push({
+          x: x + i * COL,
+          y: y - height,
+          vx: Math.max(-220, Math.min(220, -((dx || 0) * 2.5))) + (Math.random() - 0.5) * 80,
+          vy: Math.max(-40, Math.min(140, 32 - (dy || 0) * 2)) + Math.random() * 40,
+          r: 1.2 + Math.random() * 1.5,
+          age: 0,
+          life: 0.65 + Math.random() * 0.65
+        });
+      }
+      surface[i] = 0;
+    }
+  }
+
   function findBlocks() {
     blocks = [];
     var view = document.querySelector('.view');
@@ -172,11 +203,14 @@
       var right = rect.right - BLOCK_PAD;
       if (right - left < COL || rect.top < 1 || rect.top > H - 20 || rect.bottom < 0) continue;
       if (viewRect && view.contains(element) && (rect.top < viewRect.top || rect.top > viewRect.bottom)) continue;
-      blocks.push({
-        x: left,
-        y: rect.top,
-        pile: blockPiles.get(element) || createBlockPile(element, right - left)
-      });
+      var blockPile = blockPiles.get(element) || createBlockPile(element, right - left);
+      var previous = blockPositions.get(element);
+      if (previous) {
+        var dx = left - previous.x, dy = rect.top - previous.y;
+        if (Math.hypot(dx, dy) > 0.8) shedBlock(element, previous.x, previous.y, dx, dy);
+      }
+      blockPositions.set(element, { x: left, y: rect.top });
+      blocks.push({ element: element, x: left, y: rect.top, pile: blockPile });
     }
   }
 
@@ -443,6 +477,7 @@
         puffs = [];
         puffBudget = 0;
         blockPiles = new WeakMap();
+        blockPositions = new WeakMap();
         blocks = [];
       }
       start();
@@ -476,7 +511,7 @@
     setEnabled(!enabled);
   });
 
-  window.BuntSnow = { setEnabled: setEnabled, isEnabled: function () { return enabled; } };
+  window.BuntSnow = { setEnabled: setEnabled, isEnabled: function () { return enabled; }, shedBlock: shedBlock };
   setEnabled(snowSeasonActive && !reduceMotion);
   window.setInterval(updateSnowSeason, 1000);
   window.addEventListener('focus', updateSnowSeason);
