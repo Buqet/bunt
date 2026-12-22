@@ -621,16 +621,17 @@ pub(crate) async fn ensure_runtime(app: &AppHandle) -> Result<(), String> {
     fs::create_dir_all(&rt).map_err(|e| format!("Нет прав на запись в {}: {e}", rt.display()))?;
     let result: Result<(), String> = async {
         crate::modules::progress(app, "telegram", 22, 100, "Скачиваем Python");
-        let zip = crate::modules::download_bytes(&embed_url())
+        let runtime_limits = crate::modules::archive_limits("telegram-runtime");
+        let zip = crate::modules::download_bytes(&embed_url(), runtime_limits.max_archive_bytes)
             .await
             .map_err(|e| format!("Python: {e}"))?;
         let zip_path = rt.join("python-embed.zip");
         fs::write(&zip_path, &zip).map_err(|e| e.to_string())?;
-        crate::modules::extract_zip(&zip_path, &rt)?;
+        crate::modules::extract_zip(&zip_path, &rt, runtime_limits)?;
         let _ = fs::remove_file(&zip_path);
         write_pth(None)?;
         crate::modules::progress(app, "telegram", 40, 100, "Скачиваем pip");
-        let gp = crate::modules::download_bytes(GET_PIP)
+        let gp = crate::modules::download_bytes(GET_PIP, 16 * 1024 * 1024)
             .await
             .map_err(|e| format!("pip: {e}"))?;
         let gp_path = rt.join("get-pip.py").display().to_string();
