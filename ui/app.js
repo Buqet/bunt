@@ -49,77 +49,195 @@
   updatesNav.innerHTML = '<svg class="ic update-refresh" viewBox="0 0 24 24" aria-hidden="true"><g class="press"><g class="idle"><g class="turn" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 0 0 6.34 6.34L4 9M4 4v5h5"/><path d="M4 13a8 8 0 0 0 13.66 4.66L20 15M20 20v-5h-5"/></g></g></g></svg>';
   var settingsNav = $('.side-icon-nav [data-go="settings"]');
   $('.side-icon-nav').insertBefore(updatesNav, settingsNav);
+  /* Сворачивание блоков (.panel и .card). Стрелка в заголовке или щелчок по самому заголовку
+     плавно прячут содержимое. Ручное состояние запоминается в памяти и переживает перерисовку
+     блоков, а в режиме «Запоминать» — и перезапуск приложения. */
   var collapseBlockSeq = 0;
   var collapseTargets = new WeakMap();
   var collapseAnimations = new WeakMap();
+  var collapseHeaders = new WeakMap();
+  var collapseMemory = Object.create(null);
+  var collapseStore = (function () {
+    try {
+      var saved = JSON.parse(localStorage.getItem('bunt-ui-collapsed') || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch (_) { return {}; }
+  })();
+  var COLLAPSE_MODES = { expanded: true, collapsed: true, remember: true };
+  var COLLAPSE_MOTIONS = { smooth: 320, fast: 160, off: 0 };
+  var COLLAPSE_PROPS = ['height', 'opacity', 'marginTop', 'marginBottom', 'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth', 'transform'];
+  var COLLAPSE_INTERACTIVE = 'a, button, input, select, textarea, label, summary, [role="button"], [data-act], [data-go], [data-url]';
   function directChildMatching(parent, selector) {
     for (var i = 0; i < parent.children.length; i++) {
       if (parent.children[i].matches(selector)) return parent.children[i];
     }
     return null;
   }
-  function animateBlockCollapse(block, header, collapsed) {
+  function collapseSettings() { return (typeof S !== 'undefined' && S && S.settings) || {}; }
+  function collapsePrefs() {
+    var s = collapseSettings();
+    return {
+      mode: COLLAPSE_MODES[s.collapse_mode] ? s.collapse_mode : 'expanded',
+      clickHeader: s.collapse_click_header !== false,
+      toggle: s.collapse_toggle !== false,
+      motion: Object.prototype.hasOwnProperty.call(COLLAPSE_MOTIONS, s.collapse_animation) ? s.collapse_animation : 'smooth'
+    };
+  }
+  function collapseReduced() {
+    return collapseSettings().animations === false ||
+      !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function collapseDuration() {
+    if (collapseReduced() || !window.Element || !Element.prototype.animate) return 0;
+    return COLLAPSE_MOTIONS[collapsePrefs().motion] || 0;
+  }
+  function applyCollapseClasses() {
+    var prefs = collapsePrefs(), html = document.documentElement;
+    html.classList.toggle('collapse-toggle-hidden', !prefs.toggle);
+    html.classList.toggle('collapse-click-header', prefs.clickHeader);
+    html.classList.toggle('collapse-motion-off', collapseDuration() === 0);
+  }
+  function saveCollapseStore() {
+    var keys = Object.keys(collapseStore);
+    if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(function (k) { delete collapseStore[k]; });
+    try { localStorage.setItem('bunt-ui-collapsed', JSON.stringify(collapseStore)); } catch (_) {}
+  }
+  function updateBlockToggle(toggle, collapsed) {
+    var label = collapsed ? 'Развернуть блок' : 'Свернуть блок';
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-label', label);
+    toggle.title = label;
+  }
+  /* Кадр из вычисленных стилей: даёт текущие видимые значения, даже если анимация ещё идёт. */
+  function collapseFrame(style) {
+    var frame = {};
+    COLLAPSE_PROPS.forEach(function (p) { frame[p] = style[p]; });
+    return frame;
+  }
+  function collapseFoldedFrame() {
+    return {
+      height: '0px', opacity: '0',
+      marginTop: '0px', marginBottom: '0px',
+      paddingTop: '0px', paddingBottom: '0px',
+      borderTopWidth: '0px', borderBottomWidth: '0px',
+      transform: 'translateY(-6px)'
+    };
+  }
+  function animateBlockCollapse(block, header, collapsed, delay, animate) {
     var previous = collapseAnimations.get(block);
-    var state = { animations: [], children: [] };
-    collapseAnimations.set(block, state);
+    var held = [];
     if (previous) {
+      /* повторный клик посреди анимации: запоминаем, где сейчас видны элементы, и продолжаем оттуда */
+      previous.items.forEach(function (item) {
+        held.push({ element: item.element, frame: collapseFrame(window.getComputedStyle(item.element)) });
+      });
+      held.push({ element: block, frame: { rowGap: window.getComputedStyle(block).rowGap } });
       previous.animations.forEach(function (animation) { animation.cancel(); });
-      previous.children.forEach(function (item) { item.element.style.overflow = item.overflow; });
+      previous.items.forEach(function (item) { item.element.style.overflow = item.overflow; });
     }
+    var heldFrame = function (element) {
+      for (var i = 0; i < held.length; i++) if (held[i].element === element) return held[i].frame;
+      return null;
+    };
     block.classList.remove('is-collapsed', 'is-collapsing', 'is-expanding');
-    block.classList.add(collapsed ? 'is-collapsing' : 'is-expanding');
 
-    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var duration = reducedMotion ? 0 : 240;
-    var children = Array.prototype.filter.call(block.children, function (child) { return child !== header; });
-    if (!duration || !children.length) {
-      if (collapsed) block.classList.add('is-collapsed');
-      block.classList.remove('is-collapsing', 'is-expanding');
+    var duration = animate === false ? 0 : collapseDuration();
+    if (!duration) {
       collapseAnimations.delete(block);
+      if (collapsed) block.classList.add('is-collapsed');
       return;
     }
 
-    children.forEach(function (child) {
+    block.classList.add(collapsed ? 'is-collapsing' : 'is-expanding');
+    var state = { items: [], animations: [] };
+    collapseAnimations.set(block, state);
+    var folded = collapseFoldedFrame();
+    var easing = collapsed ? 'cubic-bezier(.4,0,.2,1)' : 'cubic-bezier(.2,.85,.2,1)';
+    var scale = duration / COLLAPSE_MOTIONS.smooth;
+    var children = Array.prototype.filter.call(block.children, function (child) { return child !== header; });
+    var addAnimation = function (element, from, to, stagger, hideOverflow) {
+      var item = { element: element, overflow: element.style.overflow };
+      if (hideOverflow) element.style.overflow = 'hidden';
+      state.items.push(item);
+      state.animations.push(element.animate([from, to], {
+        duration: duration,
+        delay: Math.max(0, (delay || 0) + Math.round(stagger * scale)),
+        easing: easing,
+        fill: 'both'
+      }));
+    };
+
+    children.forEach(function (child, index) {
       var style = window.getComputedStyle(child);
-      if (style.display === 'none') return;
-      var height = child.getBoundingClientRect().height;
-      if (height <= 0) return;
-      var expanded = {
-        height: height + 'px', opacity: 1,
-        marginTop: style.marginTop, marginBottom: style.marginBottom,
-        paddingTop: style.paddingTop, paddingBottom: style.paddingBottom,
-        borderTopWidth: style.borderTopWidth, borderBottomWidth: style.borderBottomWidth
-      };
-      var collapsedFrame = {
-        height: '0px', opacity: 0,
-        marginTop: '0px', marginBottom: '0px',
-        paddingTop: '0px', paddingBottom: '0px',
-        borderTopWidth: '0px', borderBottomWidth: '0px'
-      };
-      state.children.push({ element: child, overflow: child.style.overflow });
-      child.style.overflow = 'hidden';
-      state.animations.push(child.animate(
-        collapsed ? [expanded, collapsedFrame] : [collapsedFrame, expanded],
-        { duration: duration, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' }
-      ));
+      var current = heldFrame(child);
+      if (style.display === 'none' || (child.getBoundingClientRect().height <= 0 && !current)) return;
+      var natural = collapseFrame(style);
+      var stagger = collapsed
+        ? Math.max(0, children.length - 1 - index) * 10
+        : Math.min(index, 6) * 20;
+      addAnimation(child, current || (collapsed ? natural : folded), collapsed ? folded : natural, stagger, true);
     });
 
-    if (!state.animations.length) {
-      if (collapsed) block.classList.add('is-collapsed');
+    /* нижний отступ заголовка тоже сжимается, иначе у свёрнутого блока остаётся лишняя полоса */
+    if (header && header.dataset.collapseMargin) {
+      var headerNow = heldFrame(header);
+      var openMargin = { marginBottom: header.dataset.collapseMargin };
+      var shutMargin = { marginBottom: '0px' };
+      var marginNow = parseFloat(window.getComputedStyle(header).marginBottom) || 0;
+      if (headerNow) addAnimation(header, headerNow, collapsed ? shutMargin : openMargin, 0, false);
+      else if (collapsed ? marginNow > 0 : marginNow === 0) {
+        addAnimation(header, collapsed ? openMargin : shutMargin, collapsed ? shutMargin : openMargin, 0, false);
+      }
+    }
+    /* карточка — grid с промежутком: он тоже должен исчезнуть вместе с содержимым */
+    if (block.classList.contains('card')) {
+      var gapNow = heldFrame(block) || { rowGap: window.getComputedStyle(block).rowGap };
+      addAnimation(block, gapNow, { rowGap: collapsed ? '0px' : gapNow.rowGap }, 0, false);
+    }
+
+    var finish = function () {
+      if (collapseAnimations.get(block) !== state) return;
+      state.animations.forEach(function (animation) { animation.cancel(); });
+      state.items.forEach(function (item) { item.element.style.overflow = item.overflow; });
+      block.classList.toggle('is-collapsed', collapsed);
       block.classList.remove('is-collapsing', 'is-expanding');
       collapseAnimations.delete(block);
-      return;
-    }
+    };
+    if (!state.animations.length) { finish(); return; }
     Promise.all(state.animations.map(function (animation) {
       return animation.finished.then(function () {}, function () {});
-    })).then(function () {
-      if (collapseAnimations.get(block) !== state) return;
-      if (collapsed) block.classList.add('is-collapsed');
-      block.classList.remove('is-collapsing', 'is-expanding');
-      state.animations.forEach(function (animation) { animation.cancel(); });
-      state.children.forEach(function (item) { item.element.style.overflow = item.overflow; });
-      collapseAnimations.delete(block);
-    });
+    })).then(finish);
+  }
+  function setBlockCollapsed(block, collapsed, animate, delay) {
+    if (collapseTargets.get(block) === collapsed) return;
+    collapseTargets.set(block, collapsed);
+    var toggle = block.querySelector('.block-collapse-toggle');
+    if (toggle) updateBlockToggle(toggle, collapsed);
+    animateBlockCollapse(block, collapseHeaders.get(block) || null, collapsed, delay || 0, animate);
+  }
+  function collapseInitial(key) {
+    var prefs = collapsePrefs();
+    if (prefs.mode === 'remember') return !!collapseStore[key];
+    if (Object.prototype.hasOwnProperty.call(collapseMemory, key)) return collapseMemory[key];
+    return prefs.mode === 'collapsed';
+  }
+  function toggleBlock(block) {
+    var key = block.dataset.collapseKey || '';
+    var collapsed = !collapseTargets.get(block);
+    collapseMemory[key] = collapsed;
+    if (collapsePrefs().mode === 'remember') {
+      if (collapsed) collapseStore[key] = 1; else delete collapseStore[key];
+      saveCollapseStore();
+    }
+    if (window.BuntSnow && window.BuntSnow.shedBlock) window.BuntSnow.shedBlock(block);
+    setBlockCollapsed(block, collapsed, true, 0);
+  }
+  function collapseBaseKey(block, header, type) {
+    var page = block.closest ? block.closest('[data-page]') : null;
+    var pageId = page ? page.dataset.page : ((typeof S !== 'undefined' && S && S.page) || 'home');
+    var title = header.querySelector('.card-name') || header.querySelector('h2, h3, h4') || header;
+    var text = (title.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 80);
+    return pageId + '|' + type + '|' + text;
   }
   function initCollapsibleBlocks(root) {
     var list = [];
@@ -144,34 +262,93 @@
       block.dataset.buntCollapseReady = 'true';
       block.classList.add('bunt-collapsible', 'bunt-' + type);
       if (!block.id) block.id = 'bunt-collapsible-' + (++collapseBlockSeq);
+
+      /* ключ зависит от страницы и заголовка: после перерисовки блок получает прежнее состояние */
+      var base = collapseBaseKey(block, header, type), suffix = 1;
+      Array.prototype.forEach.call(document.querySelectorAll('.bunt-collapsible[data-collapse-base]'), function (other) {
+        if (other !== block && other.dataset.collapseBase === base) suffix++;
+      });
+      block.dataset.collapseBase = base;
+      var key = base + (suffix > 1 ? ' #' + suffix : '');
+      block.dataset.collapseKey = key;
+      collapseHeaders.set(block, header);
+      var margin = parseFloat(window.getComputedStyle(header).marginBottom) || 0;
+      if (margin > 0) header.dataset.collapseMargin = margin + 'px';
+
       var toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'block-collapse-toggle';
-      toggle.setAttribute('aria-expanded', 'true');
       toggle.setAttribute('aria-controls', block.id);
-      toggle.setAttribute('aria-label', 'Свернуть блок');
-      toggle.title = 'Свернуть блок';
       toggle.innerHTML = '<img class="block-collapse-icon" src="./chevron.svg" alt="" aria-hidden="true">';
       toggle.addEventListener('click', function (event) {
         event.preventDefault();
         event.stopPropagation();
-        if (window.BuntSnow && window.BuntSnow.shedBlock) window.BuntSnow.shedBlock(block);
-        var collapsed = !collapseTargets.get(block);
-        collapseTargets.set(block, collapsed);
-        var label = collapsed ? 'Развернуть блок' : 'Свернуть блок';
-        toggle.setAttribute('aria-expanded', String(!collapsed));
-        toggle.setAttribute('aria-label', label);
-        toggle.title = label;
-        animateBlockCollapse(block, header, collapsed);
+        toggleBlock(block);
+      });
+      var pressAt = null;
+      header.addEventListener('pointerdown', function (event) {
+        pressAt = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+      });
+      header.addEventListener('click', function (event) {
+        if (!collapsePrefs().clickHeader) return;
+        var press = pressAt;
+        pressAt = null;
+        // мышь отпустили в другой точке — пользователь выделял текст, а не нажимал заголовок
+        if (press && Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y) > 4) return;
+        if (event.target && event.target.closest && event.target.closest(COLLAPSE_INTERACTIVE)) return;
+        toggleBlock(block);
       });
       header.appendChild(toggle);
+
+      var collapsed = collapseInitial(key);
+      collapseTargets.set(block, collapsed);
+      updateBlockToggle(toggle, collapsed);
+      if (collapsed) block.classList.add('is-collapsed');
     });
+  }
+  function applyCollapsePrefs(animate) {
+    applyCollapseClasses();
+    var prefs = collapsePrefs();
+    Array.prototype.forEach.call(document.querySelectorAll('.bunt-collapsible'), function (block, index) {
+      var key = block.dataset.collapseKey || '';
+      var target;
+      if (Object.prototype.hasOwnProperty.call(collapseMemory, key)) target = collapseMemory[key];
+      else if (prefs.mode === 'remember') target = !!collapseStore[key];
+      else target = prefs.mode === 'collapsed';
+      setBlockCollapsed(block, target, !!animate, Math.min(index, 14) * 18);
+    });
+  }
+  function collapseModeChanged() {
+    collapseMemory = Object.create(null);
+    applyCollapsePrefs(true);
+  }
+  function setAllBlocksCollapsed(collapsed) {
+    var remember = collapsePrefs().mode === 'remember';
+    Array.prototype.forEach.call(document.querySelectorAll('.bunt-collapsible'), function (block, index) {
+      var key = block.dataset.collapseKey || '';
+      collapseMemory[key] = collapsed;
+      if (remember) { if (collapsed) collapseStore[key] = 1; else delete collapseStore[key]; }
+      setBlockCollapsed(block, collapsed, true, Math.min(index, 14) * 18);
+    });
+    if (remember) saveCollapseStore();
+  }
+  function forgetCollapsedBlocks() {
+    collapseMemory = Object.create(null);
+    collapseStore = {};
+    saveCollapseStore();
+    applyCollapsePrefs(true);
   }
   var collapseView = $('.view');
   if (collapseView) {
     initCollapsibleBlocks(collapseView);
     if (window.MutationObserver) {
-      var blockObserver = new MutationObserver(function () { initCollapsibleBlocks(collapseView); });
+      var blockObserver = new MutationObserver(function (records) {
+        records.forEach(function (record) {
+          Array.prototype.forEach.call(record.addedNodes, function (node) {
+            if (node.nodeType === 1) initCollapsibleBlocks(node);
+          });
+        });
+      });
       blockObserver.observe(collapseView, { childList: true, subtree: true });
     }
   }
@@ -254,13 +431,22 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, collapse_mode: 'expanded', collapse_animation: 'smooth', collapse_click_header: true, collapse_toggle: true, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
   };
   var sidePillTimer = null;
   var sidePillDismissed = false;
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
     try { if (localStorage.getItem('bunt-titlebar-style') === 'custom') S.settings.titlebar_style = 'custom'; } catch (_) {}
+    try {
+      var collapseMode = localStorage.getItem('bunt-ui-collapse-mode');
+      if (COLLAPSE_MODES[collapseMode]) S.settings.collapse_mode = collapseMode;
+      var collapseMotion = localStorage.getItem('bunt-ui-collapse-animation');
+      if (Object.prototype.hasOwnProperty.call(COLLAPSE_MOTIONS, collapseMotion)) S.settings.collapse_animation = collapseMotion;
+      if (localStorage.getItem('bunt-ui-collapse-click') === 'false') S.settings.collapse_click_header = false;
+      if (localStorage.getItem('bunt-ui-collapse-toggle') === 'false') S.settings.collapse_toggle = false;
+    } catch (_) {}
+    applyCollapsePrefs(false);
   }
   if (!inTauri) {   /* в обычном браузере показываем примерные серверы */
     S.fptn.tokenSet = true; S.fptn.hint = 'fptnb…demo';
@@ -758,9 +944,9 @@
   /* настройки сохраняются сразу при переключении */
   function saveSettings() {
     if (!inTauri) return;
-    T.core.invoke('settings_set', { settings: S.settings }).then(function (s) { S.settings = s; sync(); renderAutostart(); checkAdminTask(); }).catch(function (err) {
+    T.core.invoke('settings_set', { settings: S.settings }).then(function (s) { S.settings = s; sync(); applyCollapsePrefs(true); renderAutostart(); checkAdminTask(); }).catch(function (err) {
       toast(String(err).slice(0, 200), 'warn');
-      T.core.invoke('settings_get').then(function (s) { S.settings = s; sync(); renderAutostart(); });
+      T.core.invoke('settings_get').then(function (s) { S.settings = s; sync(); applyCollapsePrefs(true); renderAutostart(); });
     });
   }
   /* автозапуск: запись в «Автозагрузке» диспетчера задач, Бунт стартует без прав администратора */
@@ -868,6 +1054,7 @@
 
   function sync() {
     document.documentElement.classList.toggle('animations-disabled', S.settings.animations === false);
+    applyCollapseClasses();
     $$('.sw[data-svc]').forEach(function (b) { b.setAttribute('aria-checked', String(!!S.on[b.dataset.svc])); });
     $$('[data-sw]').forEach(function (b) { b.setAttribute('aria-checked', String(!!get(b.dataset.sw))); });
     $$('[data-seg]').forEach(function (g) {
@@ -3268,6 +3455,9 @@
       if (inTauri) T.core.invoke('window_close').catch(failToast); else toast('В настоящем приложении окно закроется.');
     },
     exitApp: function () { toast('В настоящем приложении здесь закроется Бунт.'); },
+    collapseAll: function () { setAllBlocksCollapsed(true); },
+    expandAll: function () { setAllBlocksCollapsed(false); },
+    collapseForget: function () { forgetCollapsedBlocks(); toast('Бунт забыл, какие блоки вы сворачивали'); },
     stub: function (a) { toast(a || 'Скоро'); },
     toggleTray: function () {
       var tray = $('#tray'), desk = $('#desk');
@@ -3331,6 +3521,12 @@
         return;
       }
       if (d.sw === 'settings.autoupdate' && S.settings.autoupdate) autoUpdateBunt();
+      if (d.sw === 'settings.collapse_click_header' || d.sw === 'settings.collapse_toggle') {
+        applyCollapseClasses();
+        if (!inTauri) {
+          try { localStorage.setItem(d.sw === 'settings.collapse_click_header' ? 'bunt-ui-collapse-click' : 'bunt-ui-collapse-toggle', String(get(d.sw))); } catch (_) {}
+        }
+      }
       if (d.sw === 'tgc.autostart') { tgAutostart(S.tgc.autostart); renderAll(); return; }
       if (d.sw.indexOf('tgc.') === 0) { renderAll(); tgAuto(); return; }
       if (d.sw.indexOf('w.config.') === 0) { wSaveConfig(); renderAll(); return; }
@@ -3374,6 +3570,20 @@
     if (el.dataset && el.dataset.bind) {
       if (el.dataset.bind === 'settings.titlebar_style') { applyTitlebarStyle(el.value, true); renderAll(); return; }
       if (el.dataset.bind === 'settings.window_resolution') { applyWindowResolution(el.value, true); renderAll(); return; }
+      if (el.dataset.bind === 'settings.collapse_mode') {
+        set('settings.collapse_mode', el.value);
+        collapseModeChanged();
+        if (!inTauri) { try { localStorage.setItem('bunt-ui-collapse-mode', el.value); } catch (_) {} }
+        saveSettings();
+        return;
+      }
+      if (el.dataset.bind === 'settings.collapse_animation') {
+        set('settings.collapse_animation', el.value);
+        applyCollapseClasses();
+        if (!inTauri) { try { localStorage.setItem('bunt-ui-collapse-animation', el.value); } catch (_) {} }
+        saveSettings();
+        return;
+      }
       set(el.dataset.bind, el.value); renderAll();
       var bn = el.dataset.bind;
       if (bn.indexOf('tgc.') === 0) { tgAuto(); return; }
@@ -3564,6 +3774,7 @@
           Number(previousHeight) !== S.settings.window_height) saveSettings();
     }).catch(function () {}).then(function () {
       startPending = false;
+      applyCollapsePrefs(true);
       sync();
       renderAutostart();
       checkAdminTask();

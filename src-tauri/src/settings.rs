@@ -29,6 +29,14 @@ pub struct Settings {
     pub autoupdate: bool,
     /// Анимации значков и эффекты интерфейса
     pub animations: bool,
+    /// Начальное состояние блоков: expanded (развёрнуты), collapsed (свёрнуты) или remember (как оставил пользователь)
+    pub collapse_mode: String,
+    /// Анимация сворачивания блоков: smooth (плавная), fast (быстрая) или off (без анимации)
+    pub collapse_animation: String,
+    /// Щелчок по заголовку блока сворачивает или разворачивает его
+    pub collapse_click_header: bool,
+    /// Показывать стрелку сворачивания в заголовке каждого блока
+    pub collapse_toggle: bool,
     /// Стиль заголовка окна: classic или custom
     pub titlebar_style: String,
     /// Предустановленный размер окна: x2, x3 или x4.
@@ -48,11 +56,31 @@ impl Default for Settings {
             notify: true,
             autoupdate: true,
             animations: true,
+            collapse_mode: "expanded".into(),
+            collapse_animation: "smooth".into(),
+            collapse_click_header: true,
+            collapse_toggle: true,
             titlebar_style: "custom".into(),
             window_resolution: "x4".into(),
             window_width: 1180,
             window_height: 780,
         }
+    }
+}
+
+impl Settings {
+    /// Неизвестные значения перечислений (например, из вручную исправленного файла) заменяются значениями по умолчанию.
+    pub fn normalized(mut self) -> Self {
+        if !matches!(
+            self.collapse_mode.as_str(),
+            "expanded" | "collapsed" | "remember"
+        ) {
+            self.collapse_mode = "expanded".into();
+        }
+        if !matches!(self.collapse_animation.as_str(), "smooth" | "fast" | "off") {
+            self.collapse_animation = "smooth".into();
+        }
+        self
     }
 }
 
@@ -68,8 +96,9 @@ fn file(app: &AppHandle) -> Option<PathBuf> {
 pub fn load(app: &AppHandle) -> Settings {
     file(app)
         .and_then(|f| fs::read_to_string(f).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
+        .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
         .unwrap_or_default()
+        .normalized()
 }
 
 fn save(app: &AppHandle, s: &Settings) -> Result<(), String> {
@@ -364,7 +393,7 @@ pub async fn settings_set(
     settings: Settings,
 ) -> Result<Settings, String> {
     let old = state.0.lock().unwrap().clone();
-    let mut new = settings;
+    let mut new = settings.normalized();
     let mut error = None;
     if new.autostart_admin != old.autostart_admin {
         match apply_autostart_admin(new.autostart_admin) {
@@ -511,5 +540,34 @@ mod tests {
     fn old_settings_files_still_load() {
         let s: Settings = serde_json::from_str(r#"{"autostart":true,"tray":false}"#).unwrap();
         assert!(s.autostart && !s.autostart_admin && !s.tray && s.notify && s.autoupdate);
+    }
+
+    #[test]
+    fn old_settings_get_collapse_defaults() {
+        let s = serde_json::from_str::<Settings>(r#"{"animations":false}"#)
+            .unwrap()
+            .normalized();
+        assert_eq!(s.collapse_mode, "expanded");
+        assert_eq!(s.collapse_animation, "smooth");
+        assert!(s.collapse_click_header && s.collapse_toggle && !s.animations);
+    }
+
+    #[test]
+    fn unknown_collapse_values_fall_back() {
+        let s = serde_json::from_str::<Settings>(
+            r#"{"collapse_mode":"weird","collapse_animation":"slow"}"#,
+        )
+        .unwrap()
+        .normalized();
+        assert_eq!(s.collapse_mode, "expanded");
+        assert_eq!(s.collapse_animation, "smooth");
+        let ok = serde_json::from_str::<Settings>(
+            r#"{"collapse_mode":"remember","collapse_animation":"fast","collapse_toggle":false}"#,
+        )
+        .unwrap()
+        .normalized();
+        assert_eq!(ok.collapse_mode, "remember");
+        assert_eq!(ok.collapse_animation, "fast");
+        assert!(!ok.collapse_toggle);
     }
 }
