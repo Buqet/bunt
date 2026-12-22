@@ -234,7 +234,7 @@ pub fn is_admin_sync() -> bool {
 
 #[tauri::command]
 pub async fn is_admin() -> Result<bool, String> {
-    Ok(is_admin_sync())
+    crate::blocking(is_admin_sync).await
 }
 
 /// Перезапускает Бунт от имени администратора. Новый экземпляр после подтверждения UAC
@@ -310,8 +310,11 @@ pub fn takeover_from_args() {
 #[tauri::command]
 pub async fn settings_get(state: tauri::State<'_, SettingsState>) -> Result<Settings, String> {
     let s = state.0.lock().unwrap().clone();
-    reconcile(&s);
-    Ok(s)
+    crate::blocking(move || {
+        reconcile(&s);
+        s
+    })
+    .await
 }
 
 #[tauri::command]

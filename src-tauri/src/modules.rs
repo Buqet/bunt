@@ -242,7 +242,7 @@ fn safe_dir_name(v: &str) -> Result<String, String> {
 
 /// Какие компоненты установлены: id → версия. Запись в state.json без папки игнорируется.
 #[tauri::command]
-pub fn installed_components() -> Result<State, String> {
+pub async fn installed_components() -> Result<State, String> {
     let root = modules_root()?;
     Ok(read_state(&root)
         .into_iter()
@@ -252,7 +252,7 @@ pub fn installed_components() -> Result<State, String> {
 
 /// Папка, куда Бунт кладёт компоненты. Показывается пользователю в интерфейсе.
 #[tauri::command]
-pub fn modules_dir() -> Result<String, String> {
+pub async fn modules_dir() -> Result<String, String> {
     Ok(modules_root()?.display().to_string())
 }
 

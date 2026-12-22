@@ -43,14 +43,14 @@ pub(crate) fn set_meta(key: &str, value: serde_json::Value) {
 
 /// Режим YouTube WS (настройка «YouTube WS» из service.bat Flowseal): disabled | ws-fake | ws-disorder | ws-disorder2.
 #[tauri::command]
-pub fn zapret_ws_get(dir_hint: Option<String>) -> String {
+pub async fn zapret_ws_get(dir_hint: Option<String>) -> String {
     let _ = dir_hint;
     zapret::youtube_ws_mode(crate::modules::active_dir("discord").ok().as_deref())
 }
 
 /// Сохраняет режим YouTube WS. Он хранится в Бунте и переживает обновление компонента; применяется при следующем запуске запрета.
 #[tauri::command]
-pub fn zapret_ws_set(mode: String) -> Result<String, String> {
+pub async fn zapret_ws_set(mode: String) -> Result<String, String> {
     if !["disabled", "ws-fake", "ws-disorder", "ws-disorder2"].contains(&mode.as_str()) {
         return Err("Неизвестный режим YouTube WS".into());
     }
@@ -784,12 +784,12 @@ pub(crate) fn custom_targets() -> Vec<String> {
 }
 
 #[tauri::command]
-pub fn zapret_targets_get() -> Vec<String> {
+pub async fn zapret_targets_get() -> Vec<String> {
     custom_targets()
 }
 
 #[tauri::command]
-pub fn zapret_targets_set(hosts: Vec<String>) -> Result<Vec<String>, String> {
+pub async fn zapret_targets_set(hosts: Vec<String>) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     for h in hosts {
         if h.trim().is_empty() {
@@ -846,13 +846,16 @@ fn service_running() -> bool {
 
 #[tauri::command]
 pub async fn zapret_service_status() -> Result<ServiceStatus, String> {
-    let installed = zapret::our_service();
-    Ok(ServiceStatus {
-        installed,
-        running: installed && service_running(),
-        strategy: if installed { meta().get("service_strategy").and_then(|v| v.as_str()).map(String::from) } else { None },
-        foreign: zapret::foreign_service(),
+    crate::blocking(|| {
+        let installed = zapret::our_service();
+        ServiceStatus {
+            installed,
+            running: installed && service_running(),
+            strategy: if installed { meta().get("service_strategy").and_then(|v| v.as_str()).map(String::from) } else { None },
+            foreign: zapret::foreign_service(),
+        }
     })
+    .await
 }
 
 /// Ставит запрет службой Windows: он стартует вместе с системой, без Бунта. Служба называется zapret, как у Flowseal.

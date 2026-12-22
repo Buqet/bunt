@@ -435,7 +435,7 @@ fn tail(path: &Path) -> String {
 
 /// Названия стратегий установленной версии: все `general*.bat`.
 #[tauri::command]
-pub fn zapret_strategies() -> Result<Vec<String>, String> {
+pub async fn zapret_strategies() -> Result<Vec<String>, String> {
     let dir = crate::modules::active_dir("discord")?;
     let mut names: Vec<String> = fs::read_dir(dir)
         .map_err(|e| e.to_string())?
@@ -595,14 +595,15 @@ pub async fn zapret_status(state: tauri::State<'_, Zapret>) -> Result<Status, St
             None => false,
         }
     };
-    let running = own || !our_pids().is_empty();
+    let (found, service) = crate::blocking(|| (!our_pids().is_empty(), our_service())).await?;
+    let running = own || found;
     let last: serde_json::Value = crate::modules::modules_root()
         .ok()
         .and_then(|r| fs::read_to_string(r.join("zapret.json")).ok())
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default();
     let get = |k: &str| last.get(k).and_then(|v| v.as_str()).map(String::from);
-    Ok(Status { running, enabled: last.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false), strategy: get("strategy"), game: get("game"), ipset: get("ipset"), game_tcp: get("game_tcp"), game_udp: get("game_udp"), service: our_service() })
+    Ok(Status { running, enabled: last.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false), strategy: get("strategy"), game: get("game"), ipset: get("ipset"), game_tcp: get("game_tcp"), game_udp: get("game_udp"), service })
 }
 
 #[derive(serde::Serialize)]
@@ -616,7 +617,7 @@ pub struct Foreign {
 /// Запущен ли запрет не из Бунта: служба zapret или winws.exe из другой папки.
 #[tauri::command]
 pub async fn zapret_foreign() -> Result<Foreign, String> {
-    Ok(Foreign { service: foreign_service(), procs: foreign_winws() })
+    crate::blocking(|| Foreign { service: foreign_service(), procs: foreign_winws() }).await
 }
 
 /// Останавливает чужой запрет: службу zapret (с удалением, чтобы не вернулась после перезагрузки),
@@ -745,7 +746,7 @@ fn save_result(name: &str, checks: &[Check], error: Option<&str>) {
 
 /// Сохранённые результаты проверки для установленной версии (пусто, если версия другая).
 #[tauri::command]
-pub fn zapret_results() -> serde_json::Value {
+pub async fn zapret_results() -> serde_json::Value {
     let v: serde_json::Value = results_path()
         .ok()
         .and_then(|p| fs::read_to_string(p).ok())
@@ -830,7 +831,7 @@ pub async fn zapret_test(
     let result = run_test(&app, &state, &strategies, &game, &ipset, &ports, stop_on_full).await;
     BUSY.store(false, Ordering::SeqCst);
     result?;
-    Ok(zapret_results())
+    Ok(zapret_results().await)
 }
 
 async fn run_test(
@@ -925,14 +926,14 @@ fn scan_path() -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub fn zapret_scan_get() -> ScanCfg {
+pub async fn zapret_scan_get() -> ScanCfg {
     scan_path().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
 
 /// Сохраняет то, что передано: интервал в часах (не больше 30 суток) и/или время последней проверки.
 #[tauri::command]
-pub fn zapret_scan_set(hours: Option<u64>, last: Option<u64>) -> Result<ScanCfg, String> {
-    let mut cfg = zapret_scan_get();
+pub async fn zapret_scan_set(hours: Option<u64>, last: Option<u64>) -> Result<ScanCfg, String> {
+    let mut cfg = zapret_scan_get().await;
     if let Some(h) = hours {
         cfg.hours = h.min(720);
     }

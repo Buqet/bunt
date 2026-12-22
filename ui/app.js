@@ -83,7 +83,7 @@
     discord: { mode: 'auto', strategy: 'general (ALT2)', game: 'disabled', tcpPorts: '1024-65535', udpPorts: '1024-65535', custom: [], ipset: 'none', ytws: 'ws-disorder', results: {}, free: null, scanHours: '0', scanLast: 0, autoupd: true, ipsetUpdated: 'ещё не обновляли' },
     telegram: { port: '1443', link: '' },
     fc: { token_in: '', bypass_method: 'sni-spoofing-yandex-26-4', strategy: 'rolling-tunnel', sni: 'google.com', mtu: '1420', preferred_server: '', tun_name: 'FPTN', tun_ip: '10.0.0.1', exclude_networks: '10.0.0.0/8,192.168.0.0/16', include_networks: '', split: false, split_mode: 'exclude', split_domains: '', adblock: true, blacklist: '', auto_gateway: true, remove_adapter: true, autostart: false },
-    fptn: { tokenSet: false, hint: '', servers: [], ping: {}, pinging: '', pingAt: 0, tokenError: '', adapter: { exists: false, status: '', description: '' }, dirty: false, busy: false, repairMsg: '', logOpen: false, log: '' },
+    fptn: { tokenSet: false, hint: '', servers: [], ping: {}, pinging: {}, tokenError: '', adapter: { exists: false, status: '', description: '' }, dirty: false, busy: false, repairMsg: '', logOpen: false, log: '' },
     v: { profiles: [], config: { active: '', mode: 'tun', socks_port: 10808, http_port: 10809, default_action: 'proxy', bypass_lan: true, dns: ['1.1.1.1', '8.8.8.8'], rules: [], subs: [], sub_auto: true, autoconnect: false, keep_on_exit: false }, running: false, tun: false, dirty: false, adapter: false, busy: false, ping: {}, pinging: {}, pingAt: 0, open: {}, noteOpen: {}, refreshing: '', repairMsg: '', logOpen: false, log: '', view: '', viewName: '', rule: { kind: 'app', value: '', action: 'proxy' }, socks: '10808', http: '10809', dns_text: '1.1.1.1, 8.8.8.8', loaded: false },
     dn: { presets: [], adapters: [], active: '', has_snapshot: false, config: { last: '', custom: ['', ''], ipv6: true, doh: false }, vpn: false, doh_supported: false, busy: false, loaded: false, off: [], ping: {}, pinging: false, c1: '', c2: '', msg: '' },
     p: { profiles: [], config: { active: '', mode: 'proxy', socks_port: 10818, http_port: 10819, default_action: 'proxy', bypass_lan: true, dns: ['1.1.1.1', '8.8.8.8'], rules: [], subs: [], sub_auto: false, autoconnect: false, keep_on_exit: false }, running: false, tun: false, dirty: false, adapter: false, busy: false, ping: {}, pinging: {}, pingAt: 0, repairMsg: '', logOpen: false, log: '', socks: '10818', http: '10819', dns_text: '1.1.1.1, 8.8.8.8', loaded: false },
@@ -1415,7 +1415,7 @@
   function fSaveToken() {
     var t = (S.fc.token_in || '').trim();
     if (!t) { toast('Вставьте токен.', 'warn'); return; }
-    fSave(t).then(function () { if (S.fptn.tokenSet) { S.fc.token_in = ''; if (S.fptn.tokenError) toast('Токен сохранён, но не разобран: ' + S.fptn.tokenError, 'warn'); else toast('Токен сохранён, серверов: ' + S.fptn.servers.length); S.fptn.ping = {}; S.fptn.pingAt = 0; renderAll(); fAutoPing(); } });
+    fSave(t).then(function () { if (S.fptn.tokenSet) { S.fc.token_in = ''; if (S.fptn.tokenError) toast('Токен сохранён, но не разобран: ' + S.fptn.tokenError, 'warn'); else toast('Токен сохранён, серверов: ' + S.fptn.servers.length); fPingStop(); S.fptn.ping = {}; fAutoDone = false; renderAll(); fAutoPing(); } });
   }
   function fServer(name) {
     var cur = (S.fc.preferred_server || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -1526,31 +1526,48 @@
     return code ? '<img class="flag" src="flags/' + esc(code) + '.svg" alt="" width="22" height="16">' : '<span class="flag none">' + ico('globe') + '</span>';
   }
   /* пинг серверов по одному: блок проверяемого сервера пульсирует оранжевым */
-  var fPingRun = false;
+  var fRun = null, fAutoDone = false;
+  function fPingStop() {
+    if (!fRun) return;
+    fRun = null; S.fptn.pinging = {}; renderFptn();
+  }
   function fPingAll(quiet) {
     var f = S.fptn;
-    if (fPingRun || !f.servers.length) return;
+    if (fRun || !f.servers.length) return;
     if (S.on.fptn || f.busy) { if (!quiet) toast('Пока FPTN включён, пинг шёл бы через туннель. Отключите FPTN и повторите.', 'warn'); return; }
-    var list = f.servers.slice(), i = 0;
-    fPingRun = true;
-    (function step() {
-      if (i >= list.length || S.on.fptn || f.busy) {
-        fPingRun = false; f.pinging = ''; f.pingAt = Date.now(); renderFptn();
-        if (!quiet) {
-          var ok = list.filter(function (s) { return typeof f.ping[s.name] === 'number'; }).sort(function (a, b) { return f.ping[a.name] - f.ping[b.name]; });
-          toast(ok.length ? 'Быстрее всех: ' + (ok[0].label || ok[0].name) + ', ' + f.ping[ok[0].name] + ' мс. Отвечают: ' + ok.length + ' из ' + list.length : 'Ни один сервер не ответил. Проверьте интернет.', ok.length ? undefined : 'warn');
-        }
-        return;
+    var list = f.servers.slice(), queue = list.slice(), active = 0, run = fRun = {};
+    f.pinging = {};
+    function finish() {
+      fRun = null; f.pinging = {}; renderFptn();
+      if (quiet) return;
+      var ok = list.filter(function (s) { return typeof f.ping[s.name] === 'number'; }).sort(function (a, b) { return f.ping[a.name] - f.ping[b.name]; });
+      toast(ok.length ? 'Быстрее всех: ' + (ok[0].label || ok[0].name) + ', ' + f.ping[ok[0].name] + ' мс. Отвечают: ' + ok.length + ' из ' + list.length : 'Ни один сервер не ответил. Проверьте интернет.', ok.length ? undefined : 'warn');
+    }
+    function pump() {
+      if (fRun !== run) return;
+      while (active < 4 && queue.length && !S.on.fptn && !f.busy) {
+        (function (s) {
+          active++; f.pinging[s.name] = true;
+          var req = inTauri ? T.core.invoke('fptn_ping', { name: s.name }) : new Promise(function (resolve) {
+            setTimeout(function () { var h = 0; for (var k = 0; k < s.name.length; k++) h = (h * 31 + s.name.charCodeAt(k)) >>> 0; resolve(h % 7 === 5 ? null : 18 + (h % 160)); }, 380);
+          });
+          req.then(function (ms) { return typeof ms === 'number' ? ms : null; }, function () { return null; }).then(function (ms) {
+            if (fRun !== run) return;
+            f.ping[s.name] = ms; delete f.pinging[s.name]; active--;
+            renderFptn(); pump();
+          });
+        })(queue.shift());
       }
-      var s = list[i++];
-      f.pinging = s.name; renderFptn();
-      var run = inTauri ? T.core.invoke('fptn_ping', { name: s.name }) : new Promise(function (resolve) {
-        setTimeout(function () { var h = 0; for (var k = 0; k < s.name.length; k++) h = (h * 31 + s.name.charCodeAt(k)) >>> 0; resolve(h % 7 === 5 ? null : 18 + (h % 160)); }, 380);
-      });
-      run.then(function (ms) { return typeof ms === 'number' ? ms : null; }, function () { return null; }).then(function (ms) { f.ping[s.name] = ms; step(); });
-    })();
+      renderFptn();
+      if (!active) finish();
+    }
+    pump();
   }
-  function fAutoPing() { if (Date.now() - S.fptn.pingAt > 120000) fPingAll(true); }
+  function fAutoPing() {
+    if (fAutoDone || !S.fptn.servers.length) return;
+    fAutoDone = true;
+    if (S.fptn.servers.length <= 60) fPingAll(true);
+  }
   function renderFptn() {
     var f = S.fptn, c = comp('fptn');
     var set = function (id, v) { var e = $(id); if (e) e.textContent = v; };
@@ -1563,8 +1580,8 @@
     dis('#fAdOn', !a.exists || a.status === 'Up' || f.busy);
     dis('#fAdOff', !a.exists || a.status === 'Disabled' || f.busy);
     dis('#fAdDel', !a.exists || S.on.fptn || f.busy);
-    dis('#fPingBtn', fPingRun || !f.servers.length || f.busy);
-    set('#fPingBtn', fPingRun ? 'Проверяем…' : 'Пинг');
+    dis('#fPingBtn', !fRun && (!f.servers.length || f.busy));
+    set('#fPingBtn', fRun ? 'Стоп' : 'Пинг');
     var sl = $('#fServers');
     if (sl) {
       var picked = (S.fc.preferred_server || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
@@ -1577,7 +1594,7 @@
           '<span class="shd"><span class="sn"><span class="flag none">' + ico('globe') + '</span><span class="nm">Автовыбор</span>' + (picked.length ? '' : ico('check')) + '</span></span>' +
           '<span class="sf">клиент берёт самый быстрый сервер</span></button>' +
           f.servers.map(function (s) {
-            var on = picked.indexOf(s.name.toLowerCase()) >= 0, pv = f.ping[s.name], busy = f.pinging === s.name;
+            var on = picked.indexOf(s.name.toLowerCase()) >= 0, pv = f.ping[s.name], busy = !!f.pinging[s.name];
             var tag = busy ? '<span class="tag warn">…</span>'
               : pv === undefined ? '<span class="tag">–</span>'
               : pv === null ? '<span class="tag bad">нет ответа</span>'
@@ -1944,6 +1961,7 @@
     v.running = !!st.running; v.tun = !!st.tun; v.dirty = !!st.dirty; v.adapter = !!st.adapter;
     S.on.vless = v.running;
     v.socks = String(v.config.socks_port); v.http = String(v.config.http_port); v.dns_text = (v.config.dns || []).join(', ');
+    v.sig = JSON.stringify(st);
     v.loaded = true;
   }
   function vErr(err) { toast(String(err).slice(0, 700), 'warn'); }
@@ -1981,33 +1999,50 @@
     if (v.running && v.config.active === id) { toast('Этот сервер сейчас используется: сначала отключите VLESS.', 'warn'); return; }
     T.core.invoke('vless_delete', { ids: [id] }).then(applyV).catch(vErr).then(renderAll);
   }
-  /* пинг серверов: по четыре сразу, блоки проверяемых серверов пульсируют оранжевым */
-  var vPingRun = false;
-  function vPingAll(quiet) {
+  /* Пинг серверов: по четыре сразу, с остановкой. Во время проверки перерисовывается только блок
+     проверяемого сервера: полная перерисовка большой подписки на каждый ответ подвешивала окно.
+     scope: null (все), { sub: id } (подписка или '' для обычных серверов), { id: id } (один сервер). */
+  var vRun = null, AUTO_PING_MAX = 60;
+  function vPingStop() {
+    if (!vRun) return;
+    vRun = null; S.v.pinging = {}; renderVless();
+  }
+  function vCardPatch(id) {
+    var gr = $('#vGroups'); if (!gr) return;
+    var p = S.v.profiles.filter(function (x) { return x.id === id; })[0];
+    var el = p && $$('[data-act="vPick"]', gr).filter(function (e) { return e.dataset.arg === id; })[0];
+    if (el) { el.outerHTML = vCard(p, !!p.sub); gr._html = null; }
+  }
+  function vPing(scope, quiet) {
     var v = S.v;
-    if (vPingRun) return;
-    var queue = v.profiles.filter(function (p) { return p.ok; }).map(function (p) { return p.id; });
-    if (!queue.length) return;
+    if (vRun) return;
+    var list = v.profiles.filter(function (p) {
+      return p.ok && (!scope || (scope.id !== undefined ? p.id === scope.id : (p.sub || '') === scope.sub));
+    });
+    if (!list.length) return;
     if (v.running) { if (!quiet) toast('Пока VLESS включён, пинг шёл бы через туннель. Отключите VLESS и повторите.', 'warn'); return; }
-    var total = queue.length, active = 0, ended = false;
-    vPingRun = true; v.ping = {}; renderVless();
+    var queue = list.map(function (p) { return p.id; }), active = 0;
+    var run = vRun = { scope: scope };
+    queue.forEach(function (id) { delete v.ping[id]; });
+    renderVless();
     function finish() {
-      if (ended) return; ended = true;
-      vPingRun = false; v.pinging = {}; v.pingAt = Date.now(); renderVless();
-      if (quiet) return;
-      var ok = v.profiles.filter(function (p) { return typeof v.ping[p.id] === 'number'; }).sort(function (a, b) { return v.ping[a.id] - v.ping[b.id]; });
-      toast(ok.length ? 'Быстрее всех: ' + (ok[0].label || ok[0].name) + ', ' + v.ping[ok[0].id] + ' мс. Отвечают: ' + ok.length + ' из ' + total : 'Ни один сервер не ответил. Проверьте интернет.', ok.length ? undefined : 'warn');
+      vRun = null; v.pinging = {}; renderVless();
+      if (quiet || list.length < 2) return;
+      var ok = list.filter(function (p) { return typeof v.ping[p.id] === 'number'; }).sort(function (a, b) { return v.ping[a.id] - v.ping[b.id]; });
+      toast(ok.length ? 'Быстрее всех: ' + (ok[0].label || ok[0].name) + ', ' + v.ping[ok[0].id] + ' мс. Отвечают: ' + ok.length + ' из ' + list.length : 'Ни один сервер не ответил. Проверьте интернет.', ok.length ? undefined : 'warn');
     }
     function pump() {
+      if (vRun !== run) return;
       while (active < 4 && queue.length && !v.running) {
         (function (id) {
-          active++; v.pinging[id] = true;
-          var run = inTauri ? T.core.invoke('vless_ping_one', { id: id }) : new Promise(function (resolve) {
+          active++; v.pinging[id] = true; vCardPatch(id);
+          var req = inTauri ? T.core.invoke('vless_ping_one', { id: id }) : new Promise(function (resolve) {
             setTimeout(function () { var h = 0; for (var k = 0; k < id.length; k++) h = (h * 31 + id.charCodeAt(k)) >>> 0; resolve(h % 9 === 4 ? null : 20 + (h % 180)); }, 300 + (id.charCodeAt(0) % 5) * 90);
           });
-          run.then(function (ms) { return typeof ms === 'number' ? ms : null; }, function () { return null; }).then(function (ms) {
+          req.then(function (ms) { return typeof ms === 'number' ? ms : null; }, function () { return null; }).then(function (ms) {
+            if (vRun !== run) return;   /* остановлено: ответ уже не нужен */
             v.ping[id] = ms; delete v.pinging[id]; active--;
-            renderVless(); pump();
+            vCardPatch(id); pump();
           });
         })(queue.shift());
       }
@@ -2015,7 +2050,32 @@
     }
     pump();
   }
-  function vAutoPing() { if (Date.now() - S.v.pingAt > 120000) vPingAll(true); }
+  /* Сам по себе пинг идёт один раз за запуск и только для небольших списков */
+  var vAutoDone = false;
+  function vAutoPing() {
+    if (vAutoDone || !S.v.profiles.length) return;
+    vAutoDone = true;
+    if (S.v.profiles.length <= AUTO_PING_MAX) vPing(null, true);
+  }
+  /* правый клик по серверу: меню с пингом */
+  function vMenuClose() { var m = $('#vMenu'); if (m) m.remove(); }
+  document.addEventListener('contextmenu', function (e) {
+    vMenuClose();
+    var card = e.target.closest('#vGroups [data-act="vPick"]');
+    if (!card) return;
+    e.preventDefault();
+    var m = document.createElement('div');
+    m.id = 'vMenu'; m.className = 'ctx-menu';
+    m.innerHTML = '<button class="btn sm"' + (vRun ? ' disabled' : '') + '>Пинг</button>';
+    document.body.appendChild(m);
+    m.style.left = Math.min(e.clientX, window.innerWidth - m.offsetWidth - 8) + 'px';
+    m.style.top = Math.min(e.clientY, window.innerHeight - m.offsetHeight - 8) + 'px';
+    m.firstChild.addEventListener('click', function () { vMenuClose(); vPing({ id: card.dataset.arg }, false); });
+  });
+  document.addEventListener('click', vMenuClose);
+  document.addEventListener('scroll', vMenuClose, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') vMenuClose(); });
+  window.addEventListener('blur', vMenuClose);
   /* подписки обновляются сами, когда подходит срок */
   function vAutoSubs() {
     var v = S.v;
@@ -2100,6 +2160,10 @@
     S.v.profiles.forEach(function (p) { var m = S.v.ping[p.id]; if (typeof m === 'number' && (b === null || m < b)) b = m; });
     return b;
   }
+  function vPingBtnHtml(sub, count) {
+    var mine = !!(vRun && vRun.scope && vRun.scope.sub === sub);
+    return '<button class="btn sm" data-act="vPingSub" data-arg="' + esc(sub) + '"' + (!mine && (vRun || !count) ? ' disabled' : '') + '>' + (mine ? 'Стоп' : 'Пинг') + '</button>';
+  }
   function vGroups() {
     var v = S.v, cfg = v.config, out = '';
     var fmt = function (t) { return t ? new Date(t * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–'; };
@@ -2108,6 +2172,7 @@
       out += '<section class="sgrp"><div class="sg-head"><button class="sg-toggle" data-act="vToggle" data-arg="' + esc(s.id) + '" aria-expanded="' + open + '">' + ico('chev') + '<span class="nm">' + esc(s.name) + '</span><span class="tag">' + list.length + '</span></button><span class="sg-tools">' +
         (s.web ? '<button class="btn sm" data-act="vSubOpen" data-arg="' + esc(s.id) + ':web">Страница</button>' : '') +
         (s.support ? '<button class="btn sm" data-act="vSubOpen" data-arg="' + esc(s.id) + ':support">Поддержка</button>' : '') +
+        vPingBtnHtml(s.id, list.length) +
         '<button class="btn sm" data-act="vSubRefresh" data-arg="' + esc(s.id) + '"' + (v.busy ? ' disabled' : '') + '>' + (re ? 'Обновляем…' : 'Обновить') + '</button>' +
         '<button class="btn sm ghost" data-act="vSubRemove" data-arg="' + esc(s.id) + '" aria-label="Удалить подписку ' + esc(s.name) + '" title="Удалить подписку">' + ico('x') + '</button></span></div>' +
         '<div class="sg-meta">Обновлена ' + esc(fmt(s.updated)) + (s.interval ? ' · сервис просит обновлять раз в ' + s.interval + ' ч' : '') + '</div>' +
@@ -2116,7 +2181,7 @@
     });
     var own = v.profiles.filter(function (p) { return !p.sub; });
     if (own.length || !cfg.subs.length) {
-      out += '<section class="sgrp plain"><div class="sg-head"><span class="sg-toggle" style="cursor:default">' + ico('net').replace('class="ic"', 'class="ic" style="transform:none"') + '<span class="nm">Обычные серверы</span><span class="tag">' + own.length + '</span></span></div>' +
+      out += '<section class="sgrp plain"><div class="sg-head"><span class="sg-toggle" style="cursor:default">' + ico('net').replace('class="ic"', 'class="ic" style="transform:none"') + '<span class="nm">Обычные серверы</span><span class="tag">' + own.length + '</span></span><span class="sg-tools">' + vPingBtnHtml('', own.length) + '</span></div>' +
         (own.length ? '<div class="strats srvs">' + own.map(function (p) { return vCard(p, false); }).join('') + '</div>' : '<div class="empty"><span>Серверов пока нет. Вставьте ссылку vless:// или адрес подписки выше.</span></div>') + '</section>';
     }
     return out;
@@ -2212,7 +2277,9 @@
     if (!inTauri || !installed('vless') || S.v.busy) return;
     T.core.invoke('vless_status').then(function (st) {
       var was = S.v.running;
+      var old = S.v.sig;
       applyV(st);
+      if (S.v.sig === old && !st.dirty) return;
       if (was && !st.running) addLog({ svc: SVC.vless.name, m: 'Ядро остановилось.' });
       if (st.dirty && (S.admin !== false || (st.config && st.config.mode === 'proxy'))) {
         S.v.busy = true;
@@ -2229,6 +2296,7 @@
     p.running = !!st.running; p.tun = !!st.tun; p.dirty = !!st.dirty; p.adapter = !!st.adapter;
     S.on.proxy = p.running;
     p.socks = String(p.config.socks_port); p.http = String(p.config.http_port); p.dns_text = (p.config.dns || []).join(', ');
+    p.sig = JSON.stringify(st);
     p.loaded = true;
   }
   function pErr(err) { toast(String(err).slice(0, 700), 'warn'); }
@@ -2377,7 +2445,9 @@
     if (!inTauri || !installed('proxy') || S.p.busy) return;
     T.core.invoke('proxy_status').then(function (st) {
       var was = S.p.running;
+      var old = S.p.sig;
       applyP(st);
+      if (S.p.sig === old && !st.dirty) return;
       if (was && !st.running) addLog({ svc: SVC.proxy.name, m: 'Ядро остановилось.' });
       if (st.dirty && (S.admin !== false || (st.config && st.config.mode === 'proxy'))) {
         S.p.busy = true;
@@ -2417,7 +2487,8 @@
     var v = S.v, c = comp('vless'), cfg = v.config;
     var set = function (id, t) { var e = $(id); if (e) e.textContent = t; };
     set('#vVer', c.cur || '–');
-    var gr = $('#vGroups'); if (gr) gr.innerHTML = vGroups();
+    var gr = $('#vGroups');
+    if (gr) { var html = vGroups(); if (gr._html !== html) { gr._html = html; gr.innerHTML = html; } }
     var rl = $('#vRules');
     if (rl) rl.innerHTML = !cfg.rules.length ? '<div class="empty"><span>Правил нет: весь трафик идёт по варианту «по умолчанию».</span></div>' : cfg.rules.map(function (r, i) {
       var cls = r.action === 'proxy' ? 'ok' : r.action === 'block' ? 'bad' : '';
@@ -2442,7 +2513,7 @@
     var d = $('#vDirty'); if (d) d.hidden = !v.dirty;
     var rm = $('#vRepairMsg'); if (rm) { rm.hidden = !v.repairMsg; rm.textContent = v.repairMsg; }
     var lg = $('#vLog'); if (lg) { lg.hidden = !v.logOpen; lg.textContent = v.log || ''; }
-    var pb = $('#vPingBtn'); if (pb) { pb.disabled = vPingRun || !v.profiles.length; pb.lastChild.textContent = vPingRun ? 'Проверяем…' : 'Пинг'; }
+    var pb = $('#vPingBtn'); if (pb) { pb.disabled = !vRun && !v.profiles.length; pb.lastChild.textContent = vRun ? 'Стоп' : 'Пинг'; }
     var sw = document.querySelector('.head-sw [data-svc="vless"]'); if (sw) sw.disabled = v.busy;
     var stt = document.querySelector('[data-state="vless"]');
     if (stt && v.busy) { stt.className = 'state'; stt.innerHTML = '<span class="spin"></span>Подождите…'; }
@@ -3039,7 +3110,7 @@
     testall: testall,
     testcancel: testcancel,
     probe: probe,
-    fSave: function () { fSave(); }, fSaveToken: fSaveToken, fServer: fServer, fPing: function () { fPingAll(false); }, fClearToken: fClearToken, fReset: fReset, fRepair: fRepair, fLog: fLog,
+    fSave: function () { fSave(); }, fSaveToken: fSaveToken, fServer: fServer, fPing: function () { if (fRun) fPingStop(); else fPingAll(false); }, fClearToken: fClearToken, fReset: fReset, fRepair: fRepair, fLog: fLog,
     fAdapter: function (a) { fAdapter(a); }, fTakeOver: function (a) { fTakeOver(a); },
     tgSave: function () { tgSave(false); }, tgReset: tgReset, tgSecret: tgSecret,
     tgLan: function () {
@@ -3099,7 +3170,8 @@
       }).catch(function (e) { toast(String(e).slice(0, 200), 'warn'); });
     },
     copyTg: function () { copyText($('#tgLink').value, 'Ссылка скопирована'); },
-    vImport: vImport, vPing: function () { vPingAll(false); }, vToggle: vToggle, vSubOpen: vSubOpen, vNote: vNote, pOpenAdd: pOpenAdd, pSubmit: pSubmit, pPing: function () { pPingAll(false); }, pPick: pPick, pDel: pDel, pMode: pMode, pRepair: pRepair, pLog: pLog, vRepair: vRepair, vLog: vLog, vQuick: vQuick, vProcs: vProcs, vRuleAdd: vRuleAdd,
+    vImport: vImport, vPing: function () { if (vRun) vPingStop(); else vPing(null, false); },
+    vPingSub: function (a) { if (vRun) vPingStop(); else vPing({ sub: a || '' }, false); }, vToggle: vToggle, vSubOpen: vSubOpen, vNote: vNote, pOpenAdd: pOpenAdd, pSubmit: pSubmit, pPing: function () { pPingAll(false); }, pPick: pPick, pDel: pDel, pMode: pMode, pRepair: pRepair, pLog: pLog, vRepair: vRepair, vLog: vLog, vQuick: vQuick, vProcs: vProcs, vRuleAdd: vRuleAdd,
     vPick: function (a) { vPick(a); }, vDel: function (a) { vDel(a); }, vDefault: function (a) { vDefault(a); }, vMode: function (a) { vMode(a); },
     vRuleAct: function (a) { vRuleAct(a); }, vRuleDel: function (a) { vRuleDel(a); }, vPickProc: function (a) { vPickProc(a); },
     vSubAdd: vSubAdd, vSubRefresh: function (a) { vSubRefresh(a); }, vSubRemove: function (a) { vSubRemove(a); },
