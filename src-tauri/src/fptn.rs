@@ -970,12 +970,13 @@ fn info(with_adapter: bool) -> Info {
 
 /// Время установки TCP-соединения с сервером в миллисекундах: лучший из двух замеров.
 /// `None`, если сервер не ответил за 2,5 секунды.
-pub(crate) fn tcp_ping(host: &str, port: u16) -> Option<u32> {
-    let addr = (host, port).to_socket_addrs().ok()?.next()?;
+pub(crate) async fn tcp_ping(host: &str, port: u16) -> Option<u32> {
+    const LIMIT: Duration = Duration::from_millis(2500);
+    let addr = tokio::time::timeout(LIMIT, tokio::net::lookup_host((host, port))).await.ok()?.ok()?.next()?;
     let mut best: Option<u32> = None;
     for _ in 0..2 {
         let t = Instant::now();
-        if TcpStream::connect_timeout(&addr, Duration::from_millis(2500)).is_ok() {
+        if matches!(tokio::time::timeout(LIMIT, tokio::net::TcpStream::connect(addr)).await, Ok(Ok(_))) {
             let ms = t.elapsed().as_millis().max(1) as u32;
             best = Some(best.map_or(ms, |b| b.min(ms)));
         } else if best.is_none() {
@@ -988,19 +989,16 @@ pub(crate) fn tcp_ping(host: &str, port: u16) -> Option<u32> {
 /// Пинг одного сервера из токена по имени. Адрес берётся из сохранённого токена, а не от окна.
 #[tauri::command]
 pub async fn fptn_ping(name: String) -> Result<Option<u32>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    let (host, port) = crate::blocking(move || {
         let servers = parse_token(&load_config().token)?;
-        let s = servers
-            .iter()
-            .find(|s| s.name == name)
-            .ok_or("такого сервера нет в токене")?;
-        if s.host.is_empty() || s.port == 0 {
-            return Ok(None);
-        }
-        Ok(tcp_ping(&s.host, s.port))
+        let s = servers.iter().find(|s| s.name == name).ok_or("такого сервера нет в токене")?;
+        Ok::<_, String>((s.host.clone(), s.port))
     })
-    .await
-    .map_err(|e| e.to_string())?
+    .await??;
+    if host.is_empty() || port == 0 {
+        return Ok(None);
+    }
+    Ok(tcp_ping(&host, port).await)
 }
 
 #[tauri::command]

@@ -26,6 +26,11 @@ mod zapret;
 mod zapret_tools;
 
 use serde::Serialize;
+
+/// Выполняет блокирующую работу (файлы, PowerShell, sc) в отдельном потоке, чтобы не держать окно и другие команды.
+pub(crate) async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
+}
 use std::sync::Mutex;
 use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},

@@ -1184,6 +1184,9 @@ pub(crate) fn is_running() -> bool {
     running()
 }
 
+/// Когда и с каким итогом в последний раз искали ядро среди процессов: поиск запускает PowerShell.
+static SEEN: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+
 fn running() -> bool {
     let own = {
         let mut g = CHILD.lock().unwrap();
@@ -1192,7 +1195,18 @@ fn running() -> bool {
             None => false,
         }
     };
-    own || !our_pids().is_empty()
+    if own {
+        return true;
+    }
+    let mut seen = SEEN.lock().unwrap();
+    match *seen {
+        Some((at, found)) if at.elapsed() < Duration::from_secs(15) => found,
+        _ => {
+            let found = !our_pids().is_empty();
+            *seen = Some((Instant::now(), found));
+            found
+        }
+    }
 }
 
 fn stop_process() {
@@ -1202,6 +1216,7 @@ fn stop_process() {
     for pid in our_pids() {
         crate::zapret::kill_pid(pid);
     }
+    *SEEN.lock().unwrap() = None;
 }
 
 fn exe_path() -> Result<PathBuf, String> {
@@ -1788,16 +1803,15 @@ pub async fn cmd_vless_profile_view(id: String) -> Result<String, String> {
 
 /// Пинг одного сервера: время установки TCP-соединения, лучший из двух замеров. `None`: нет ответа.
 pub async fn cmd_vless_ping_one(id: String) -> Result<Option<u32>, String> {
-    blocking(move || {
-        let s = read_profiles()
-            .into_iter()
-            .find(|s| s.id == id)
-            .ok_or("Такого сервера нет.")?;
-        Ok(parse_link(&s.link)
-            .ok()
-            .and_then(|n| crate::fptn::tcp_ping(&n.address, n.port)))
+    let node = blocking(move || {
+        let s = read_profiles().into_iter().find(|s| s.id == id).ok_or("Такого сервера нет.")?;
+        Ok(parse_link(&s.link).ok())
     })
-    .await
+    .await?;
+    Ok(match node {
+        Some(n) => crate::fptn::tcp_ping(&n.address, n.port).await,
+        None => None,
+    })
 }
 
 pub async fn cmd_vless_processes() -> Result<Vec<Proc>, String> {
