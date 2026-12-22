@@ -91,8 +91,17 @@ button { font: inherit; color: inherit; }
 .stage { max-width: 1480px; margin: 0 auto; display: grid; gap: 18px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.mark { width: 46px; height: 46px; border-radius: 13px; background: linear-gradient(145deg, #0f2d2b, #0b1822); border: 1px solid var(--line-2); display: grid; place-items: center; color: var(--accent); flex: none; }
+.mark { appearance: none; width: 46px; height: 46px; padding: 0; border-radius: 13px; background: linear-gradient(145deg, #0f2d2b, #0b1822); border: 1px solid var(--line-2); display: grid; place-items: center; color: var(--accent); flex: none; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
+.mark:hover { transform: translateY(-1px); box-shadow: 0 5px 18px rgba(47, 227, 165, .18); }
+.mark:focus-visible, .titlebar .ttl:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .mark .ic { width: 30px; height: 30px; }
+.titlebar .ttl { cursor: pointer; user-select: none; }
+.titlebar .ttl .ic { transition: transform .18s ease; }
+.bunt-logo-tap { animation: bunt-logo-tap .24s cubic-bezier(.2,.8,.2,1); }
+.titlebar .ttl.bunt-logo-tap .ic { animation: bunt-logo-tap .24s cubic-bezier(.2,.8,.2,1); }
+@keyframes bunt-logo-tap { 35% { transform: scale(.82) rotate(-8deg); } 75% { transform: scale(1.12) rotate(4deg); } }
+.bunt-bird-flight { position: fixed; z-index: 999999; max-width: none; margin: 0; object-fit: contain; pointer-events: none; user-select: none; will-change: transform, opacity; transform-origin: center; filter: drop-shadow(0 8px 18px rgba(14, 24, 34, .32)); backface-visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .bunt-logo-tap, .titlebar .ttl.bunt-logo-tap .ic { animation-duration: .12s; } }
 .wordmark { font-family: var(--font-display); font-weight: 600; font-size: 22px; letter-spacing: 0.01em; line-height: 1.1; }
 .tagline { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
 
