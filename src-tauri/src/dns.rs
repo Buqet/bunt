@@ -193,11 +193,8 @@ fn save(s: &Stored) -> Result<(), String> {
     if let Some(d) = p.parent() {
         fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    fs::write(
-        p,
-        serde_json::to_string_pretty(s).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("Не удалось сохранить настройки DNS: {e}"))
+    crate::atomic_file::write_json(&p, s)
+        .map_err(|e| format!("Не удалось сохранить настройки DNS: {e}"))
 }
 
 // ───────── проверка адресов ─────────

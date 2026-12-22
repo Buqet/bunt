@@ -234,11 +234,8 @@ pub(crate) fn load_config() -> Config {
 fn save_config(c: &Config) -> Result<(), String> {
     let dir = data_dir()?;
     fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать {}: {e}", dir.display()))?;
-    fs::write(
-        config_file()?,
-        serde_json::to_string_pretty(c).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("Не удалось записать настройки: {e}"))
+    crate::atomic_file::write_json(&config_file()?, c)
+        .map_err(|e| format!("Не удалось записать настройки: {e}"))
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -560,13 +557,13 @@ fn read_session() -> Session {
 fn write_session(s: &Session) {
     if let (Ok(dir), Ok(f)) = (data_dir(), session_file()) {
         let _ = fs::create_dir_all(dir);
-        let _ = fs::write(f, serde_json::to_string(s).unwrap_or_default());
+        let _ = crate::atomic_file::write_json(&f, s);
     }
 }
 
 fn set_enabled(on: bool) {
     if let Ok(p) = flag_file() {
-        let _ = fs::write(p, serde_json::json!({ "enabled": on }).to_string());
+        let _ = crate::atomic_file::write_json(&p, &serde_json::json!({ "enabled": on }));
     }
 }
 

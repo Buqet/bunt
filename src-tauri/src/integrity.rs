@@ -76,9 +76,7 @@ fn hash_dir(dir: &Path) -> Result<BTreeMap<String, String>, String> {
 /// Записывает список хешей для только что установленного компонента.
 pub fn write_manifest(dir: &Path) -> Result<(), String> {
     let files = hash_dir(dir)?;
-    let text = serde_json::to_string_pretty(&serde_json::json!({ "files": files }))
-        .map_err(|e| e.to_string())?;
-    fs::write(dir.join(MANIFEST), text).map_err(|e| e.to_string())
+    crate::atomic_file::write_json(&dir.join(MANIFEST), &serde_json::json!({ "files": files }))
 }
 
 #[derive(Serialize)]

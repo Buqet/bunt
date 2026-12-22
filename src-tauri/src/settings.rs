@@ -77,11 +77,7 @@ fn save(app: &AppHandle, s: &Settings) -> Result<(), String> {
     if let Some(dir) = f.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    fs::write(
-        f,
-        serde_json::to_string_pretty(s).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())
+    crate::atomic_file::write_json(&f, s)
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]

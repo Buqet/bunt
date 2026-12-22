@@ -126,11 +126,8 @@ pub(crate) fn load_config() -> Config {
 
 fn save_config(c: &Config) -> Result<(), String> {
     fs::create_dir_all(data_dir()?).map_err(|e| e.to_string())?;
-    fs::write(
-        config_file()?,
-        serde_json::to_string_pretty(c).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
+    crate::atomic_file::write_json(&config_file()?, c)
+        .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
 }
 
 // ───────── профили ─────────
@@ -589,7 +586,7 @@ fn read_session() -> Session {
 fn write_session(s: &Session) {
     if let (Ok(dir), Ok(f)) = (data_dir(), session_file()) {
         let _ = fs::create_dir_all(dir);
-        let _ = fs::write(f, serde_json::to_string(s).unwrap_or_default());
+        let _ = crate::atomic_file::write_json(&f, s);
     }
 }
 

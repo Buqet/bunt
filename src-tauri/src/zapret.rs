@@ -659,7 +659,7 @@ async fn start_inner_locked(
         last["game_tcp"] = ports.tcp.clone().into();
         last["game_udp"] = ports.udp.clone().into();
         last["enabled"] = true.into();
-        let _ = fs::write(root.join("zapret.json"), last.to_string());
+        let _ = crate::atomic_file::write_json(&root.join("zapret.json"), &last);
     }
     Ok(())
 }
@@ -675,7 +675,7 @@ pub(crate) fn set_enabled(on: bool) {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_else(|| serde_json::json!({}));
     v["enabled"] = serde_json::Value::Bool(on);
-    let _ = fs::write(path, v.to_string());
+    let _ = crate::atomic_file::write_json(&path, &v);
 }
 
 /// Останавливает запрет.
@@ -920,7 +920,7 @@ fn save_result(name: &str, checks: &[Check], error: Option<&str>) {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default();
     let v = merge_store(old, &component_version(), now_secs(), name, checks, error);
-    let _ = fs::write(path, v.to_string());
+    let _ = crate::atomic_file::write_json(&path, &v);
 }
 
 /// Сохранённые результаты проверки для установленной версии (пусто, если версия другая).
@@ -1114,7 +1114,7 @@ async fn run_test(
         let path = root.join("zapret.json");
         match &prev_raw {
             Some(raw) => {
-                let _ = fs::write(&path, raw);
+                let _ = crate::atomic_file::write(&path, raw.as_bytes());
             }
             None => {
                 let _ = fs::remove_file(&path);
@@ -1183,11 +1183,7 @@ pub fn zapret_scan_set(hours: Option<u64>, last: Option<u64>) -> Result<ScanCfg,
     if let Some(l) = last {
         cfg.last = l;
     }
-    fs::write(
-        scan_path()?,
-        serde_json::to_string(&cfg).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    crate::atomic_file::write_json(&scan_path()?, &cfg).map_err(|e| e.to_string())?;
     Ok(cfg)
 }
 

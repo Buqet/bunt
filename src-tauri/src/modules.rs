@@ -231,10 +231,7 @@ fn read_state(root: &Path) -> State {
 }
 
 fn write_state(root: &Path, state: &State) -> Result<(), String> {
-    let text = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
-    let tmp = root.join("state.json.tmp");
-    fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, root.join("state.json")).map_err(|e| e.to_string())
+    crate::atomic_file::write_json(&root.join("state.json"), state)
 }
 
 #[derive(Deserialize, Clone)]

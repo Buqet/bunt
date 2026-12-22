@@ -21,10 +21,7 @@ use std::{
     net::{IpAddr, Ipv4Addr},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Mutex, OnceLock,
-    },
+    sync::{Mutex, OnceLock},
     time::Duration,
 };
 use tauri::AppHandle;
@@ -134,7 +131,6 @@ impl Default for Config {
 }
 
 static VERETENO_HANDLE: OnceLock<Mutex<Option<vereteno::Handle>>> = OnceLock::new();
-static CONFIG_WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
 static CONFIG_UPDATE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub(crate) async fn operation_guard() -> tokio::sync::MutexGuard<'static, ()> {
@@ -348,21 +344,8 @@ fn save_config(c: &Config) -> Result<(), String> {
     let dir = data_dir()?;
     fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать {}: {e}", dir.display()))?;
     let path = config_file()?;
-    let temp = dir.join(format!(
-        ".config-{}-{}.tmp",
-        std::process::id(),
-        CONFIG_WRITE_SEQ.fetch_add(1, Ordering::Relaxed)
-    ));
-    let text = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
-    if let Err(e) = fs::write(&temp, text) {
-        let _ = fs::remove_file(&temp);
-        return Err(format!("Не удалось записать временные настройки: {e}"));
-    }
-    if let Err(e) = fs::rename(&temp, &path) {
-        let _ = fs::remove_file(&temp);
-        return Err(format!("Не удалось сохранить настройки: {e}"));
-    }
-    Ok(())
+    crate::atomic_file::write_json(&path, c)
+        .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
 }
 
 /// Аргументы командной строки прокси по настройкам.
@@ -482,7 +465,7 @@ fn flag_path() -> Result<PathBuf, String> {
 
 pub(crate) fn set_enabled(on: bool) {
     if let Ok(p) = flag_path() {
-        let _ = fs::write(p, serde_json::json!({ "enabled": on }).to_string());
+        let _ = crate::atomic_file::write_json(&p, &serde_json::json!({ "enabled": on }));
     }
 }
 

@@ -49,7 +49,7 @@ pub(crate) fn set_meta(key: &str, value: serde_json::Value) {
     };
     let mut m = read_json(&path);
     m[key] = value;
-    let _ = fs::write(path, m.to_string());
+    let _ = crate::atomic_file::write_json(&path, &m);
 }
 
 /// Режим YouTube WS (настройка «YouTube WS» из service.bat Flowseal): disabled | ws-fake | ws-disorder | ws-disorder2.
@@ -1045,9 +1045,9 @@ pub fn zapret_targets_set(hosts: Vec<String>) -> Result<Vec<String>, String> {
     if out.len() > 20 {
         return Err("Можно добавить не больше 20 сайтов".into());
     }
-    fs::write(
-        root_file("zapret-targets.json")?,
-        serde_json::json!({ "hosts": out }).to_string(),
+    crate::atomic_file::write_json(
+        &root_file("zapret-targets.json")?,
+        &serde_json::json!({ "hosts": out }),
     )
     .map_err(|e| e.to_string())?;
     Ok(out)

@@ -209,10 +209,7 @@ pub(crate) fn load_config() -> Config {
 
 fn save_config(c: &Config) -> Result<(), String> {
     fs::create_dir_all(data_dir()?).map_err(|e| e.to_string())?;
-    fs::write(
-        file("config.json")?,
-        serde_json::to_string_pretty(c).map_err(|e| e.to_string())?,
-    )
+    crate::atomic_file::write_json(&file("config.json")?, c)
     .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
 }
 
@@ -675,7 +672,7 @@ fn read_profiles() -> Vec<Stored> {
 fn write_profiles(list: &[Stored]) -> Result<(), String> {
     fs::create_dir_all(data_dir()?).map_err(|e| e.to_string())?;
     let f = file("profiles.json")?;
-    fs::write(&f, serde_json::to_string(list).map_err(|e| e.to_string())?)
+    crate::atomic_file::write_json(&f, list)
         .map_err(|e| format!("Не удалось сохранить профили: {e}"))?;
     lock_down(&f);
     Ok(())
@@ -1034,7 +1031,7 @@ fn read_session() -> Session {
 fn write_session(s: &Session) {
     if let (Ok(dir), Ok(f)) = (data_dir(), file("session.json")) {
         let _ = fs::create_dir_all(dir);
-        let _ = fs::write(f, serde_json::to_string(s).unwrap_or_default());
+        let _ = crate::atomic_file::write_json(&f, s);
     }
 }
 
@@ -1327,11 +1324,7 @@ fn connect_blocking(id: &str) -> Result<(), String> {
     fs::create_dir_all(&rdir).map_err(|e| e.to_string())?;
     lock_down(&rdir);
     let conf = rdir.join("config.json");
-    fs::write(
-        &conf,
-        serde_json::to_string_pretty(&build_config(&node, &addr, &cfg, tun))
-            .map_err(|e| e.to_string())?,
-    )
+    crate::atomic_file::write_json(&conf, &build_config(&node, &addr, &cfg, tun))
     .map_err(|e| format!("Не удалось записать конфиг: {e}"))?;
     lock_down(&rdir);
     lock_down(&conf);
