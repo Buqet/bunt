@@ -8,8 +8,8 @@
 //! * цифровые подписи драйверов и исполняемых файлов;
 //! * службы и драйверы (zapret, WinDivert): запускаются ли они из папки Бунта и подписаны ли;
 //! * автозапуск Бунта (реестр и планировщик) и записи hosts, которые перенаправляют нужные сайты;
-//! * сверку с оригинальным релизом на GitHub: она не зависит от файлов на диске, поэтому ловит
-//!   и подмену самого списка хешей.
+//! * сверку с оригинальным релизом на GitHub только после совпадения SHA-256 digest архива: она не зависит
+//!   от файлов на диске, поэтому ловит и подмену самого списка хешей.
 //!
 //! Злоумышленник с правами администратора может подменить и список хешей, поэтому для полной
 //! уверенности есть сверка с GitHub.
@@ -893,6 +893,34 @@ fn online_unsupported_notice(id: &str, label: &str) -> Item {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum ArchiveTrust {
+    Verified,
+    Unverified,
+    Mismatch,
+}
+
+fn archive_trust(bytes: &[u8], digest: Option<&str>) -> ArchiveTrust {
+    let Some(expected) = digest.and_then(|d| d.strip_prefix("sha256:")) else {
+        return ArchiveTrust::Unverified;
+    };
+    if hex::encode(Sha256::digest(bytes)).eq_ignore_ascii_case(expected) {
+        ArchiveTrust::Verified
+    } else {
+        ArchiveTrust::Mismatch
+    }
+}
+
+fn online_digest_unavailable_notice(id: &str, label: &str) -> Item {
+    Item {
+        group: "Сверка с GitHub".into(),
+        comp: id.into(),
+        title: format!("{label}: сверка не подтверждена SHA-256 digest"),
+        state: "warn".into(),
+        note: Some("GitHub API не сообщил поддерживаемый SHA-256 digest. Архив загружен по HTTPS, но его целостность криптографически не подтверждена; сравнение архива с установленными файлами не выполнялось. Это не означает, что файлы совпадают.".into()),
+    }
+}
+
 async fn verify_one(id: &'static str, label: &str) -> Vec<Item> {
     let title = format!("{label}: сверка с оригиналом на GitHub");
     let Ok(dir) = crate::modules::active_dir(id) else {
@@ -935,15 +963,13 @@ async fn verify_one(id: &'static str, label: &str) -> Vec<Item> {
             )]
         }
     };
-    // Эталон надёжен, только если архив совпал с хешем, который сообщает GitHub
-    let mut weak = false;
-    match digest.as_deref().and_then(|d| d.strip_prefix("sha256:")) {
-        Some(expected) => {
-            if !hex::encode(Sha256::digest(&bytes)).eq_ignore_ascii_case(expected) {
-                return vec![item(&title, "bad", Some("Скачанный архив не совпал с хешем GitHub. Сверке верить нельзя, проверьте соединение.".into()))];
-            }
+    // Без подтверждённого digest архив не используется как эталон даже при успешной загрузке по HTTPS.
+    match archive_trust(&bytes, digest.as_deref()) {
+        ArchiveTrust::Verified => {}
+        ArchiveTrust::Mismatch => {
+            return vec![item(&title, "bad", Some("Скачанный архив не совпал с SHA-256 digest GitHub. Сверке верить нельзя, проверьте соединение.".into()))];
         }
-        None => weak = true,
+        ArchiveTrust::Unverified => return vec![online_digest_unavailable_notice(id, label)],
     }
 
     let reference =
@@ -987,16 +1013,11 @@ async fn verify_one(id: &'static str, label: &str) -> Vec<Item> {
     let mut out = Vec::new();
     if changed.is_empty() && missing.is_empty() {
         let note = format!(
-            "Файлов сверено: {}. Все совпадают с оригинальным релизом {}.{}",
+            "Файлов сверено: {}. Все совпадают с оригинальным релизом {} с подтверждённым SHA-256 digest.",
             reference.len(),
-            version,
-            if weak {
-                " GitHub не сообщил хеш архива, поэтому эталон менее надёжен."
-            } else {
-                ""
-            }
+            version
         );
-        out.push(item(&title, if weak { "info" } else { "ok" }, Some(note)));
+        out.push(item(&title, "ok", Some(note)));
     } else {
         let mut parts = Vec::new();
         if !changed.is_empty() {
@@ -1286,6 +1307,29 @@ mod tests {
             assert!(notice.title.contains("не поддерживается"));
             assert!(notice.note.unwrap().contains("не выполнялась"));
         }
+    }
+
+    #[test]
+    fn online_archive_without_digest_is_not_a_trusted_reference() {
+        let bytes = b"release archive";
+        let digest = format!("sha256:{}", hex::encode(Sha256::digest(bytes)));
+        assert_eq!(archive_trust(bytes, Some(&digest)), ArchiveTrust::Verified);
+        assert_eq!(archive_trust(bytes, None), ArchiveTrust::Unverified);
+        assert_eq!(
+            archive_trust(bytes, Some("sha512:unsupported")),
+            ArchiveTrust::Unverified
+        );
+        assert_eq!(
+            archive_trust(bytes, Some("sha256:wrong")),
+            ArchiveTrust::Mismatch
+        );
+
+        let notice = online_digest_unavailable_notice("discord", "Discord");
+        assert_eq!(notice.state, "warn");
+        assert!(notice.title.contains("не подтверждена SHA-256 digest"));
+        let note = notice.note.unwrap();
+        assert!(note.contains("по HTTPS"));
+        assert!(note.contains("сравнение архива с установленными файлами не выполнялось"));
     }
 
     #[test]

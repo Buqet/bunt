@@ -2935,12 +2935,15 @@
     if (S.sec.running) return;
     if (!inTauri) { toast('Сверка с GitHub работает только в приложении', 'warn'); return; }
     S.sec.running = true;
-    S.sec.items = [{ t: 'Скачиваем оригинальный релиз и сверяем файлы…', st: 'run' }];
+    S.sec.items = [{ t: 'Проверяем SHA-256 digest релиза перед сравнением файлов…', st: 'run' }];
     renderSecurity();
     T.core.invoke('integrity_verify_online').then(function (list) {
       S.sec.items = list.map(function (r) { return { t: r.title, st: r.state, note: r.note, g: r.group, c: r.comp }; });
       var bad = list.filter(function (r) { return r.state === 'bad'; }).length;
-      addLog(bad ? { m: 'Сверка с GitHub: найдены отличия от оригинала (' + bad + ').' } : { m: 'Сверка с GitHub завершена.', ok: true });
+      var warn = list.filter(function (r) { return r.state === 'warn'; }).length;
+      if (bad) addLog({ m: 'Сверка с GitHub: найдены отличия от оригинала (' + bad + ').' });
+      else if (warn) addLog({ m: 'Сверка с GitHub завершена с замечаниями (' + warn + '): неподтверждённые архивы не сравнивались с установленными файлами.' });
+      else addLog({ m: 'Сверка с GitHub завершена.', ok: true });
     }).catch(function (err) {
       S.sec.items = [{ t: 'Сверка не выполнена', st: 'bad', note: String(err) }];
     }).then(function () {
