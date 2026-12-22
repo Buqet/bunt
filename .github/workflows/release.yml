@@ -22,16 +22,11 @@ jobs:
 
       - uses: swatinem/rust-cache@v2
 
-      - name: Проверить, что версия совпадает с тегом
+      - name: Проверить согласованность версий и тега
         shell: bash
         env:
           TAG: ${{ github.ref_name }}
-        run: |
-          CONF=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          if [ "v$CONF" != "$TAG" ]; then
-            echo "Версия в tauri.conf.json ($CONF) не совпадает с тегом $TAG"
-            exit 1
-          fi
+        run: node scripts/check-version.mjs "$TAG"
 
       - name: Описание релиза из CHANGELOG.md
         id: notes

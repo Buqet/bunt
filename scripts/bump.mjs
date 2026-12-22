@@ -1,4 +1,4 @@
-// Поднимает версию во всех местах сразу: npm run bump -- 0.1.1
+// Синхронно обновляет версию во всех manifests и lock-файлах: npm run bump -- 0.1.1
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const version = process.argv[2];
@@ -7,21 +7,60 @@ if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) {
   process.exit(1);
 }
 
-function patch(path, pattern, replacement) {
-  const text = readFileSync(path, 'utf8');
+function replaceRequired(text, pattern, replacement, path) {
   if (!pattern.test(text)) {
-    console.error(`Не нашёл версию в ${path}`);
-    process.exit(1);
+    throw new Error(`Не нашёл версию в ${path}`);
   }
-  writeFileSync(path, text.replace(pattern, replacement));
+  return text.replace(pattern, replacement);
 }
 
-patch('src-tauri/tauri.conf.json', /("version":\s*")[^"]+(")/, `$1${version}$2`);
-patch('src-tauri/Cargo.toml', /^version = ".*"$/m, `version = "${version}"`);
-patch('package.json', /("version":\s*")[^"]+(")/, `$1${version}$2`);
+const tauriPath = 'src-tauri/tauri.conf.json';
+const cargoTomlPath = 'src-tauri/Cargo.toml';
+const packagePath = 'package.json';
+const cargoLockPath = 'Cargo.lock';
+const packageLockPath = 'package-lock.json';
 
-console.log(`Версия ${version} записана в tauri.conf.json, Cargo.toml и package.json.`);
-console.log('Дальше:');
-console.log(`  git commit -am "v${version}"`);
-console.log(`  git tag v${version}`);
-console.log('  git push && git push --tags');
+const tauriText = replaceRequired(
+  readFileSync(tauriPath, 'utf8'),
+  /(\"version\":\s*\")[^\"]+(\")/,
+  `$1${version}$2`,
+  tauriPath,
+);
+const cargoTomlText = replaceRequired(
+  readFileSync(cargoTomlPath, 'utf8'),
+  /^version = \"[^\"]+\"$/m,
+  `version = \"${version}\"`,
+  cargoTomlPath,
+);
+const packageText = replaceRequired(
+  readFileSync(packagePath, 'utf8'),
+  /(^  \"version\":\s*\")[^\"]+(\")/m,
+  `$1${version}$2`,
+  packagePath,
+);
+
+const cargoLockPathPattern = /(^\[\[package\]\]\nname = \"bunt\"\nversion = \")[^\"]+(\")/m;
+const cargoLockText = replaceRequired(
+  readFileSync(cargoLockPath, 'utf8'),
+  cargoLockPathPattern,
+  `$1${version}$2`,
+  cargoLockPath,
+);
+
+const packageLock = JSON.parse(readFileSync(packageLockPath, 'utf8'));
+if (!packageLock.packages?.['']) {
+  throw new Error(`Не нашёл корневой пакет в ${packageLockPath}`);
+}
+packageLock.version = version;
+packageLock.packages[''].version = version;
+const packageLockText = `${JSON.stringify(packageLock, null, 2)}\n`;
+
+writeFileSync(tauriPath, tauriText);
+writeFileSync(cargoTomlPath, cargoTomlText);
+writeFileSync(packagePath, packageText);
+writeFileSync(cargoLockPath, cargoLockText);
+writeFileSync(packageLockPath, packageLockText);
+
+console.log(`Версия ${version} записана в manifests и lock-файлы.`);
+console.log('Проверьте результат: npm run check:version');
+console.log(`После проверки добавьте изменения в Git, создайте коммит и тег v${version}.`);
