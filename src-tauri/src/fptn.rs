@@ -33,14 +33,34 @@ const READY_MARK: &str = "Routing setup completed successfully";
 
 pub(crate) const BYPASS_METHODS: &[&str] = &[
     "obfuscation",
-    "sni-spoofing-chrome-149", "sni-spoofing-chrome-148", "sni-spoofing-chrome-147", "sni-spoofing-chrome-146", "sni-spoofing-chrome-145",
-    "sni-spoofing-firefox-151", "sni-spoofing-firefox-150", "sni-spoofing-firefox-149",
-    "sni-spoofing-yandex-26-4", "sni-spoofing-yandex-26-3", "sni-spoofing-yandex-25", "sni-spoofing-yandex-24",
-    "sni-spoofing-safari-26-5", "sni-spoofing-safari-26-4",
+    "sni-spoofing-chrome-149",
+    "sni-spoofing-chrome-148",
+    "sni-spoofing-chrome-147",
+    "sni-spoofing-chrome-146",
+    "sni-spoofing-chrome-145",
+    "sni-spoofing-firefox-151",
+    "sni-spoofing-firefox-150",
+    "sni-spoofing-firefox-149",
+    "sni-spoofing-yandex-26-4",
+    "sni-spoofing-yandex-26-3",
+    "sni-spoofing-yandex-25",
+    "sni-spoofing-yandex-24",
+    "sni-spoofing-safari-26-5",
+    "sni-spoofing-safari-26-4",
 ];
-const STRATEGIES: &[&str] = &["rolling-tunnel", "dual-rolling-tunnel", "triple-rolling-tunnel"];
+const STRATEGIES: &[&str] = &[
+    "rolling-tunnel",
+    "dual-rolling-tunnel",
+    "triple-rolling-tunnel",
+];
 
 static CHILD: Mutex<Option<Child>> = Mutex::new(None);
+static OPERATION_LOCK: crate::operation_lock::OperationLock =
+    crate::operation_lock::OperationLock::new("FPTN");
+
+pub(crate) fn operation_guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    OPERATION_LOCK.lock()
+}
 
 fn root() -> Result<PathBuf, String> {
     Ok(crate::modules::modules_root()?.join("fptn"))
@@ -123,18 +143,26 @@ impl Default for Config {
 }
 
 fn list(text: &str) -> Vec<String> {
-    text.split(|c: char| c == ',' || c == ';' || c.is_whitespace()).filter(|s| !s.is_empty()).map(String::from).collect()
+    text.split(|c: char| c == ',' || c == ';' || c.is_whitespace())
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 fn valid_net(s: &str) -> bool {
     match s.split_once('/') {
-        Some((ip, p)) => ip.parse::<Ipv4Addr>().is_ok() && p.parse::<u8>().map(|n| n <= 32).unwrap_or(false),
+        Some((ip, p)) => {
+            ip.parse::<Ipv4Addr>().is_ok() && p.parse::<u8>().map(|n| n <= 32).unwrap_or(false)
+        }
         None => s.parse::<Ipv4Addr>().is_ok(),
     }
 }
 
 fn valid_domain(d: &str) -> bool {
-    !d.is_empty() && d.len() <= 253 && d.chars().all(|c| c.is_alphanumeric() || c == '.' || c == '-')
+    !d.is_empty()
+        && d.len() <= 253
+        && d.chars()
+            .all(|c| c.is_alphanumeric() || c == '.' || c == '-')
 }
 
 pub(crate) fn validate(c: &Config) -> Result<(), String> {
@@ -151,21 +179,34 @@ pub(crate) fn validate(c: &Config) -> Result<(), String> {
         return Err("MTU: от 576 до 65535.".into());
     }
     let n = c.tun_name.trim();
-    if n.is_empty() || n.len() > 32 || !n.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
+    if n.is_empty()
+        || n.len() > 32
+        || !n
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+    {
         return Err("Имя адаптера: до 32 символов, латиница, цифры, - и _.".into());
     }
     if c.tun_ip.parse::<Ipv4Addr>().is_err() {
         return Err("Адрес адаптера должен быть IPv4, например 10.0.0.1.".into());
     }
-    for (title, text) in [("Исключаемые сети", &c.exclude_networks), ("Сети через VPN", &c.include_networks)] {
+    for (title, text) in [
+        ("Исключаемые сети", &c.exclude_networks),
+        ("Сети через VPN", &c.include_networks),
+    ] {
         if let Some(bad) = list(text).iter().find(|s| !valid_net(s)) {
-            return Err(format!("{title}: «{bad}» не похоже на сеть. Пример: 192.168.0.0/16."));
+            return Err(format!(
+                "{title}: «{bad}» не похоже на сеть. Пример: 192.168.0.0/16."
+            ));
         }
     }
     if c.split_mode != "exclude" && c.split_mode != "include" {
         return Err("Режим раздельного туннеля: exclude или include.".into());
     }
-    for (title, text) in [("Домены раздельного туннеля", &c.split_domains), ("Чёрный список", &c.blacklist)] {
+    for (title, text) in [
+        ("Домены раздельного туннеля", &c.split_domains),
+        ("Чёрный список", &c.blacklist),
+    ] {
         if let Some(bad) = list(text).iter().find(|s| !valid_domain(s)) {
             return Err(format!("{title}: «{bad}» не похоже на домен."));
         }
@@ -173,20 +214,31 @@ pub(crate) fn validate(c: &Config) -> Result<(), String> {
     if c.preferred_server.chars().any(|ch| ch.is_control()) || c.preferred_server.len() > 200 {
         return Err("Предпочитаемый сервер: недопустимые символы.".into());
     }
-    if c.token.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+    if c.token
+        .chars()
+        .any(|ch| ch.is_whitespace() || ch.is_control())
+    {
         return Err("В токене не должно быть пробелов и переносов строк.".into());
     }
     Ok(())
 }
 
 pub(crate) fn load_config() -> Config {
-    config_file().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    config_file()
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn save_config(c: &Config) -> Result<(), String> {
     let dir = data_dir()?;
     fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать {}: {e}", dir.display()))?;
-    fs::write(config_file()?, serde_json::to_string_pretty(c).map_err(|e| e.to_string())?).map_err(|e| format!("Не удалось записать настройки: {e}"))
+    fs::write(
+        config_file()?,
+        serde_json::to_string_pretty(c).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("Не удалось записать настройки: {e}"))
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -229,19 +281,37 @@ pub(crate) fn parse_token(token: &str) -> Result<Vec<ServerEntry>, String> {
     } else {
         raw
     };
-    let v: serde_json::Value = serde_json::from_slice(&json_bytes).map_err(|e| format!("в токене не JSON: {e}"))?;
-    let list = v.get("servers").and_then(|x| x.as_array()).ok_or("в токене нет списка серверов")?;
+    let v: serde_json::Value =
+        serde_json::from_slice(&json_bytes).map_err(|e| format!("в токене не JSON: {e}"))?;
+    let list = v
+        .get("servers")
+        .and_then(|x| x.as_array())
+        .ok_or("в токене нет списка серверов")?;
     let mut out = Vec::new();
     for sv in list {
-        let name = sv.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
-        let host = sv.get("host").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let name = sv
+            .get("name")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
+        let host = sv
+            .get("host")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string();
         let port = sv.get("port").and_then(|x| x.as_u64()).unwrap_or(0) as u16;
         if !name.is_empty() {
             let hint = ["country_code", "countryCode", "country", "code"]
                 .iter()
                 .find_map(|k| sv.get(*k).and_then(|x| x.as_str()))
                 .unwrap_or("");
-            out.push(ServerEntry { label: super::geo::label(&name), code: super::geo::code_for(&name, hint), name, host, port });
+            out.push(ServerEntry {
+                label: super::geo::label(&name),
+                code: super::geo::code_for(&name, hint),
+                name,
+                host,
+                port,
+            });
         }
     }
     if out.is_empty() {
@@ -257,7 +327,11 @@ fn token_hint(t: &str) -> String {
     } else if chars.len() <= 12 {
         "••••".into()
     } else {
-        format!("{}…{}", chars[..5].iter().collect::<String>(), chars[chars.len() - 4..].iter().collect::<String>())
+        format!(
+            "{}…{}",
+            chars[..5].iter().collect::<String>(),
+            chars[chars.len() - 4..].iter().collect::<String>()
+        )
     }
 }
 
@@ -309,11 +383,21 @@ fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for ch in data.chunks(3) {
-        let n = (ch[0] as u32) << 16 | (*ch.get(1).unwrap_or(&0) as u32) << 8 | *ch.get(2).unwrap_or(&0) as u32;
+        let n = (ch[0] as u32) << 16
+            | (*ch.get(1).unwrap_or(&0) as u32) << 8
+            | *ch.get(2).unwrap_or(&0) as u32;
         out.push(T[(n >> 18) as usize & 63] as char);
         out.push(T[(n >> 12) as usize & 63] as char);
-        out.push(if ch.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if ch.len() > 2 { T[n as usize & 63] as char } else { '=' });
+        out.push(if ch.len() > 1 {
+            T[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if ch.len() > 2 {
+            T[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -325,7 +409,14 @@ pub(crate) fn ps(script: &str) -> Option<String> {
         let full = format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; {script}");
         let utf16: Vec<u8> = full.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
         let out = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", base64(&utf16).as_str()])
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-EncodedCommand",
+                base64(&utf16).as_str(),
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .ok()?;
@@ -383,22 +474,41 @@ foreach($a in $phys){
 
 pub(crate) fn parse_probe(text: &str) -> Result<Probe, String> {
     let start = text.find('{').ok_or("Пустой ответ при опросе сети")?;
-    let v: serde_json::Value = serde_json::from_str(text[start..].trim()).map_err(|e| format!("Непонятный ответ при опросе сети: {e}"))?;
+    let v: serde_json::Value = serde_json::from_str(text[start..].trim())
+        .map_err(|e| format!("Непонятный ответ при опросе сети: {e}"))?;
     let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
     let adapters = match v.get("adapters") {
-        Some(serde_json::Value::Array(a)) => a.iter().filter_map(|x| serde_json::from_value::<AdapterDns>(x.clone()).ok()).collect(),
-        Some(o @ serde_json::Value::Object(_)) => serde_json::from_value::<AdapterDns>(o.clone()).ok().into_iter().collect(),
+        Some(serde_json::Value::Array(a)) => a
+            .iter()
+            .filter_map(|x| serde_json::from_value::<AdapterDns>(x.clone()).ok())
+            .collect(),
+        Some(o @ serde_json::Value::Object(_)) => serde_json::from_value::<AdapterDns>(o.clone())
+            .ok()
+            .into_iter()
+            .collect(),
         _ => Vec::new(),
     };
-    Ok(Probe { gateway: s("gateway"), alias: s("alias"), index: v.get("index").and_then(|x| x.as_u64()).unwrap_or(0) as u32, adapters })
+    Ok(Probe {
+        gateway: s("gateway"),
+        alias: s("alias"),
+        index: v.get("index").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+        adapters,
+    })
 }
 
 fn safe_ns(s: &str) -> bool {
-    s.chars().all(|c| c.is_ascii_hexdigit() || matches!(c, '.' | ':' | ',' | ' '))
+    s.chars()
+        .all(|c| c.is_ascii_hexdigit() || matches!(c, '.' | ':' | ',' | ' '))
 }
 
 /// Сценарий очистки: маршруты FPTN, DNS, адаптер, кэш DNS. Все значения проверены заранее.
-pub(crate) fn repair_script(tun_ip: &str, tun_name: &str, gateway: &str, adapters: &[AdapterDns], remove_adapter: bool) -> String {
+pub(crate) fn repair_script(
+    tun_ip: &str,
+    tun_name: &str,
+    gateway: &str,
+    adapters: &[AdapterDns],
+    remove_adapter: bool,
+) -> String {
     let mut s = String::from("$ErrorActionPreference='SilentlyContinue'\n");
     s += &format!("Get-NetRoute | Where-Object {{ $_.NextHop -eq '{tun_ip}' }} | Remove-NetRoute -Confirm:$false\n");
     s += &format!("Get-NetRoute -InterfaceAlias '{tun_name}' | Remove-NetRoute -Confirm:$false\n");
@@ -407,7 +517,11 @@ pub(crate) fn repair_script(tun_ip: &str, tun_name: &str, gateway: &str, adapter
         s += &format!("Get-NetRoute | Where-Object {{ $_.NextHop -eq '{gateway}' -and $_.RouteMetric -eq 2 -and $_.DestinationPrefix -ne '0.0.0.0/0' }} | Remove-NetRoute -Confirm:$false\n");
     }
     for a in adapters.iter().filter(|a| safe_ns(&a.ns)) {
-        let servers: Vec<String> = a.ns.split(|c: char| c == ',' || c == ' ').filter(|x| !x.is_empty()).map(|x| format!("'{x}'")).collect();
+        let servers: Vec<String> =
+            a.ns.split(|c: char| c == ',' || c == ' ')
+                .filter(|x| !x.is_empty())
+                .map(|x| format!("'{x}'"))
+                .collect();
         s += &format!("$p=Get-ItemProperty ('HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\'+(Get-NetAdapter -InterfaceIndex {i}).InterfaceGuid); $cur=''; if($p){{$cur=[string]$p.NameServer}}\n", i = a.index);
         if servers.is_empty() {
             s += &format!("if($cur -ne ''){{ Set-DnsClientServerAddress -InterfaceIndex {} -ResetServerAddresses }}\n", a.index);
@@ -436,7 +550,11 @@ struct Session {
 }
 
 fn read_session() -> Session {
-    session_file().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    session_file()
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn write_session(s: &Session) {
@@ -464,7 +582,11 @@ fn is_enabled() -> bool {
 // ───────── процесс ─────────
 
 fn our_pids() -> Vec<u32> {
-    crate::zapret::list_procs(CLI_PROC).into_iter().filter(|(_, p)| crate::zapret::is_ours(p)).map(|(id, _)| id).collect()
+    crate::zapret::list_procs(CLI_PROC)
+        .into_iter()
+        .filter(|(_, p)| crate::zapret::is_ours(p))
+        .map(|(id, _)| id)
+        .collect()
 }
 
 pub(crate) fn is_running() -> bool {
@@ -502,7 +624,11 @@ fn strip_ansi(s: &str) -> String {
 }
 
 fn read_log() -> String {
-    log_file().ok().and_then(|p| fs::read(p).ok()).map(|b| strip_ansi(&String::from_utf8_lossy(&b))).unwrap_or_default()
+    log_file()
+        .ok()
+        .and_then(|p| fs::read(p).ok())
+        .map(|b| strip_ansi(&String::from_utf8_lossy(&b)))
+        .unwrap_or_default()
 }
 
 fn log_tail(n: usize) -> String {
@@ -512,11 +638,21 @@ fn log_tail(n: usize) -> String {
 }
 
 fn last_error(t: &str) -> String {
-    t.lines().rev().find(|l| l.contains("error") || l.contains("ERROR") || l.contains("Error")).map(|l| l.trim().to_string()).unwrap_or_default()
+    t.lines()
+        .rev()
+        .find(|l| l.contains("error") || l.contains("ERROR") || l.contains("Error"))
+        .map(|l| l.trim().to_string())
+        .unwrap_or_default()
 }
 
 /// Останавливает клиент FPTN Бунта.
 pub fn stop_process() {
+    if let Ok(_guard) = operation_guard() {
+        stop_process_locked();
+    }
+}
+
+fn stop_process_locked() {
     if let Some(mut c) = CHILD.lock().unwrap().take() {
         crate::process_tree::terminate(&mut c);
     }
@@ -529,28 +665,48 @@ pub fn stop_process() {
 fn repair(remove_adapter: bool) -> Result<String, String> {
     let cfg = load_config();
     let sess = read_session();
-    let tun_name = if sess.tun_name.is_empty() { cfg.tun_name.trim().to_string() } else { sess.tun_name.clone() };
-    let tun_ip = if sess.tun_ip.is_empty() { cfg.tun_ip.clone() } else { sess.tun_ip.clone() };
-    if tun_ip.parse::<Ipv4Addr>().is_err() || !tun_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+    let tun_name = if sess.tun_name.is_empty() {
+        cfg.tun_name.trim().to_string()
+    } else {
+        sess.tun_name.clone()
+    };
+    let tun_ip = if sess.tun_ip.is_empty() {
+        cfg.tun_ip.clone()
+    } else {
+        sess.tun_ip.clone()
+    };
+    if tun_ip.parse::<Ipv4Addr>().is_err()
+        || !tun_name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
         return Err("Неверные имя или адрес адаптера в сохранённой сессии.".into());
     }
     let gateway = if sess.gateway.parse::<Ipv4Addr>().is_ok() {
         sess.gateway.clone()
     } else {
-        probe().map(|p| p.gateway).unwrap_or_default().parse::<Ipv4Addr>().map(|a| a.to_string()).unwrap_or_default()
+        probe()
+            .map(|p| p.gateway)
+            .unwrap_or_default()
+            .parse::<Ipv4Addr>()
+            .map(|a| a.to_string())
+            .unwrap_or_default()
     };
     let script = repair_script(&tun_ip, &tun_name, &gateway, &sess.adapters, remove_adapter);
     let out = ps(&script).ok_or("Не удалось выполнить очистку сети (PowerShell)")?;
     let mut s = sess;
     s.active = false;
     write_session(&s);
-    let rep = out.find('{').and_then(|i| serde_json::from_str::<serde_json::Value>(out[i..].trim()).ok());
+    let rep = out
+        .find('{')
+        .and_then(|i| serde_json::from_str::<serde_json::Value>(out[i..].trim()).ok());
     Ok(match rep {
         Some(v) => {
             let gw = v.get("gateway").and_then(|x| x.as_str()).unwrap_or("");
             let al = v.get("alias").and_then(|x| x.as_str()).unwrap_or("");
             if gw.is_empty() {
-                "Маршруты FPTN убраны, но основной шлюз не найден: проверьте кабель или Wi-Fi.".to_string()
+                "Маршруты FPTN убраны, но основной шлюз не найден: проверьте кабель или Wi-Fi."
+                    .to_string()
             } else {
                 format!("Сеть восстановлена: основной шлюз {gw} ({al}).")
             }
@@ -560,7 +716,14 @@ fn repair(remove_adapter: bool) -> Result<String, String> {
 }
 
 pub(crate) fn require_admin() -> Result<(), String> {
-    if crate::settings::is_admin_sync() { Ok(()) } else { Err("Нужны права администратора: виртуальный адаптер и маршруты меняются только с ними.".into()) }
+    if crate::settings::is_admin_sync() {
+        Ok(())
+    } else {
+        Err(
+            "Нужны права администратора: виртуальный адаптер и маршруты меняются только с ними."
+                .into(),
+        )
+    }
 }
 
 fn connect_blocking() -> Result<(), String> {
@@ -611,10 +774,16 @@ fn connect_blocking() -> Result<(), String> {
     let errf = logf.try_clone().map_err(|e| e.to_string())?;
     let gw = pr.as_ref().map(|p| (p.gateway.as_str(), p.alias.as_str()));
     let mut cmd = Command::new(&exe);
-    cmd.args(build_args(&cfg, gw)).current_dir(&dir).stdin(Stdio::null()).stdout(Stdio::from(logf)).stderr(Stdio::from(errf));
+    cmd.args(build_args(&cfg, gw))
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(logf))
+        .stderr(Stdio::from(errf));
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let child = cmd.spawn().map_err(|e| format!("Не удалось запустить FPTN: {e}"))?;
+    let child = cmd
+        .spawn()
+        .map_err(|e| format!("Не удалось запустить FPTN: {e}"))?;
     *CHILD.lock().unwrap() = Some(child);
 
     for _ in 0..80 {
@@ -626,23 +795,27 @@ fn connect_blocking() -> Result<(), String> {
         let log = read_log();
         if exited {
             let why = last_error(&log);
-            stop_process();
+            stop_process_locked();
             let _ = repair(cfg.remove_adapter);
-            return Err(if why.is_empty() { "FPTN завершился сразу после запуска. Подробности в логе.".into() } else { format!("FPTN завершился: {why}") });
+            return Err(if why.is_empty() {
+                "FPTN завершился сразу после запуска. Подробности в логе.".into()
+            } else {
+                format!("FPTN завершился: {why}")
+            });
         }
         if log.contains(READY_MARK) {
             std::thread::sleep(Duration::from_millis(1200));
             return Ok(());
         }
     }
-    stop_process();
+    stop_process_locked();
     let _ = repair(cfg.remove_adapter);
     Err("FPTN не подключился за 40 секунд. Сеть возвращена в исходное состояние, подробности в логе.".into())
 }
 
 /// Отключение: остановка клиента и обязательная очистка сети.
 fn disconnect_blocking() -> Result<String, String> {
-    stop_process();
+    stop_process_locked();
     set_enabled(false);
     let cfg = load_config();
     // Дать системе закрыть адаптер, иначе pnputil не удалит его
@@ -652,6 +825,13 @@ fn disconnect_blocking() -> Result<String, String> {
 
 /// Вызывается при выходе из Бунта.
 pub fn shutdown() {
+    let Ok(_guard) = operation_guard() else {
+        return;
+    };
+    shutdown_locked();
+}
+
+pub(crate) fn shutdown_locked() {
     if running() || read_session().active {
         let _ = disconnect_blocking();
     }
@@ -670,17 +850,33 @@ pub struct Adapter {
 fn adapter_now() -> Adapter {
     let cfg = load_config();
     let name = cfg.tun_name.trim().to_string();
-    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') || name.is_empty() {
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        || name.is_empty()
+    {
         return Adapter::default();
     }
     let script = format!("$a=Get-NetAdapter -Name '{name}' -ErrorAction SilentlyContinue; if($a){{ [pscustomobject]@{{status=[string]$a.Status;description=[string]$a.InterfaceDescription}} | ConvertTo-Json -Compress }}");
-    let Some(out) = ps(&script) else { return Adapter::default() };
-    let Some(i) = out.find('{') else { return Adapter::default() };
+    let Some(out) = ps(&script) else {
+        return Adapter::default();
+    };
+    let Some(i) = out.find('{') else {
+        return Adapter::default();
+    };
     let v: serde_json::Value = serde_json::from_str(out[i..].trim()).unwrap_or_default();
     Adapter {
         exists: true,
-        status: v.get("status").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        description: v.get("description").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+        status: v
+            .get("status")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
+        description: v
+            .get("description")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
     }
 }
 
@@ -696,7 +892,11 @@ pub struct Foreign {
 fn foreign_procs() -> Vec<(u32, String)> {
     let mut out = Vec::new();
     for name in ["fptn-client", CLI_PROC] {
-        out.extend(crate::zapret::list_procs(name).into_iter().filter(|(_, p)| crate::zapret::is_foreign(p)));
+        out.extend(
+            crate::zapret::list_procs(name)
+                .into_iter()
+                .filter(|(_, p)| crate::zapret::is_foreign(p)),
+        );
     }
     out
 }
@@ -708,7 +908,11 @@ const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 fn foreign_autostart() -> Vec<String> {
     #[cfg(windows)]
     {
-        if let Ok(o) = Command::new("reg").args(["query", RUN_KEY]).creation_flags(CREATE_NO_WINDOW).output() {
+        if let Ok(o) = Command::new("reg")
+            .args(["query", RUN_KEY])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        {
             return parse_run_entries(&String::from_utf8_lossy(&o.stdout));
         }
     }
@@ -720,7 +924,11 @@ pub(crate) fn parse_run_entries(text: &str) -> Vec<String> {
     text.lines()
         .filter(|l| l.to_lowercase().contains("fptn"))
         .filter_map(|l| l.split_whitespace().next().map(String::from))
-        .filter(|n| !n.starts_with("HKEY") && n.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.')))
+        .filter(|n| {
+            !n.starts_with("HKEY")
+                && n.chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        })
         .collect()
 }
 
@@ -762,7 +970,11 @@ fn info(with_adapter: bool) -> Info {
         servers,
         token_error,
         config,
-        adapter: if with_adapter && cfg!(windows) { adapter_now() } else { Adapter::default() },
+        adapter: if with_adapter && cfg!(windows) {
+            adapter_now()
+        } else {
+            Adapter::default()
+        },
     }
 }
 
@@ -788,7 +1000,10 @@ pub(crate) fn tcp_ping(host: &str, port: u16) -> Option<u32> {
 pub async fn fptn_ping(name: String) -> Result<Option<u32>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let servers = parse_token(&load_config().token)?;
-        let s = servers.iter().find(|s| s.name == name).ok_or("такого сервера нет в токене")?;
+        let s = servers
+            .iter()
+            .find(|s| s.name == name)
+            .ok_or("такого сервера нет в токене")?;
         if s.host.is_empty() || s.port == 0 {
             return Ok(None);
         }
@@ -800,12 +1015,15 @@ pub async fn fptn_ping(name: String) -> Result<Option<u32>, String> {
 
 #[tauri::command]
 pub async fn fptn_status() -> Result<Info, String> {
-    tauri::async_runtime::spawn_blocking(|| info(true)).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(|| info(true))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub async fn fptn_connect() -> Result<Info, String> {
     tauri::async_runtime::spawn_blocking(|| {
+        let _guard = operation_guard()?;
         connect_blocking()?;
         set_enabled(true);
         Ok(info(true))
@@ -823,8 +1041,12 @@ pub struct Done {
 #[tauri::command]
 pub async fn fptn_disconnect() -> Result<Done, String> {
     tauri::async_runtime::spawn_blocking(|| {
+        let _guard = operation_guard()?;
         let message = disconnect_blocking()?;
-        Ok(Done { message, info: info(true) })
+        Ok(Done {
+            message,
+            info: info(true),
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -834,12 +1056,16 @@ pub async fn fptn_disconnect() -> Result<Done, String> {
 #[tauri::command]
 pub async fn fptn_repair() -> Result<Done, String> {
     tauri::async_runtime::spawn_blocking(|| {
+        let _guard = operation_guard()?;
         require_admin()?;
         if running() {
             return Err("FPTN подключён. Сначала отключите его.".into());
         }
         let message = repair(load_config().remove_adapter)?;
-        Ok(Done { message, info: info(true) })
+        Ok(Done {
+            message,
+            info: info(true),
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -883,7 +1109,10 @@ pub async fn fptn_clear_token() -> Result<Info, String> {
 pub async fn fptn_config_reset() -> Result<Info, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let token = load_config().token;
-        save_config(&Config { token, ..Config::default() })?;
+        save_config(&Config {
+            token,
+            ..Config::default()
+        })?;
         Ok(info(true))
     })
     .await
@@ -894,6 +1123,7 @@ pub async fn fptn_config_reset() -> Result<Info, String> {
 #[tauri::command]
 pub async fn fptn_adapter(action: String) -> Result<Info, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = operation_guard()?;
         require_admin()?;
         let name = load_config().tun_name.trim().to_string();
         if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
@@ -926,14 +1156,19 @@ pub async fn fptn_adapter(action: String) -> Result<Info, String> {
 /// Последние строки лога клиента.
 #[tauri::command]
 pub async fn fptn_log() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(|| log_tail(60)).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(|| log_tail(60))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub async fn fptn_foreign() -> Result<Foreign, String> {
-    tauri::async_runtime::spawn_blocking(|| Foreign { procs: foreign_procs().into_iter().map(|(_, p)| p).collect(), autostart: foreign_autostart() })
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(|| Foreign {
+        procs: foreign_procs().into_iter().map(|(_, p)| p).collect(),
+        autostart: foreign_autostart(),
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Останавливает чужой FPTN (GUI или консоль) и по желанию убирает его из автозагрузки.
@@ -947,7 +1182,10 @@ pub async fn fptn_take_over(remove_autostart: bool) -> Result<(), String> {
             #[cfg(windows)]
             {
                 for name in foreign_autostart() {
-                    let _ = Command::new("reg").args(["delete", RUN_KEY, "/v", name.as_str(), "/f"]).creation_flags(CREATE_NO_WINDOW).output();
+                    let _ = Command::new("reg")
+                        .args(["delete", RUN_KEY, "/v", name.as_str(), "/f"])
+                        .creation_flags(CREATE_NO_WINDOW)
+                        .output();
                 }
             }
         }
@@ -966,7 +1204,10 @@ mod tests {
     use super::*;
 
     fn cfg() -> Config {
-        Config { token: "fptn:abc123".into(), ..Config::default() }
+        Config {
+            token: "fptn:abc123".into(),
+            ..Config::default()
+        }
     }
 
     #[test]
@@ -974,9 +1215,13 @@ mod tests {
         let a = build_args(&cfg(), Some(("192.168.1.1", "Ethernet")));
         let s = a.join(" ");
         assert!(s.starts_with("--access-token fptn:abc123 --tun-interface-name FPTN --tun-interface-ip 10.0.0.1 --sni google.com --mtu-size 1420"));
-        assert!(s.contains("--bypass-method sni-spoofing-yandex-26-4 --connection-strategy rolling-tunnel"));
+        assert!(s.contains(
+            "--bypass-method sni-spoofing-yandex-26-4 --connection-strategy rolling-tunnel"
+        ));
         assert!(s.contains("--exclude-tunnel-networks 10.0.0.0/8,192.168.0.0/16"));
-        assert!(s.contains("--enable-ad-block true --enable-split-tunnel false --split-tunnel-mode exclude"));
+        assert!(s.contains(
+            "--enable-ad-block true --enable-split-tunnel false --split-tunnel-mode exclude"
+        ));
         assert!(s.ends_with("--gateway-ip 192.168.1.1 --out-network-interface Ethernet"));
         assert!(!s.contains("--include-tunnel-networks") && !s.contains("--preferred-server"));
     }
@@ -985,13 +1230,20 @@ mod tests {
     fn optional_args_and_lists() {
         let c = Config {
             include_networks: "172.16.0.0/12, 1.2.3.4".into(),
-            split: true, split_mode: "include".into(), split_domains: "a.com b.org".into(),
-            blacklist: "x.ru,y.ru".into(), preferred_server: "Fin, Ger".into(), ..cfg()
+            split: true,
+            split_mode: "include".into(),
+            split_domains: "a.com b.org".into(),
+            blacklist: "x.ru,y.ru".into(),
+            preferred_server: "Fin, Ger".into(),
+            ..cfg()
         };
         validate(&c).unwrap();
         let s = build_args(&c, None).join(" ");
         assert!(s.contains("--include-tunnel-networks 172.16.0.0/12,1.2.3.4"));
-        assert!(s.contains("--split-tunnel-domains a.com,b.org") && s.contains("--blacklist-domains x.ru,y.ru"));
+        assert!(
+            s.contains("--split-tunnel-domains a.com,b.org")
+                && s.contains("--blacklist-domains x.ru,y.ru")
+        );
         assert!(s.contains("--preferred-server Fin, Ger") && !s.contains("--gateway-ip"));
     }
 
@@ -999,19 +1251,46 @@ mod tests {
     fn validation() {
         assert!(validate(&cfg()).is_ok());
         assert!(validate(&Config { mtu: 100, ..cfg() }).is_err());
-        assert!(validate(&Config { bypass_method: "x".into(), ..cfg() }).is_err());
-        assert!(validate(&Config { tun_name: "a'; calc; '".into(), ..cfg() }).is_err());
-        assert!(validate(&Config { tun_ip: "10.0.0".into(), ..cfg() }).is_err());
-        assert!(validate(&Config { exclude_networks: "10.0.0.0/33".into(), ..cfg() }).is_err());
-        assert!(validate(&Config { token: "a b".into(), ..cfg() }).is_err());
-        assert!(validate(&Config { split_domains: "bad_domain!".into(), ..cfg() }).is_err());
+        assert!(validate(&Config {
+            bypass_method: "x".into(),
+            ..cfg()
+        })
+        .is_err());
+        assert!(validate(&Config {
+            tun_name: "a'; calc; '".into(),
+            ..cfg()
+        })
+        .is_err());
+        assert!(validate(&Config {
+            tun_ip: "10.0.0".into(),
+            ..cfg()
+        })
+        .is_err());
+        assert!(validate(&Config {
+            exclude_networks: "10.0.0.0/33".into(),
+            ..cfg()
+        })
+        .is_err());
+        assert!(validate(&Config {
+            token: "a b".into(),
+            ..cfg()
+        })
+        .is_err());
+        assert!(validate(&Config {
+            split_domains: "bad_domain!".into(),
+            ..cfg()
+        })
+        .is_err());
     }
 
     #[test]
     fn parse_plain_token() {
         use base64::Engine;
         let j = r#"{"version":1,"service_name":"x","username":"u","password":"SECRET","servers":[{"name":"Finland","host":"1.2.3.4","port":443,"md5_fingerprint":"ab"},{"name":"Germany","host":"5.6.7.8","port":443,"md5_fingerprint":"cd"}]}"#;
-        let t = format!("fptn:{}", base64::engine::general_purpose::STANDARD.encode(j));
+        let t = format!(
+            "fptn:{}",
+            base64::engine::general_purpose::STANDARD.encode(j)
+        );
         let s = parse_token(&t).unwrap();
         assert_eq!(s.len(), 2);
         assert_eq!(s[0].name, "Finland");
@@ -1024,7 +1303,10 @@ mod tests {
     fn parse_real_token_from_env() {
         if let Ok(t) = std::env::var("FPTN_TEST_TOKEN") {
             let s = parse_token(&t).unwrap();
-            eprintln!("servers: {:?}", s.iter().map(|x| x.name.clone()).collect::<Vec<_>>());
+            eprintln!(
+                "servers: {:?}",
+                s.iter().map(|x| x.name.clone()).collect::<Vec<_>>()
+            );
             assert!(!s.is_empty());
         }
     }
@@ -1049,7 +1331,10 @@ mod tests {
     fn parses_probe() {
         let one = r#"{"gateway":"192.168.1.1","alias":"Ethernet","index":5,"adapters":{"alias":"Ethernet","index":5,"ns":""}}"#;
         let p = parse_probe(one).unwrap();
-        assert_eq!((p.gateway.as_str(), p.index, p.adapters.len()), ("192.168.1.1", 5, 1));
+        assert_eq!(
+            (p.gateway.as_str(), p.index, p.adapters.len()),
+            ("192.168.1.1", 5, 1)
+        );
         let two = r#"noise {"gateway":"10.1.1.1","alias":"Wi-Fi","index":9,"adapters":[{"alias":"Wi-Fi","index":9,"ns":"8.8.8.8,1.1.1.1"},{"alias":"Eth","index":3,"ns":""}]}"#;
         let p = parse_probe(two).unwrap();
         assert_eq!(p.adapters.len(), 2);
@@ -1059,15 +1344,31 @@ mod tests {
 
     #[test]
     fn repair_script_is_scoped() {
-        let ad = vec![AdapterDns { alias: "E".into(), index: 5, ns: String::new() }, AdapterDns { alias: "W".into(), index: 9, ns: "8.8.8.8,1.1.1.1".into() }];
+        let ad = vec![
+            AdapterDns {
+                alias: "E".into(),
+                index: 5,
+                ns: String::new(),
+            },
+            AdapterDns {
+                alias: "W".into(),
+                index: 9,
+                ns: "8.8.8.8,1.1.1.1".into(),
+            },
+        ];
         let s = repair_script("10.0.0.1", "FPTN", "192.168.1.1", &ad, true);
         assert!(s.contains("NextHop -eq '10.0.0.1'") && s.contains("-InterfaceAlias 'FPTN'"));
         assert!(s.contains("NextHop -eq '192.168.1.1' -and $_.RouteMetric -eq 2"));
-        assert!(s.contains("-InterfaceIndex 5 -ResetServerAddresses") && s.contains("-InterfaceIndex 9 -ServerAddresses ('8.8.8.8','1.1.1.1')"));
+        assert!(
+            s.contains("-InterfaceIndex 5 -ResetServerAddresses")
+                && s.contains("-InterfaceIndex 9 -ServerAddresses ('8.8.8.8','1.1.1.1')")
+        );
         assert!(s.contains("pnputil /remove-device"));
         assert!(!repair_script("10.0.0.1", "FPTN", "", &[], false).contains("pnputil"));
         // не должно быть сброса сети Windows
-        assert!(!s.to_lowercase().contains("winsock") && !s.to_lowercase().contains("int ip reset"));
+        assert!(
+            !s.to_lowercase().contains("winsock") && !s.to_lowercase().contains("int ip reset")
+        );
     }
 
     #[test]

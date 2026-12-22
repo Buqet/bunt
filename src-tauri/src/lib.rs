@@ -4,21 +4,22 @@
 //! обновлений из GitHub Releases, значок в трее, запуск одного экземпляра.
 //! Запуск запретов (winws), служба и компоненты появятся позже.
 
-mod integrity;
-mod modules;
-mod process_tree;
-mod settings;
+mod dns;
 mod fptn;
 mod geo;
-mod wg;
-mod dns;
-mod speedtest;
+mod integrity;
+mod modules;
+mod operation_lock;
+mod process_tree;
 mod proxy;
-mod vless;
-mod vcredist;
+mod settings;
+mod speedtest;
 mod telegram;
 mod telegram_share;
 mod tray_menu;
+mod vcredist;
+mod vless;
+mod wg;
 mod window_shape;
 mod zapret;
 mod zapret_tools;
@@ -142,7 +143,9 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             {
                 match button {
                     MouseButton::Left => show_main(tray.app_handle()),
-                    MouseButton::Right => tray_menu::open(tray.app_handle(), position.x, position.y),
+                    MouseButton::Right => {
+                        tray_menu::open(tray.app_handle(), position.x, position.y)
+                    }
                     _ => {}
                 }
             }
@@ -189,7 +192,9 @@ fn window_set_resizable(window: WebviewWindow, resizable: bool) -> Result<(), St
 /// Скругляет углы окна в кастомном стиле заголовка и возвращает обычную форму в классическом.
 #[cfg(windows)]
 fn shape_window(window: &tauri::Window, rounded: bool) {
-    if let (Ok(hwnd), Ok(size), Ok(scale)) = (window.hwnd(), window.outer_size(), window.scale_factor()) {
+    if let (Ok(hwnd), Ok(size), Ok(scale)) =
+        (window.hwnd(), window.outer_size(), window.scale_factor())
+    {
         window_shape::apply(hwnd.0 as isize, size.width, size.height, scale, rounded);
     }
 }
@@ -202,7 +207,9 @@ fn window_set_decorations(window: tauri::Window, decorations: bool) -> Result<()
     let inner = window.inner_size().map_err(|e| e.to_string())?;
     // Сначала снимаем обрезку по контуру, чтобы она не мешала смене рамки
     shape_window(&window, false);
-    window.set_decorations(decorations).map_err(|e| e.to_string())?;
+    window
+        .set_decorations(decorations)
+        .map_err(|e| e.to_string())?;
     window.set_shadow(decorations).map_err(|e| e.to_string())?;
     // Рамка меняет внешний размер окна, поэтому возвращаем прежний размер содержимого. Этот же вызов
     // заставляет WebView2 пересчитать свою область (вариант без подвижки на пиксель).
@@ -224,7 +231,9 @@ pub fn run() {
     settings::takeover_from_args();
     tauri::Builder::default()
         .manage(zapret::Zapret::default())
-        .manage(settings::SettingsState(Mutex::new(settings::Settings::default())))
+        .manage(settings::SettingsState(Mutex::new(
+            settings::Settings::default(),
+        )))
         .manage(tray_menu::TrayState::default())
         // Второй запуск просто поднимает уже открытое окно.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -376,7 +385,12 @@ pub fn run() {
             if window.label() != "main" {
                 return;
             }
-            let tray = window.state::<settings::SettingsState>().0.lock().unwrap().tray;
+            let tray = window
+                .state::<settings::SettingsState>()
+                .0
+                .lock()
+                .unwrap()
+                .tray;
             match event {
                 // Закрытие окна прячет Бунт в трей (выход есть в меню трея)
                 tauri::WindowEvent::CloseRequested { api, .. } if tray => {

@@ -5,14 +5,17 @@
 //! `winws.exe` сам, без cmd и без окна. Поэтому работают все стратегии, в том числе
 //! новые, а отдельной конвертации в другой формат не нужно.
 
-use tauri::Emitter;
 use std::{
     fs,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::{atomic::{AtomicBool, Ordering}, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::Duration,
 };
+use tauri::Emitter;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -21,11 +24,29 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Default)]
-pub struct Zapret(Mutex<Option<Child>>);
+pub struct Zapret(Mutex<Option<Child>>, tokio::sync::Mutex<()>);
 
 impl Zapret {
+    pub(crate) async fn operation_guard(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.1.lock().await
+    }
+
+    fn operation_guard_blocking(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        loop {
+            if let Ok(guard) = self.1.try_lock() {
+                return guard;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
     /// Останавливает запущенный запрет. Вызывается и при выходе из приложения.
     pub fn stop(&self) {
+        let _operation_guard = self.operation_guard_blocking();
+        self.stop_locked();
+    }
+
+    pub(crate) fn stop_locked(&self) {
         if let Some(mut child) = self.0.lock().unwrap().take() {
             crate::process_tree::terminate(&mut child);
         }
@@ -39,8 +60,17 @@ impl Zapret {
     /// (если её поставили из этой папки через service.bat) и драйвер WinDivert, который держит файлы открытыми.
     /// Чужие службы и драйверы, указывающие в другие папки, не трогает.
     pub fn remove_ours(&self) {
-        self.stop();
-        if service_exists("zapret") && service_binary("zapret").map(|p| is_ours(&p)).unwrap_or(false) {
+        let _operation_guard = self.operation_guard_blocking();
+        self.remove_ours_locked();
+    }
+
+    pub(crate) fn remove_ours_locked(&self) {
+        self.stop_locked();
+        if service_exists("zapret")
+            && service_binary("zapret")
+                .map(|p| is_ours(&p))
+                .unwrap_or(false)
+        {
             stop_service("zapret");
             let _ = sc(&["delete", "zapret"]);
         }
@@ -60,6 +90,12 @@ impl Zapret {
                 let _ = sc(&["delete", name]);
             }
         }
+    }
+
+    pub fn shutdown(&self) {
+        CANCEL.store(true, Ordering::SeqCst);
+        let _operation_guard = self.operation_guard_blocking();
+        self.stop_locked();
     }
 }
 
@@ -95,7 +131,11 @@ pub(crate) fn parse_binary_path(text: &str) -> Option<String> {
     let v = v.trim_start_matches("\\??\\");
     // у служб после пути идут аргументы: берём путь до .exe или .sys
     let low = v.to_lowercase();
-    let end = [".exe", ".sys"].iter().filter_map(|e| low.find(e).map(|i| i + e.len())).min().unwrap_or(v.len());
+    let end = [".exe", ".sys"]
+        .iter()
+        .filter_map(|e| low.find(e).map(|i| i + e.len()))
+        .min()
+        .unwrap_or(v.len());
     Some(v[..end].to_string())
 }
 
@@ -137,7 +177,9 @@ pub fn parse_bat(text: &str, v: &BatVars) -> Result<Parsed, String> {
         let line = line.trim_end();
         if exe.is_empty() {
             let lower = line.to_lowercase();
-            let found = ["winws2.exe", "winws.exe"].into_iter().find_map(|e| lower.find(e).map(|pos| (e, pos)));
+            let found = ["winws2.exe", "winws.exe"]
+                .into_iter()
+                .find_map(|e| lower.find(e).map(|pos| (e, pos)));
             let Some((e, pos)) = found else { continue };
             exe = e;
             collected.push_str(&line[pos + e.len()..]);
@@ -176,7 +218,10 @@ pub fn parse_bat(text: &str, v: &BatVars) -> Result<Parsed, String> {
     if s.contains('%') {
         return Err("В стратегии осталась неизвестная переменная. Обновите Бунт.".into());
     }
-    Ok(Parsed { exe: exe.to_string(), args: split_args(&s) })
+    Ok(Parsed {
+        exe: exe.to_string(),
+        args: split_args(&s),
+    })
 }
 
 /// Допустимый режим YouTube WS из текста: неизвестное значение выключает режим.
@@ -189,16 +234,26 @@ fn clean_ws_mode(v: &str) -> String {
 
 /// Режим из `utils/youtube_ws.enabled` (так же, как в service.bat): по умолчанию ws-disorder.
 fn youtube_ws_mode_file(dir: &Path) -> String {
-    let Ok(text) = fs::read_to_string(dir.join("utils").join("youtube_ws.enabled")) else { return "ws-disorder".into() };
-    clean_ws_mode(text.lines().find_map(|l| l.trim().strip_prefix("mode=")).unwrap_or(""))
+    let Ok(text) = fs::read_to_string(dir.join("utils").join("youtube_ws.enabled")) else {
+        return "ws-disorder".into();
+    };
+    clean_ws_mode(
+        text.lines()
+            .find_map(|l| l.trim().strip_prefix("mode="))
+            .unwrap_or(""),
+    )
 }
 
 /// Режим YouTube WS: выбранный в Бунте, иначе из файла Flowseal, иначе ws-disorder.
 pub(crate) fn youtube_ws_mode(dir: Option<&Path>) -> String {
-    if let Some(m) = crate::zapret_tools::meta().get("youtube_ws").and_then(|v| v.as_str()) {
+    if let Some(m) = crate::zapret_tools::meta()
+        .get("youtube_ws")
+        .and_then(|v| v.as_str())
+    {
         return clean_ws_mode(m);
     }
-    dir.map(youtube_ws_mode_file).unwrap_or_else(|| "ws-disorder".into())
+    dir.map(youtube_ws_mode_file)
+        .unwrap_or_else(|| "ws-disorder".into())
 }
 
 /// Значения `%YoutubeWSOptions%` и `%YoutubeWSProfile%` для выбранного режима. `lua`: папка со скриптами, с `\` на конце.
@@ -219,12 +274,30 @@ pub fn youtube_ws(mode: &str, lua: &str) -> (String, String) {
 }
 
 /// Разбирает стратегию из папки компонента со всеми путями и режимом YouTube WS.
-pub(crate) fn parse_strategy(dir: &Path, bat: &str, tcp: &str, udp: &str, game_filter: &str) -> Result<Parsed, String> {
+pub(crate) fn parse_strategy(
+    dir: &Path,
+    bat: &str,
+    tcp: &str,
+    udp: &str,
+    game_filter: &str,
+) -> Result<Parsed, String> {
     let bin = format!("{}\\", dir.join("bin").display());
     let lists = format!("{}\\", dir.join("lists").display());
     let lua = format!("{}\\", dir.join("lua").display());
     let (ws_options, ws_profile) = youtube_ws(&youtube_ws_mode(Some(dir)), &lua);
-    parse_bat(bat, &BatVars { bin: &bin, lists: &lists, lua: &lua, game: game_filter, game_tcp: tcp, game_udp: udp, ws_options: &ws_options, ws_profile: &ws_profile })
+    parse_bat(
+        bat,
+        &BatVars {
+            bin: &bin,
+            lists: &lists,
+            lua: &lua,
+            game: game_filter,
+            game_tcp: tcp,
+            game_udp: udp,
+            ws_options: &ws_options,
+            ws_profile: &ws_profile,
+        },
+    )
 }
 
 fn replace_ci(s: &str, from: &str, to: &str) -> String {
@@ -252,14 +325,25 @@ fn split_args(s: &str) -> Vec<String> {
     let mut has = false;
     for c in s.chars() {
         match c {
-            '"' => { quoted = !quoted; has = true; }
-            c if c.is_whitespace() && !quoted => {
-                if has { args.push(std::mem::take(&mut cur)); has = false; }
+            '"' => {
+                quoted = !quoted;
+                has = true;
             }
-            c => { cur.push(c); has = true; }
+            c if c.is_whitespace() && !quoted => {
+                if has {
+                    args.push(std::mem::take(&mut cur));
+                    has = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                has = true;
+            }
         }
     }
-    if has { args.push(cur); }
+    if has {
+        args.push(cur);
+    }
     args
 }
 
@@ -273,7 +357,10 @@ pub(crate) fn prepare_lists(dir: &Path, ipset: &str) -> Result<(), String> {
     let lists = dir.join("lists");
     fs::create_dir_all(&lists).map_err(|e| e.to_string())?;
     write_if_missing(&lists.join("ipset-exclude-user.txt"), "203.0.113.113/32\n");
-    write_if_missing(&lists.join("list-general-user.txt"), "# Never leave this file empty\ndomain.example.abc\n");
+    write_if_missing(
+        &lists.join("list-general-user.txt"),
+        "# Never leave this file empty\ndomain.example.abc\n",
+    );
     write_if_missing(&lists.join("list-exclude-user.txt"), "domain.example.abc\n");
     let target = lists.join("ipset-all.txt");
     match ipset {
@@ -319,7 +406,9 @@ pub(crate) fn list_procs(name: &str) -> Vec<(u32, String)> {
 
 fn norm(p: &str) -> String {
     let p = p.trim().trim_matches('"').replace('/', "\\");
-    p.trim_start_matches("\\\\?\\").trim_start_matches("\\??\\").to_lowercase()
+    p.trim_start_matches("\\\\?\\")
+        .trim_start_matches("\\??\\")
+        .to_lowercase()
 }
 
 /// Лежит ли файл внутри папки: сравнение по целым именам папок («modules» не совпадёт с «modules2»).
@@ -345,7 +434,11 @@ pub(crate) fn is_foreign(path: &str) -> bool {
 
 /// PID процессов winws.exe из нашей папки (чужие, например от службы Flowseal, не трогаем).
 pub(crate) fn our_pids() -> Vec<u32> {
-    list_winws().into_iter().filter(|(_, p)| is_ours(p)).map(|(id, _)| id).collect()
+    list_winws()
+        .into_iter()
+        .filter(|(_, p)| is_ours(p))
+        .map(|(id, _)| id)
+        .collect()
 }
 
 #[cfg(windows)]
@@ -369,7 +462,10 @@ pub(crate) fn service_exists(name: &str) -> bool {
 
 /// Служба zapret, поставленная Бунтом из своей папки.
 pub(crate) fn our_service() -> bool {
-    service_exists("zapret") && service_binary("zapret").map(|p| is_ours(&p)).unwrap_or(false)
+    service_exists("zapret")
+        && service_binary("zapret")
+            .map(|p| is_ours(&p))
+            .unwrap_or(false)
 }
 
 /// Служба zapret, которую поставили не из Бунта (например, service.bat из Flowseal).
@@ -403,9 +499,15 @@ pub fn valid_ports(s: &str) -> bool {
         return false;
     }
     s.split(',').all(|part| {
-        let port = |x: &str| x.parse::<u32>().map(|n| (1..=65535).contains(&n)).unwrap_or(false);
+        let port = |x: &str| {
+            x.parse::<u32>()
+                .map(|n| (1..=65535).contains(&n))
+                .unwrap_or(false)
+        };
         match part.split_once('-') {
-            Some((a, b)) => port(a) && port(b) && a.parse::<u32>().unwrap() <= b.parse::<u32>().unwrap(),
+            Some((a, b)) => {
+                port(a) && port(b) && a.parse::<u32>().unwrap() <= b.parse::<u32>().unwrap()
+            }
             None => port(part),
         }
     })
@@ -424,7 +526,11 @@ pub(crate) fn kill_pid(pid: u32) {
 }
 
 pub(crate) fn foreign_winws() -> Vec<String> {
-    list_winws().into_iter().filter(|(_, p)| is_foreign(p)).map(|(_, p)| p).collect()
+    list_winws()
+        .into_iter()
+        .filter(|(_, p)| is_foreign(p))
+        .map(|(_, p)| p)
+        .collect()
 }
 
 fn tail(path: &Path) -> String {
@@ -459,7 +565,8 @@ pub async fn zapret_start(
     game_udp: Option<String>,
 ) -> Result<(), String> {
     let ports = Ports::new(game_tcp, game_udp);
-    start_inner(&state, &strategy, &game, &ipset, &ports).await
+    let _operation_guard = state.operation_guard().await;
+    start_inner_locked(&state, &strategy, &game, &ipset, &ports).await
 }
 
 /// Порты Game Filter: отдельно TCP и UDP.
@@ -471,17 +578,33 @@ pub struct Ports {
 
 impl Ports {
     pub fn new(tcp: Option<String>, udp: Option<String>) -> Self {
-        let ok = |v: Option<String>| v.map(|x| x.trim().to_string()).filter(|x| valid_ports(x)).unwrap_or_else(|| "1024-65535".into());
-        Ports { tcp: ok(tcp), udp: ok(udp) }
+        let ok = |v: Option<String>| {
+            v.map(|x| x.trim().to_string())
+                .filter(|x| valid_ports(x))
+                .unwrap_or_else(|| "1024-65535".into())
+        };
+        Ports {
+            tcp: ok(tcp),
+            udp: ok(udp),
+        }
     }
 }
 
-async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, ports: &Ports) -> Result<(), String> {
-    if strategy.contains(['/', '\\']) || strategy.contains("..") || !strategy.starts_with("general") {
+async fn start_inner_locked(
+    state: &Zapret,
+    strategy: &str,
+    game: &str,
+    ipset: &str,
+    ports: &Ports,
+) -> Result<(), String> {
+    if strategy.contains(['/', '\\']) || strategy.contains("..") || !strategy.starts_with("general")
+    {
         return Err("Неверное имя стратегии".into());
     }
     if !crate::settings::is_admin_sync() {
-        return Err("Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта.".into());
+        return Err(
+            "Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта.".into(),
+        );
     }
     if our_service() {
         // Служба сама держит winws. Выключенную можно запустить, а стратегию службы меняют переустановкой.
@@ -490,9 +613,13 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
         }
         let _ = sc(&["start", "zapret"]);
         tokio::time::sleep(Duration::from_millis(1500)).await;
-        return if our_pids().is_empty() { Err("Служба zapret не запустилась".into()) } else { Ok(()) };
+        return if our_pids().is_empty() {
+            Err("Служба zapret не запустилась".into())
+        } else {
+            Ok(())
+        };
     }
-    state.stop();
+    state.stop_locked();
     if !foreign_winws().is_empty() || foreign_service() {
         return Err("Запрет уже запущен не из Бунта (служба zapret или другой winws.exe). Остановите его, и Бунт сможет запустить свой.".into());
     }
@@ -518,7 +645,9 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
         .stderr(Stdio::from(log2));
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let mut child = cmd.spawn().map_err(|e| format!("Не удалось запустить {exe_name}: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Не удалось запустить {exe_name}: {e}"))?;
 
     // Если winws сразу завершился, это ошибка (нет прав, антивирус, неверные параметры).
     tokio::time::sleep(Duration::from_millis(1200)).await;
@@ -528,7 +657,10 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
     }
     *state.0.lock().unwrap() = Some(child);
     if let Ok(root) = crate::modules::modules_root() {
-        let mut last: serde_json::Value = fs::read_to_string(root.join("zapret.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| serde_json::json!({}));
+        let mut last: serde_json::Value = fs::read_to_string(root.join("zapret.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_else(|| serde_json::json!({}));
         last["strategy"] = strategy.into();
         last["game"] = game.into();
         last["ipset"] = ipset.into();
@@ -542,7 +674,9 @@ async fn start_inner(state: &Zapret, strategy: &str, game: &str, ipset: &str, po
 
 /// Запоминает, включил ли пользователь запрет: при следующем запуске Бунта он поднимется сам.
 pub(crate) fn set_enabled(on: bool) {
-    let Ok(root) = crate::modules::modules_root() else { return };
+    let Ok(root) = crate::modules::modules_root() else {
+        return;
+    };
     let path = root.join("zapret.json");
     let mut v: serde_json::Value = fs::read_to_string(&path)
         .ok()
@@ -555,6 +689,7 @@ pub(crate) fn set_enabled(on: bool) {
 /// Останавливает запрет.
 #[tauri::command]
 pub async fn zapret_stop(state: tauri::State<'_, Zapret>) -> Result<(), String> {
+    let _operation_guard = state.operation_guard().await;
     if our_service() {
         // Службу не удаляем: она снова запустится вместе с Windows
         let _ = sc(&["stop", "zapret"]);
@@ -565,7 +700,7 @@ pub async fn zapret_stop(state: tauri::State<'_, Zapret>) -> Result<(), String> 
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
     }
-    state.stop();
+    state.stop_locked();
     set_enabled(false);
     Ok(())
 }
@@ -602,7 +737,19 @@ pub async fn zapret_status(state: tauri::State<'_, Zapret>) -> Result<Status, St
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default();
     let get = |k: &str| last.get(k).and_then(|v| v.as_str()).map(String::from);
-    Ok(Status { running, enabled: last.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false), strategy: get("strategy"), game: get("game"), ipset: get("ipset"), game_tcp: get("game_tcp"), game_udp: get("game_udp"), service: our_service() })
+    Ok(Status {
+        running,
+        enabled: last
+            .get("enabled")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+        strategy: get("strategy"),
+        game: get("game"),
+        ipset: get("ipset"),
+        game_tcp: get("game_tcp"),
+        game_udp: get("game_udp"),
+        service: our_service(),
+    })
 }
 
 #[derive(serde::Serialize)]
@@ -616,7 +763,10 @@ pub struct Foreign {
 /// Запущен ли запрет не из Бунта: служба zapret или winws.exe из другой папки.
 #[tauri::command]
 pub async fn zapret_foreign() -> Result<Foreign, String> {
-    Ok(Foreign { service: foreign_service(), procs: foreign_winws() })
+    Ok(Foreign {
+        service: foreign_service(),
+        procs: foreign_winws(),
+    })
 }
 
 /// Останавливает чужой запрет: службу zapret (с удалением, чтобы не вернулась после перезагрузки),
@@ -681,12 +831,21 @@ async fn probe_one(client: &reqwest::Client, id: String, label: String, host: St
     let t = std::time::Instant::now();
     let ok = client.get(format!("https://{host}/")).send().await.is_ok();
     let ms = t.elapsed().as_millis() as u64;
-    Check { id, label, host, ok, ms: if ok { Some(ms) } else { None } }
+    Check {
+        id,
+        label,
+        host,
+        ok,
+        ms: if ok { Some(ms) } else { None },
+    }
 }
 
 /// Все адреса для проверки: встроенные и добавленные пользователем.
 fn all_targets() -> Vec<(String, String, String)> {
-    let mut v: Vec<(String, String, String)> = TARGETS.iter().map(|&(a, b, c)| (a.to_string(), b.to_string(), c.to_string())).collect();
+    let mut v: Vec<(String, String, String)> = TARGETS
+        .iter()
+        .map(|&(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+        .collect();
     for h in crate::zapret_tools::custom_targets() {
         v.push((format!("custom:{h}"), h.clone(), h));
     }
@@ -703,15 +862,32 @@ async fn probe_all() -> Result<Vec<Check>, String> {
         .pool_max_idle_per_host(0)
         .build()
         .map_err(|e| e.to_string())?;
-    Ok(futures_util::future::join_all(all_targets().into_iter().map(|(id, label, host)| probe_one(&client, id, label, host))).await)
+    Ok(futures_util::future::join_all(
+        all_targets()
+            .into_iter()
+            .map(|(id, label, host)| probe_one(&client, id, label, host)),
+    )
+    .await)
 }
 
 fn failed_checks() -> Vec<Check> {
-    all_targets().into_iter().map(|(id, label, host)| Check { id, label, host, ok: false, ms: None }).collect()
+    all_targets()
+        .into_iter()
+        .map(|(id, label, host)| Check {
+            id,
+            label,
+            host,
+            ok: false,
+            ms: None,
+        })
+        .collect()
 }
 
 fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn results_path() -> Result<PathBuf, String> {
@@ -726,9 +902,18 @@ fn component_version() -> String {
 }
 
 /// Добавляет результат стратегии в сохранённые. Если версия компонента сменилась, старые результаты неактуальны.
-fn merge_store(old: serde_json::Value, version: &str, at: u64, name: &str, checks: &[Check], error: Option<&str>) -> serde_json::Value {
+fn merge_store(
+    old: serde_json::Value,
+    version: &str,
+    at: u64,
+    name: &str,
+    checks: &[Check],
+    error: Option<&str>,
+) -> serde_json::Value {
     let mut results = if old.get("version").and_then(|v| v.as_str()) == Some(version) {
-        old.get("results").cloned().unwrap_or_else(|| serde_json::json!({}))
+        old.get("results")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({}))
     } else {
         serde_json::json!({})
     };
@@ -738,7 +923,10 @@ fn merge_store(old: serde_json::Value, version: &str, at: u64, name: &str, check
 
 fn save_result(name: &str, checks: &[Check], error: Option<&str>) {
     let Ok(path) = results_path() else { return };
-    let old = fs::read_to_string(&path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let old = fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
     let v = merge_store(old, &component_version(), now_secs(), name, checks, error);
     let _ = fs::write(path, v.to_string());
 }
@@ -775,7 +963,9 @@ pub async fn zapret_probe(state: tauri::State<'_, Zapret>) -> Result<Probe, Stri
     }
     let own = {
         let mut g = state.0.lock().unwrap();
-        g.as_mut().map(|c| matches!(c.try_wait(), Ok(None))).unwrap_or(false)
+        g.as_mut()
+            .map(|c| matches!(c.try_wait(), Ok(None)))
+            .unwrap_or(false)
     };
     let running = own || !our_pids().is_empty();
     let strategy = if running {
@@ -787,7 +977,11 @@ pub async fn zapret_probe(state: tauri::State<'_, Zapret>) -> Result<Probe, Stri
     if let Some(name) = &strategy {
         save_result(name, &checks, None);
     }
-    Ok(Probe { strategy, checks, at: now_secs() })
+    Ok(Probe {
+        strategy,
+        checks,
+        at: now_secs(),
+    })
 }
 
 fn results_last() -> Option<serde_json::Value> {
@@ -820,14 +1014,25 @@ pub async fn zapret_test(
     game_udp: Option<String>,
 ) -> Result<serde_json::Value, String> {
     if !crate::settings::is_admin_sync() {
-        return Err("Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта.".into());
+        return Err(
+            "Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта.".into(),
+        );
     }
     if BUSY.swap(true, Ordering::SeqCst) {
         return Err("Проверка уже идёт".into());
     }
     CANCEL.store(false, Ordering::SeqCst);
     let ports = Ports::new(game_tcp, game_udp);
-    let result = run_test(&app, &state, &strategies, &game, &ipset, &ports, stop_on_full).await;
+    let result = run_test(
+        &app,
+        &state,
+        &strategies,
+        &game,
+        &ipset,
+        &ports,
+        stop_on_full,
+    )
+    .await;
     BUSY.store(false, Ordering::SeqCst);
     result?;
     Ok(zapret_results())
@@ -842,16 +1047,28 @@ async fn run_test(
     ports: &Ports,
     stop_on_full: bool,
 ) -> Result<(), String> {
+    let _operation_guard = state.operation_guard().await;
     if our_service() {
         return Err("Запрет установлен как служба Windows. Удалите службу в блоке «Служба Windows», чтобы проверять стратегии.".into());
     }
     if !foreign_winws().is_empty() || foreign_service() {
         return Err("Запрет уже запущен не из Бунта (служба zapret или другой winws.exe). Остановите его, и Бунт сможет проверить стратегии.".into());
     }
-    let prev_raw = crate::modules::modules_root().ok().and_then(|r| fs::read_to_string(r.join("zapret.json")).ok());
-    let prev: serde_json::Value = prev_raw.as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default();
+    let prev_raw = crate::modules::modules_root()
+        .ok()
+        .and_then(|r| fs::read_to_string(r.join("zapret.json")).ok());
+    let prev: serde_json::Value = prev_raw
+        .as_deref()
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_default();
     let was_running = {
-        let own = state.0.lock().unwrap().as_mut().map(|c| matches!(c.try_wait(), Ok(None))).unwrap_or(false);
+        let own = state
+            .0
+            .lock()
+            .unwrap()
+            .as_mut()
+            .map(|c| matches!(c.try_wait(), Ok(None)))
+            .unwrap_or(false);
         own || !our_pids().is_empty()
     };
 
@@ -860,8 +1077,17 @@ async fn run_test(
         if CANCEL.load(Ordering::SeqCst) {
             break;
         }
-        let _ = app.emit("zapret-test", TestProgress { index: i, total, name: name.clone(), phase: "start", ok_count: None });
-        let (checks, error) = match start_inner(state, name, game, ipset, ports).await {
+        let _ = app.emit(
+            "zapret-test",
+            TestProgress {
+                index: i,
+                total,
+                name: name.clone(),
+                phase: "start",
+                ok_count: None,
+            },
+        );
+        let (checks, error) = match start_inner_locked(state, name, game, ipset, ports).await {
             Ok(()) => {
                 tokio::time::sleep(Duration::from_millis(800)).await;
                 match probe_all().await {
@@ -871,17 +1097,26 @@ async fn run_test(
             }
             Err(e) => (failed_checks(), Some(e)),
         };
-        state.stop();
+        state.stop_locked();
         let ok_count = checks.iter().filter(|c| c.ok).count();
         save_result(name, &checks, error.as_deref());
-        let _ = app.emit("zapret-test", TestProgress { index: i, total, name: name.clone(), phase: "done", ok_count: Some(ok_count) });
+        let _ = app.emit(
+            "zapret-test",
+            TestProgress {
+                index: i,
+                total,
+                name: name.clone(),
+                phase: "done",
+                ok_count: Some(ok_count),
+            },
+        );
         if stop_on_full && ok_count == checks.len() {
             break;
         }
     }
 
     // Возвращаем как было.
-    state.stop();
+    state.stop_locked();
     if let Ok(root) = crate::modules::modules_root() {
         let path = root.join("zapret.json");
         match &prev_raw {
@@ -894,10 +1129,22 @@ async fn run_test(
         }
     }
     if was_running {
-        let s = |k: &str, d: &str| prev.get(k).and_then(|v| v.as_str()).unwrap_or(d).to_string();
+        let s = |k: &str, d: &str| {
+            prev.get(k)
+                .and_then(|v| v.as_str())
+                .unwrap_or(d)
+                .to_string()
+        };
         let strategy = s("strategy", "");
         if !strategy.is_empty() {
-            let _ = start_inner(state, &strategy, &s("game", "disabled"), &s("ipset", "none"), &Ports::new(Some(s("game_tcp", "")), Some(s("game_udp", "")))).await;
+            let _ = start_inner_locked(
+                state,
+                &strategy,
+                &s("game", "disabled"),
+                &s("ipset", "none"),
+                &Ports::new(Some(s("game_tcp", "")), Some(s("game_udp", ""))),
+            )
+            .await;
         }
     }
     Ok(())
@@ -926,7 +1173,11 @@ fn scan_path() -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub fn zapret_scan_get() -> ScanCfg {
-    scan_path().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    scan_path()
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 /// Сохраняет то, что передано: интервал в часах (не больше 30 суток) и/или время последней проверки.
@@ -939,7 +1190,11 @@ pub fn zapret_scan_set(hours: Option<u64>, last: Option<u64>) -> Result<ScanCfg,
     if let Some(l) = last {
         cfg.last = l;
     }
-    fs::write(scan_path()?, serde_json::to_string(&cfg).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    fs::write(
+        scan_path()?,
+        serde_json::to_string(&cfg).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
     Ok(cfg)
 }
 
@@ -950,14 +1205,29 @@ mod tests {
     #[test]
     fn service_paths() {
         let svc = "SERVICE_NAME: zapret\r\n        BINARY_PATH_NAME   : \"C:\\Program Files\\Bunt\\modules\\discord\\1.2\\bin\\winws.exe\" --wf-tcp=80\r\n";
-        assert_eq!(parse_binary_path(svc).unwrap(), "C:\\Program Files\\Bunt\\modules\\discord\\1.2\\bin\\winws.exe");
+        assert_eq!(
+            parse_binary_path(svc).unwrap(),
+            "C:\\Program Files\\Bunt\\modules\\discord\\1.2\\bin\\winws.exe"
+        );
         let drv = "        BINARY_PATH_NAME   : \\??\\C:\\x\\bin\\WinDivert64.sys\r\n";
-        assert_eq!(parse_binary_path(drv).unwrap(), "C:\\x\\bin\\WinDivert64.sys");
+        assert_eq!(
+            parse_binary_path(drv).unwrap(),
+            "C:\\x\\bin\\WinDivert64.sys"
+        );
         assert!(parse_binary_path("nothing").is_none());
     }
 
     fn vars<'a>(ws_options: &'a str, ws_profile: &'a str) -> BatVars<'a> {
-        BatVars { bin: "C:\\P F\\bin\\", lists: "C:\\P F\\lists\\", lua: "C:\\P F\\lua\\", game: "12", game_tcp: "12", game_udp: "12", ws_options, ws_profile }
+        BatVars {
+            bin: "C:\\P F\\bin\\",
+            lists: "C:\\P F\\lists\\",
+            lua: "C:\\P F\\lua\\",
+            game: "12",
+            game_tcp: "12",
+            game_udp: "12",
+            ws_options,
+            ws_profile,
+        }
     }
 
     /// Стратегия нового Flowseal: winws2.exe, Lua-скрипты, пустые строки между частями команды.
@@ -966,10 +1236,22 @@ mod tests {
     #[test]
     fn is_under_matches_whole_folders() {
         let root = "C:\\Program Files\\Bunt\\modules";
-        assert!(is_under("C:\\Program Files\\Bunt\\modules\\discord\\bin\\winws2.exe", root));
-        assert!(is_under("c:/program files/bunt/modules/discord/bin/winws.exe", root));
-        assert!(is_under("\\??\\C:\\Program Files\\Bunt\\modules\\discord\\bin\\WinDivert64.sys", root));
-        assert!(is_under("\"C:\\Program Files\\Bunt\\modules\\x.exe\"", root));
+        assert!(is_under(
+            "C:\\Program Files\\Bunt\\modules\\discord\\bin\\winws2.exe",
+            root
+        ));
+        assert!(is_under(
+            "c:/program files/bunt/modules/discord/bin/winws.exe",
+            root
+        ));
+        assert!(is_under(
+            "\\??\\C:\\Program Files\\Bunt\\modules\\discord\\bin\\WinDivert64.sys",
+            root
+        ));
+        assert!(is_under(
+            "\"C:\\Program Files\\Bunt\\modules\\x.exe\"",
+            root
+        ));
         assert!(!is_under("C:\\Program Files\\Bunt\\modules2\\x.exe", root));
         assert!(!is_under("C:\\Flowseal\\bin\\winws.exe", root));
         assert!(!is_under("C:\\Program Files\\Bunt\\modules", root));
@@ -990,15 +1272,34 @@ mod tests {
         let p = parse_bat(NEW_BAT, &vars(&opt, &prof)).unwrap();
         assert_eq!(p.exe, "winws2.exe");
         assert!(p.args[0].starts_with("--wf-tcp-out=80,443"));
-        assert!(p.args.iter().any(|a| a == "--lua-init=@C:\\P F\\lua\\blobs.lua"));
-        assert!(p.args.iter().any(|a| a == "--lua-init=@C:\\P F\\lua\\wssize-retry.lua"));
+        assert!(p
+            .args
+            .iter()
+            .any(|a| a == "--lua-init=@C:\\P F\\lua\\blobs.lua"));
+        assert!(p
+            .args
+            .iter()
+            .any(|a| a == "--lua-init=@C:\\P F\\lua\\wssize-retry.lua"));
         assert!(p.args.iter().any(|a| a == "--name=GooglevideoWS"));
-        assert!(p.args.iter().any(|a| a == "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero"));
-        assert!(p.args.iter().any(|a| a == "--hostlist=C:\\P F\\lists\\list-general-user.txt"));
+        assert!(p
+            .args
+            .iter()
+            .any(|a| a == "--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero"));
+        assert!(p
+            .args
+            .iter()
+            .any(|a| a == "--hostlist=C:\\P F\\lists\\list-general-user.txt"));
         assert!(p.args.iter().any(|a| a == "--name=GameFilter UDP"));
-        assert!(!p.args.iter().any(|a| a.contains('%') || a.contains('^') || a.contains('"')));
+        assert!(!p
+            .args
+            .iter()
+            .any(|a| a.contains('%') || a.contains('^') || a.contains('"')));
         // команда не оборвана на пустых строках: последним идёт Game Filter UDP
-        assert!(p.args.last().unwrap().starts_with("--lua-desync=fake:blob=ACTIVE_GAME"));
+        assert!(p
+            .args
+            .last()
+            .unwrap()
+            .starts_with("--lua-desync=fake:blob=ACTIVE_GAME"));
     }
 
     #[test]
@@ -1006,7 +1307,10 @@ mod tests {
         let (opt, prof) = youtube_ws("disabled", "L\\");
         assert!(opt.is_empty() && prof.is_empty());
         let p = parse_bat(NEW_BAT, &vars(&opt, &prof)).unwrap();
-        assert!(!p.args.iter().any(|a| a.contains("GooglevideoWS") || a.contains("wssize")));
+        assert!(!p
+            .args
+            .iter()
+            .any(|a| a.contains("GooglevideoWS") || a.contains("wssize")));
         assert!(p.args.iter().any(|a| a == "--name=Domain Quic"));
         let (o2, p2) = youtube_ws("ws-fake", "L\\");
         assert!(o2.ends_with("--blob=gz:0x00000000") && p2.contains("blob=gz:tcp_seq=-10000"));
@@ -1049,14 +1353,20 @@ mod tests {
     #[test]
     fn every_strategy_parses() {
         // стратегии Flowseal, если рядом есть их копия (в CI её нет, тогда проверяются только тесты выше)
-        let Some(dir) = ["/tmp/claude-0/fs/zdy", "/home/claude/flowseal/zdy"].into_iter().find(|d| Path::new(d).is_dir()) else { return };
+        let Some(dir) = ["/tmp/claude-0/fs/zdy", "/home/claude/flowseal/zdy"]
+            .into_iter()
+            .find(|d| Path::new(d).is_dir())
+        else {
+            return;
+        };
         let (opt, prof) = youtube_ws("ws-disorder", "L\\");
         let mut n = 0;
         for e in fs::read_dir(dir).unwrap().flatten() {
             let name = e.file_name().to_string_lossy().to_string();
             if name.starts_with("general") && name.ends_with(".bat") {
                 let text = fs::read_to_string(e.path()).unwrap();
-                let p = parse_bat(&text, &vars(&opt, &prof)).unwrap_or_else(|er| panic!("{name}: {er}"));
+                let p = parse_bat(&text, &vars(&opt, &prof))
+                    .unwrap_or_else(|er| panic!("{name}: {er}"));
                 assert!(p.args.len() > 10, "{name}: слишком мало аргументов");
                 n += 1;
             }
@@ -1066,7 +1376,13 @@ mod tests {
 
     #[test]
     fn merge_keeps_same_version_only() {
-        let c = vec![Check { id: "discord".into(), label: "Discord".into(), host: "discord.com".into(), ok: true, ms: Some(80) }];
+        let c = vec![Check {
+            id: "discord".into(),
+            label: "Discord".into(),
+            host: "discord.com".into(),
+            ok: true,
+            ms: Some(80),
+        }];
         let a = merge_store(serde_json::Value::Null, "1.0", 10, "general", &c, None);
         let b = merge_store(a.clone(), "1.0", 20, "general (ALT)", &c, None);
         assert_eq!(b["results"].as_object().unwrap().len(), 2);

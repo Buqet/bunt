@@ -33,10 +33,17 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub(crate) const EXE: &str = "amneziawg.exe";
 pub(crate) const TOOL: &str = "awg.exe";
+static OPERATION_LOCK: crate::operation_lock::OperationLock =
+    crate::operation_lock::OperationLock::new("WireGuard");
+
+pub(crate) fn operation_guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    OPERATION_LOCK.lock()
+}
 
 /// Ключи AmneziaWG в разделе [Interface]
 const AWG_KEYS: &[&str] = &[
-    "jc", "jmin", "jmax", "s1", "s2", "s3", "s4", "h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4", "i5", "j1", "j2", "j3", "itime",
+    "jc", "jmin", "jmax", "s1", "s2", "s3", "s4", "h1", "h2", "h3", "h4", "i1", "i2", "i3", "i4",
+    "i5", "j1", "j2", "j3", "itime",
 ];
 /// Ключи, которые запускают программы от имени системы
 const SCRIPT_KEYS: &[&str] = &["preup", "postup", "predown", "postdown"];
@@ -70,7 +77,14 @@ fn wlog(msg: &str) {
         let old = fs::read_to_string(&f).unwrap_or_default();
         let lines: Vec<&str> = old.lines().collect();
         let keep = lines[lines.len().saturating_sub(300)..].join("\n");
-        let _ = fs::write(&f, if keep.is_empty() { format!("{msg}\n") } else { format!("{keep}\n{msg}\n") });
+        let _ = fs::write(
+            &f,
+            if keep.is_empty() {
+                format!("{msg}\n")
+            } else {
+                format!("{keep}\n{msg}\n")
+            },
+        );
     }
 }
 
@@ -93,35 +107,61 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { active: String::new(), autoconnect: false, keep_on_exit: false, split_default: true }
+        Config {
+            active: String::new(),
+            autoconnect: false,
+            keep_on_exit: false,
+            split_default: true,
+        }
     }
 }
 
 pub(crate) fn load_config() -> Config {
-    config_file().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    config_file()
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn save_config(c: &Config) -> Result<(), String> {
     fs::create_dir_all(data_dir()?).map_err(|e| e.to_string())?;
-    fs::write(config_file()?, serde_json::to_string_pretty(c).map_err(|e| e.to_string())?).map_err(|e| format!("Не удалось сохранить настройки: {e}"))
+    fs::write(
+        config_file()?,
+        serde_json::to_string_pretty(c).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("Не удалось сохранить настройки: {e}"))
 }
 
 // ───────── профили ─────────
 
 /// Допустимое имя туннеля: оно же имя адаптера Windows (до 15 знаков).
 pub(crate) fn valid_name(n: &str) -> bool {
-    !n.is_empty() && n.len() <= 15 && n.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '=' | '+' | '.' | '-'))
+    !n.is_empty()
+        && n.len() <= 15
+        && n.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '=' | '+' | '.' | '-'))
 }
 
 pub(crate) fn sanitize_name(n: &str) -> String {
     let base = n.trim().trim_end_matches(".conf").trim_end_matches(".CONF");
     let s: String = base
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '=' | '+' | '.' | '-') { c } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '_' | '=' | '+' | '.' | '-') {
+                c
+            } else {
+                '-'
+            }
+        })
         .collect();
     let s = s.trim_matches('-').to_string();
     let s: String = s.chars().take(15).collect();
-    if s.is_empty() { "tunnel".to_string() } else { s }
+    if s.is_empty() {
+        "tunnel".to_string()
+    } else {
+        s
+    }
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -141,7 +181,10 @@ pub struct Profile {
 }
 
 fn is_key(v: &str) -> bool {
-    v.len() == 44 && v.ends_with('=') && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
+    v.len() == 44
+        && v.ends_with('=')
+        && v.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
 }
 
 fn valid_cidr(s: &str) -> bool {
@@ -149,18 +192,28 @@ fn valid_cidr(s: &str) -> bool {
     let ip = it.next().unwrap_or("");
     let ok_ip = ip.parse::<IpAddr>();
     match (ok_ip, it.next()) {
-        (Ok(a), Some(p)) => p.parse::<u8>().map(|n| n <= if a.is_ipv4() { 32 } else { 128 }).unwrap_or(false),
+        (Ok(a), Some(p)) => p
+            .parse::<u8>()
+            .map(|n| n <= if a.is_ipv4() { 32 } else { 128 })
+            .unwrap_or(false),
         (Ok(_), None) => true,
         _ => false,
     }
 }
 
 fn valid_endpoint(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 255 && s.contains(':') && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'))
+    !s.is_empty()
+        && s.len() <= 255
+        && s.contains(':')
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'))
 }
 
 fn list(v: &str) -> Vec<String> {
-    v.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()
+    v.split(',')
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty())
+        .collect()
 }
 
 /// Разбор и проверка конфига. Ключи наружу не отдаются.
@@ -179,7 +232,10 @@ pub(crate) fn parse_conf(name: &str, text: &str) -> Result<Profile, String> {
         Peer,
     }
     let mut sec = Sec::None;
-    let mut p = Profile { name: name.to_string(), ..Profile::default() };
+    let mut p = Profile {
+        name: name.to_string(),
+        ..Profile::default()
+    };
     let mut has_priv = false;
     let mut peer_key = false;
     let mut peer_open = false;
@@ -215,7 +271,10 @@ pub(crate) fn parse_conf(name: &str, text: &str) -> Result<Profile, String> {
             continue;
         }
         let Some((k, v)) = line.split_once('=') else {
-            return Err(format!("Не понял строку: {}", line.chars().take(40).collect::<String>()));
+            return Err(format!(
+                "Не понял строку: {}",
+                line.chars().take(40).collect::<String>()
+            ));
         };
         let k = k.trim().to_lowercase();
         let v = v.trim();
@@ -237,22 +296,34 @@ pub(crate) fn parse_conf(name: &str, text: &str) -> Result<Profile, String> {
                         return Err("Address указан неверно.".into());
                     }
                     p.address = items.join(", ");
-                    p.tun_ip = items.iter().filter_map(|a| a.split('/').next().and_then(|i| i.parse::<Ipv4Addr>().ok())).map(|a| a.to_string()).next().unwrap_or_default();
+                    p.tun_ip = items
+                        .iter()
+                        .filter_map(|a| {
+                            a.split('/').next().and_then(|i| i.parse::<Ipv4Addr>().ok())
+                        })
+                        .map(|a| a.to_string())
+                        .next()
+                        .unwrap_or_default();
                 }
                 "dns" => {
-                    if !v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | ':' | ',' | ' ' | '-')) {
+                    if !v.chars().all(|c| {
+                        c.is_ascii_alphanumeric() || matches!(c, '.' | ':' | ',' | ' ' | '-')
+                    }) {
                         return Err("DNS указан неверно.".into());
                     }
                     p.dns = list(v).join(", ");
                 }
                 "mtu" => {
-                    let n: u32 = v.parse().map_err(|_| "MTU должен быть числом.".to_string())?;
+                    let n: u32 = v
+                        .parse()
+                        .map_err(|_| "MTU должен быть числом.".to_string())?;
                     if !(576..=1500).contains(&n) {
                         return Err("MTU должен быть от 576 до 1500.".into());
                     }
                 }
                 "listenport" => {
-                    v.parse::<u16>().map_err(|_| "ListenPort указан неверно.".to_string())?;
+                    v.parse::<u16>()
+                        .map_err(|_| "ListenPort указан неверно.".to_string())?;
                 }
                 other => {
                     if AWG_KEYS.contains(&other) {
@@ -290,7 +361,8 @@ pub(crate) fn parse_conf(name: &str, text: &str) -> Result<Profile, String> {
                 }
                 "persistentkeepalive" => {
                     if v != "off" {
-                        v.parse::<u16>().map_err(|_| "PersistentKeepalive указан неверно.".to_string())?;
+                        v.parse::<u16>()
+                            .map_err(|_| "PersistentKeepalive указан неверно.".to_string())?;
                     }
                 }
                 _ => {
@@ -341,7 +413,9 @@ fn run_dir() -> Result<PathBuf, String> {
 pub(crate) fn soften_allowed(text: &str) -> String {
     text.lines()
         .map(|l| {
-            let Some((k, v)) = l.split_once('=') else { return l.to_string() };
+            let Some((k, v)) = l.split_once('=') else {
+                return l.to_string();
+            };
             if !k.trim().eq_ignore_ascii_case("allowedips") {
                 return l.to_string();
             }
@@ -374,7 +448,8 @@ fn effective_conf(name: &str, text: &str, split: bool) -> Result<PathBuf, String
     let dir = run_dir()?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("{name}.conf"));
-    fs::write(&path, soften_allowed(text.trim_start_matches('\u{feff}'))).map_err(|e| format!("Не удалось подготовить конфиг: {e}"))?;
+    fs::write(&path, soften_allowed(text.trim_start_matches('\u{feff}')))
+        .map_err(|e| format!("Не удалось подготовить конфиг: {e}"))?;
     lock_down(&path);
     Ok(path)
 }
@@ -393,7 +468,8 @@ fn conf_path(name: &str) -> Result<PathBuf, String> {
 }
 
 fn read_profile(name: &str) -> Result<(Profile, String), String> {
-    let text = fs::read_to_string(conf_path(name)?).map_err(|_| format!("Профиль {name} не найден."))?;
+    let text =
+        fs::read_to_string(conf_path(name)?).map_err(|_| format!("Профиль {name} не найден."))?;
     Ok((parse_conf(name, &text)?, text))
 }
 
@@ -403,7 +479,12 @@ fn lock_down(path: &std::path::Path) {
     {
         let _ = Command::new("icacls")
             .arg(path)
-            .args(["/inheritance:r", "/grant:r", "*S-1-5-18:F", "*S-1-5-32-544:F"])
+            .args([
+                "/inheritance:r",
+                "/grant:r",
+                "*S-1-5-18:F",
+                "*S-1-5-32-544:F",
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
     }
@@ -412,7 +493,9 @@ fn lock_down(path: &std::path::Path) {
 }
 
 fn list_profiles() -> Vec<Profile> {
-    let Ok(dir) = profiles_dir() else { return Vec::new() };
+    let Ok(dir) = profiles_dir() else {
+        return Vec::new();
+    };
     let mut out: Vec<Profile> = fs::read_dir(dir)
         .map(|rd| {
             rd.flatten()
@@ -423,7 +506,11 @@ fn list_profiles() -> Vec<Profile> {
                         return None;
                     }
                     let text = fs::read_to_string(e.path()).ok()?;
-                    Some(parse_conf(&name, &text).unwrap_or(Profile { name, endpoint: "Профиль повреждён".into(), ..Profile::default() }))
+                    Some(parse_conf(&name, &text).unwrap_or(Profile {
+                        name,
+                        endpoint: "Профиль повреждён".into(),
+                        ..Profile::default()
+                    }))
                 })
                 .collect()
         })
@@ -492,7 +579,11 @@ struct Session {
 }
 
 fn read_session() -> Session {
-    session_file().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    session_file()
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn write_session(s: &Session) {
@@ -505,15 +596,32 @@ fn write_session(s: &Session) {
 /// Убирает за туннелем маршруты и DNS и возвращает короткий отчёт.
 fn repair(remove_adapter: bool) -> Result<String, String> {
     let sess = read_session();
-    let name = if valid_name(&sess.name) { sess.name.clone() } else { load_config().active };
+    let name = if valid_name(&sess.name) {
+        sess.name.clone()
+    } else {
+        load_config().active
+    };
     if !valid_name(&name) {
         return Err("Не знаю, за каким туннелем убирать: профиль не выбран.".into());
     }
     // Если адрес туннеля неизвестен, подставляем безопасный: он не совпадёт ни с одним маршрутом
-    let tun_ip = if sess.tun_ip.parse::<Ipv4Addr>().map(|a| !a.is_unspecified()).unwrap_or(false) {
+    let tun_ip = if sess
+        .tun_ip
+        .parse::<Ipv4Addr>()
+        .map(|a| !a.is_unspecified())
+        .unwrap_or(false)
+    {
         sess.tun_ip.clone()
     } else {
-        read_profile(&name).map(|(p, _)| p.tun_ip).ok().filter(|i| i.parse::<Ipv4Addr>().map(|a| !a.is_unspecified()).unwrap_or(false)).unwrap_or_else(|| "255.255.255.255".to_string())
+        read_profile(&name)
+            .map(|(p, _)| p.tun_ip)
+            .ok()
+            .filter(|i| {
+                i.parse::<Ipv4Addr>()
+                    .map(|a| !a.is_unspecified())
+                    .unwrap_or(false)
+            })
+            .unwrap_or_else(|| "255.255.255.255".to_string())
     };
     // Метрика-2 правило FPTN для WireGuard не нужно: службе не передаётся шлюз
     let script = crate::fptn::repair_script(&tun_ip, &name, "", &sess.adapters, remove_adapter);
@@ -521,13 +629,16 @@ fn repair(remove_adapter: bool) -> Result<String, String> {
     let mut s = sess;
     s.active = false;
     write_session(&s);
-    let rep = out.find('{').and_then(|i| serde_json::from_str::<serde_json::Value>(out[i..].trim()).ok());
+    let rep = out
+        .find('{')
+        .and_then(|i| serde_json::from_str::<serde_json::Value>(out[i..].trim()).ok());
     Ok(match rep {
         Some(v) => {
             let gw = v.get("gateway").and_then(|x| x.as_str()).unwrap_or("");
             let al = v.get("alias").and_then(|x| x.as_str()).unwrap_or("");
             if gw.is_empty() {
-                "Следы туннеля убраны, но основной шлюз не найден: проверьте кабель или Wi-Fi.".to_string()
+                "Следы туннеля убраны, но основной шлюз не найден: проверьте кабель или Wi-Fi."
+                    .to_string()
             } else {
                 format!("Сеть восстановлена: основной шлюз {gw} ({al}).")
             }
@@ -548,7 +659,11 @@ fn exe_path() -> Result<PathBuf, String> {
 
 fn adapter_exists(name: &str) -> bool {
     let n = ps_quote(name);
-    ps(&format!("if(Get-NetAdapter -Name '{n}' -ErrorAction SilentlyContinue){{ 'yes' }}")).map(|o| o.contains("yes")).unwrap_or(false)
+    ps(&format!(
+        "if(Get-NetAdapter -Name '{n}' -ErrorAction SilentlyContinue){{ 'yes' }}"
+    ))
+    .map(|o| o.contains("yes"))
+    .unwrap_or(false)
 }
 
 /// Останавливает и удаляет службы туннелей Бунта. Без нашего exe ничего не трогает: чужие службы остаются.
@@ -612,19 +727,30 @@ fn connect_blocking(name: &str) -> Result<(), String> {
         adapters: pr.adapters.clone(),
     };
     write_session(&sess);
-    wlog(&format!("Подключаю профиль {name} ({}).", if prof.awg { "AmneziaWG" } else { "WireGuard" }));
+    wlog(&format!(
+        "Подключаю профиль {name} ({}).",
+        if prof.awg { "AmneziaWG" } else { "WireGuard" }
+    ));
     let split = load_config().split_default && prof.full_tunnel;
     let conf = effective_conf(name, &text, split)?;
     if split {
         wlog("Весь трафик пойдёт через туннель двумя половинами (0.0.0.0/1 и 128.0.0.0/1): остальной трафик и Radmin VPN не блокируются.");
     }
     let conf_s = conf.to_string_lossy().to_string();
-    let (code, out) = run(&exe, &["/installtunnelservice", &conf_s]).ok_or("Не удалось запустить amneziawg.exe.")?;
+    let (code, out) = run(&exe, &["/installtunnelservice", &conf_s])
+        .ok_or("Не удалось запустить amneziawg.exe.")?;
     if code != 0 {
         wlog(&format!("installtunnelservice: код {code}: {out}"));
         stop_tunnels(Some(&exe));
         let _ = repair(true);
-        return Err(format!("Не удалось создать службу туннеля (код {code}). {}", if out.is_empty() { "Подробностей нет." } else { out.as_str() }));
+        return Err(format!(
+            "Не удалось создать службу туннеля (код {code}). {}",
+            if out.is_empty() {
+                "Подробностей нет."
+            } else {
+                out.as_str()
+            }
+        ));
     }
     // Служба по умолчанию запускается вместе с Windows: переводим на ручной запуск
     let mut up = false;
@@ -633,7 +759,10 @@ fn connect_blocking(name: &str) -> Result<(), String> {
         let now = ours_tunnels(&exe);
         if let Some((_, svc, state)) = now.iter().find(|(t, _, _)| t == name) {
             if i == 0 || i % 4 == 0 {
-                let _ = run(std::path::Path::new("sc.exe"), &["config", svc, "start=", "demand"]);
+                let _ = run(
+                    std::path::Path::new("sc.exe"),
+                    &["config", svc, "start=", "demand"],
+                );
             }
             if is_running_state(state) && state == "Running" && adapter_exists(name) {
                 up = true;
@@ -659,12 +788,26 @@ fn disconnect_blocking() -> Result<String, String> {
     stop_tunnels(exe.as_deref());
     std::thread::sleep(Duration::from_millis(700));
     wlog("Туннель остановлен.");
-    repair(true).or_else(|e| if read_session().name.is_empty() && load_config().active.is_empty() { Ok("Туннель отключён.".to_string()) } else { Err(e) })
+    repair(true).or_else(|e| {
+        if read_session().name.is_empty() && load_config().active.is_empty() {
+            Ok("Туннель отключён.".to_string())
+        } else {
+            Err(e)
+        }
+    })
 }
 
 /// Полная остановка: при установке, обновлении и удалении компонента.
 pub fn stop_all() {
-    let active = exe_path().map(|e| ours_tunnels(&e).iter().any(|(_, _, s)| is_running_state(s))).unwrap_or(false);
+    if let Ok(_guard) = operation_guard() {
+        stop_all_locked();
+    }
+}
+
+pub(crate) fn stop_all_locked() {
+    let active = exe_path()
+        .map(|e| ours_tunnels(&e).iter().any(|(_, _, s)| is_running_state(s)))
+        .unwrap_or(false);
     if active || read_session().active {
         let _ = disconnect_blocking();
     }
@@ -672,10 +815,13 @@ pub fn stop_all() {
 
 /// Вызывается при выходе из Бунта.
 pub fn shutdown() {
+    let Ok(_guard) = operation_guard() else {
+        return;
+    };
     if load_config().keep_on_exit {
         return;
     }
-    stop_all();
+    stop_all_locked();
 }
 
 // ───────── адаптер и статистика ─────────
@@ -693,13 +839,25 @@ fn adapter_now(name: &str) -> Adapter {
     }
     let n = ps_quote(name);
     let script = format!("$a=Get-NetAdapter -Name '{n}' -ErrorAction SilentlyContinue; if($a){{ [pscustomobject]@{{status=[string]$a.Status;description=[string]$a.InterfaceDescription}} | ConvertTo-Json -Compress }}");
-    let Some(out) = ps(&script) else { return Adapter::default() };
-    let Some(i) = out.find('{') else { return Adapter::default() };
+    let Some(out) = ps(&script) else {
+        return Adapter::default();
+    };
+    let Some(i) = out.find('{') else {
+        return Adapter::default();
+    };
     let v: serde_json::Value = serde_json::from_str(out[i..].trim()).unwrap_or_default();
     Adapter {
         exists: true,
-        status: v.get("status").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        description: v.get("description").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+        status: v
+            .get("status")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
+        description: v
+            .get("description")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
     }
 }
 
@@ -734,13 +892,21 @@ pub(crate) fn parse_dump(text: &str, now_unix: u64) -> Stats {
 }
 
 fn stats_now(name: &str) -> Stats {
-    let (Ok(dir), true) = (crate::modules::active_dir("wg"), valid_name(name)) else { return Stats::default() };
+    let (Ok(dir), true) = (crate::modules::active_dir("wg"), valid_name(name)) else {
+        return Stats::default();
+    };
     let tool = dir.join(TOOL);
     if !tool.is_file() {
         return Stats::default();
     }
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    run(&tool, &["show", name, "dump"]).filter(|(c, _)| *c == 0).map(|(_, t)| parse_dump(&t, now)).unwrap_or_default()
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    run(&tool, &["show", name, "dump"])
+        .filter(|(c, _)| *c == 0)
+        .map(|(_, t)| parse_dump(&t, now))
+        .unwrap_or_default()
 }
 
 // ───────── команды ─────────
@@ -759,27 +925,54 @@ pub struct Info {
 }
 
 pub(crate) fn is_running() -> bool {
-    exe_path().ok().map(|e| ours_tunnels(&e).iter().any(|(_, _, s)| is_running_state(s))).unwrap_or(false)
+    exe_path()
+        .ok()
+        .map(|e| ours_tunnels(&e).iter().any(|(_, _, s)| is_running_state(s)))
+        .unwrap_or(false)
 }
 
 fn info(with_adapter: bool) -> Info {
     let config = load_config();
-    let tunnel = exe_path().ok().and_then(|e| ours_tunnels(&e).into_iter().find(|(_, _, s)| is_running_state(s)).map(|(t, _, _)| t)).unwrap_or_default();
+    let tunnel = exe_path()
+        .ok()
+        .and_then(|e| {
+            ours_tunnels(&e)
+                .into_iter()
+                .find(|(_, _, s)| is_running_state(s))
+                .map(|(t, _, _)| t)
+        })
+        .unwrap_or_default();
     let running = !tunnel.is_empty();
-    let watch = if running { tunnel.clone() } else { config.active.clone() };
+    let watch = if running {
+        tunnel.clone()
+    } else {
+        config.active.clone()
+    };
     Info {
         running,
         dirty: !running && read_session().active,
         profiles: list_profiles(),
-        adapter: if with_adapter && cfg!(windows) { adapter_now(&watch) } else { Adapter::default() },
-        stats: if running && cfg!(windows) { stats_now(&tunnel) } else { Stats::default() },
+        adapter: if with_adapter && cfg!(windows) {
+            adapter_now(&watch)
+        } else {
+            Adapter::default()
+        },
+        stats: if running && cfg!(windows) {
+            stats_now(&tunnel)
+        } else {
+            Stats::default()
+        },
         tunnel,
         config,
     }
 }
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -790,6 +983,7 @@ pub async fn wg_status() -> Result<Info, String> {
 #[tauri::command]
 pub async fn wg_connect(name: String) -> Result<Info, String> {
     blocking(move || {
+        let _guard = operation_guard()?;
         connect_blocking(&name)?;
         let mut c = load_config();
         if c.active != name {
@@ -810,9 +1004,13 @@ pub struct Done {
 #[tauri::command]
 pub async fn wg_disconnect() -> Result<Done, String> {
     blocking(|| {
+        let _guard = operation_guard()?;
         crate::fptn::require_admin()?;
         let message = disconnect_blocking()?;
-        Ok(Done { message, info: info(true) })
+        Ok(Done {
+            message,
+            info: info(true),
+        })
     })
     .await
 }
@@ -821,12 +1019,16 @@ pub async fn wg_disconnect() -> Result<Done, String> {
 #[tauri::command]
 pub async fn wg_repair() -> Result<Done, String> {
     blocking(|| {
+        let _guard = operation_guard()?;
         crate::fptn::require_admin()?;
         if info(false).running {
             return Err("Туннель включён. Сначала отключите его.".into());
         }
         let message = repair(true)?;
-        Ok(Done { message, info: info(true) })
+        Ok(Done {
+            message,
+            info: info(true),
+        })
     })
     .await
 }
@@ -847,7 +1049,10 @@ pub async fn wg_import(name: String, text: String, replace: bool) -> Result<Info
             }
         }
         fs::create_dir_all(profiles_dir()?).map_err(|e| e.to_string())?;
-        let body = text.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\n', "\r\n");
+        let body = text
+            .trim_start_matches('\u{feff}')
+            .replace("\r\n", "\n")
+            .replace('\n', "\r\n");
         fs::write(&path, body).map_err(|e| format!("Не удалось сохранить профиль: {e}"))?;
         lock_down(&path);
         let mut c = load_config();
@@ -871,7 +1076,10 @@ pub async fn wg_delete(name: String) -> Result<Info, String> {
         fs::remove_file(&path).map_err(|e| format!("Не удалось удалить профиль: {e}"))?;
         let mut c = load_config();
         if c.active == name {
-            c.active = list_profiles().first().map(|p| p.name.clone()).unwrap_or_default();
+            c.active = list_profiles()
+                .first()
+                .map(|p| p.name.clone())
+                .unwrap_or_default();
             save_config(&c)?;
         }
         wlog(&format!("Профиль {name} удалён."));
@@ -920,6 +1128,7 @@ pub async fn wg_config_set(config: Config) -> Result<Info, String> {
 #[tauri::command]
 pub async fn wg_adapter(action: String) -> Result<Info, String> {
     blocking(move || {
+        let _guard = operation_guard()?;
         crate::fptn::require_admin()?;
         let st = info(false);
         let name = if st.running { st.tunnel.clone() } else { st.config.active.clone() };
@@ -952,7 +1161,10 @@ pub async fn wg_adapter(action: String) -> Result<Info, String> {
 #[tauri::command]
 pub async fn wg_log() -> Result<String, String> {
     blocking(|| {
-        let t = log_file().ok().and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
+        let t = log_file()
+            .ok()
+            .and_then(|p| fs::read_to_string(p).ok())
+            .unwrap_or_default();
         let lines: Vec<&str> = t.lines().filter(|l| !l.trim().is_empty()).collect();
         Ok(lines[lines.len().saturating_sub(60)..].join("\n"))
     })
@@ -982,7 +1194,14 @@ mod tests {
 
     #[test]
     fn detects_amnezia_params() {
-        let p = parse_conf("awg", &conf("Jc = 5\nJmin = 10\nJmax = 50\nS1 = 60\nS2 = 90\nH1 = 1\nH2 = 2\nH3 = 3\nH4 = 4", "")).unwrap();
+        let p = parse_conf(
+            "awg",
+            &conf(
+                "Jc = 5\nJmin = 10\nJmax = 50\nS1 = 60\nS2 = 90\nH1 = 1\nH2 = 2\nH3 = 3\nH4 = 4",
+                "",
+            ),
+        )
+        .unwrap();
         assert!(p.awg);
         let p = parse_conf("awg2", &conf("I1 = <b 0xf6ab3267fa><c><t>", "")).unwrap();
         assert!(p.awg);
@@ -990,16 +1209,26 @@ mod tests {
 
     #[test]
     fn rejects_scripts_and_garbage() {
-        assert!(parse_conf("x", &conf("PostUp = calc.exe", "")).unwrap_err().contains("PostUp"));
+        assert!(parse_conf("x", &conf("PostUp = calc.exe", ""))
+            .unwrap_err()
+            .contains("PostUp"));
         assert!(parse_conf("x", &conf("preup=cmd", "")).is_err());
         assert!(parse_conf("x", "").is_err());
         assert!(parse_conf("x", "[Interface]\nPrivateKey = short\n").is_err());
-        assert!(parse_conf("x", &conf("", "").replace("vpn.example.com:51820", "bad host;calc")).is_err());
+        assert!(parse_conf(
+            "x",
+            &conf("", "").replace("vpn.example.com:51820", "bad host;calc")
+        )
+        .is_err());
         assert!(parse_conf("x", &conf("", "").replace("0.0.0.0/0", "10.0.0.0/99")).is_err());
         assert!(parse_conf("x", &conf("", "").replace("[Peer]", "[Pear]")).is_err());
         assert!(parse_conf("x", &conf("MTU = 50", "")).is_err());
         // без Address
-        assert!(parse_conf("x", &conf("", "").replace("Address = 10.8.0.2/32, fd00::2/128\n", "")).is_err());
+        assert!(parse_conf(
+            "x",
+            &conf("", "").replace("Address = 10.8.0.2/32, fd00::2/128\n", "")
+        )
+        .is_err());
     }
 
     #[test]
@@ -1010,7 +1239,10 @@ mod tests {
         assert!(o.contains("PublicKey = x") && o.contains("Endpoint = a:1"));
         assert!(!o.contains("0.0.0.0/0") && !o.contains("::/0"));
         // уже разрезанные и частные записи остаются как есть
-        assert_eq!(soften_allowed("AllowedIPs = 192.168.0.0/16"), "AllowedIPs = 192.168.0.0/16");
+        assert_eq!(
+            soften_allowed("AllowedIPs = 192.168.0.0/16"),
+            "AllowedIPs = 192.168.0.0/16"
+        );
         assert!(Config::default().split_default);
     }
 
@@ -1023,23 +1255,45 @@ mod tests {
     #[test]
     fn names() {
         assert!(valid_name("wg-home") && valid_name("a.b_c=1+2"));
-        assert!(!valid_name("") && !valid_name("a b") && !valid_name("a'b") && !valid_name("0123456789abcdef"));
+        assert!(
+            !valid_name("")
+                && !valid_name("a b")
+                && !valid_name("a'b")
+                && !valid_name("0123456789abcdef")
+        );
         assert_eq!(sanitize_name("My VPN.conf"), "My-VPN");
         assert_eq!(sanitize_name("моя сеть"), "tunnel");
-        assert_eq!(sanitize_name("averyveryverylongprofilename"), "averyveryverylo");
+        assert_eq!(
+            sanitize_name("averyveryverylongprofilename"),
+            "averyveryverylo"
+        );
     }
 
     #[test]
     fn mask_hides_keys_only() {
         let m = mask_conf(&conf("", ""));
-        assert!(!m.contains(K) && m.contains("PrivateKey = ••••••••") && m.contains(P) && m.contains("vpn.example.com"));
+        assert!(
+            !m.contains(K)
+                && m.contains("PrivateKey = ••••••••")
+                && m.contains(P)
+                && m.contains("vpn.example.com")
+        );
     }
 
     #[test]
     fn dump_parsing() {
-        let d = format!("{K}\t{P}\t51820\toff\n{P}\t(none)\t1.2.3.4:51820\t0.0.0.0/0\t1000\t500\t700\t25\n");
+        let d = format!(
+            "{K}\t{P}\t51820\toff\n{P}\t(none)\t1.2.3.4:51820\t0.0.0.0/0\t1000\t500\t700\t25\n"
+        );
         let s = parse_dump(&d, 1030);
-        assert_eq!(s, Stats { handshake_ago: Some(30), rx: 500, tx: 700 });
+        assert_eq!(
+            s,
+            Stats {
+                handshake_ago: Some(30),
+                rx: 500,
+                tx: 700
+            }
+        );
         assert_eq!(parse_dump("x\n", 5), Stats::default());
         let none = format!("{K}\t{P}\t51820\toff\n{P}\t(none)\t-\t0.0.0.0/0\t0\t0\t0\toff\n");
         assert_eq!(parse_dump(&none, 5).handshake_ago, None);
@@ -1050,7 +1304,14 @@ mod tests {
         let t = "AmneziaWGTunnel$wg-home|Running\r\nWireGuardTunnel$office|Stopped\r\nnonsense\r\nX$bad name|Running\r\n";
         let v = parse_services(t);
         assert_eq!(v.len(), 2);
-        assert_eq!(v[0], ("wg-home".to_string(), "AmneziaWGTunnel$wg-home".to_string(), "Running".to_string()));
+        assert_eq!(
+            v[0],
+            (
+                "wg-home".to_string(),
+                "AmneziaWGTunnel$wg-home".to_string(),
+                "Running".to_string()
+            )
+        );
         assert_eq!(v[1].2, "Stopped");
     }
 }

@@ -192,10 +192,30 @@ where
     Ok(())
 }
 
+fn promote_directory(
+    root: &Path,
+    id: &str,
+    version: &str,
+    deploy: &Path,
+    target: &Path,
+) -> Result<(), String> {
+    commit_install(root, id, version, || {
+        if target.is_dir() {
+            fs::remove_dir_all(target)
+                .map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
+        }
+        fs::create_dir_all(target.parent().ok_or("Неверный путь")?).map_err(|e| e.to_string())?;
+        fs::rename(deploy, target).map_err(|e| format!("Не удалось переместить файлы: {e}"))
+    })
+}
+
 fn record_installed(root: &Path, id: &str, version: &str) -> Result<(), String> {
     let _guard = INSTALL_COMMIT_LOCK
         .lock()
         .map_err(|_| "Блокировка установки компонентов повреждена.".to_string())?;
+    if !root.join(id).join(version).is_dir() {
+        return Err("Компонент изменился во время операции. Повторите запрос.".into());
+    }
     let mut state = read_state(root);
     state.insert(id.to_string(), version.to_string());
     write_state(root, &state)
@@ -581,13 +601,7 @@ pub async fn install_component(
         }
         // Пользовательские списки исключены из манифеста, поэтому его можно посчитать до блокировки.
         let _ = crate::integrity::write_manifest(&root_dir);
-        commit_install(&root, &id, &version, || {
-            // Файлы заняты работающим процессом: останавливаем его прямо перед заменой
-            if id == "telegram" {
-                crate::telegram::stop();
-            } else {
-                state.remove_ours();
-            }
+        let promote = || {
             // Свои списки читаем в критической секции, чтобы не перезаписать изменения параллельной установки
             let previous = read_state(&root).get(&id).map(|v| root.join(&id).join(v));
             let saved = if target.is_dir() {
@@ -605,7 +619,20 @@ pub async fn install_component(
                 .map_err(|e| format!("Не удалось переместить файлы: {e}"))?;
             restore_user_lists(&target, &saved);
             Ok(())
-        })
+        };
+        if id == "telegram" {
+            let _operation_guard = crate::telegram::operation_guard().await;
+            commit_install(&root, &id, &version, || {
+                crate::telegram::stop_locked();
+                promote()
+            })
+        } else {
+            let _operation_guard = state.operation_guard().await;
+            commit_install(&root, &id, &version, || {
+                state.remove_ours_locked();
+                promote()
+            })
+        }
     }
     .await;
     let _ = fs::remove_dir_all(&staging);
@@ -633,6 +660,22 @@ fn remove_dir_retry(dir: &Path) -> Result<(), String> {
     ))
 }
 
+/// Останавливает компонент и удаляет его файлы/state под общей блокировкой promotion.
+fn uninstall_component_locked<F>(id: &str, stop: F) -> Result<(), String>
+where
+    F: FnOnce(),
+{
+    let _commit_guard = INSTALL_COMMIT_LOCK
+        .lock()
+        .map_err(|_| "Блокировка установки компонентов повреждена.".to_string())?;
+    stop();
+    let root = modules_root()?;
+    remove_dir_retry(&root.join(id))?;
+    let mut st = read_state(&root);
+    st.remove(id);
+    write_state(&root, &st)
+}
+
 /// Удаляет компонент целиком: останавливает запрет и стирает папку с файлами и своими списками.
 #[tauri::command]
 pub async fn uninstall_component(
@@ -640,37 +683,54 @@ pub async fn uninstall_component(
     id: String,
 ) -> Result<(), String> {
     source(&id)?;
-    if id == "fptn" {
-        // Остановить клиент, убрать маршруты и адаптер, запустить штатный деинсталлятор, затем стереть папку
-        let _ = tauri::async_runtime::spawn_blocking(crate::fptn::shutdown).await;
-        if let Ok(dir) = active_dir("fptn") {
-            run_fptn_uninstaller(&dir);
-        }
-    } else if id == "wg" {
-        // Отключить туннель, убрать за ним сеть и службу, потом стереть файлы вместе с профилями
-        let _ = tauri::async_runtime::spawn_blocking(crate::wg::stop_all).await;
-    } else if id == "vless" || id == "proxy" {
-        // Остановить ядро, вернуть системный прокси, сеть и DNS, потом стереть файлы вместе с профилями
-        let _ = tauri::async_runtime::spawn_blocking(if id == "proxy" {
-            crate::proxy::stop_all
-        } else {
-            crate::vless::stop_all
+    match id.as_str() {
+        "fptn" => tauri::async_runtime::spawn_blocking(move || {
+            let _install_guard = FPTN_INSTALL_LOCK
+                .lock()
+                .map_err(|_| "Блокировка установки FPTN повреждена.".to_string())?;
+            let _operation_guard = crate::fptn::operation_guard()?;
+            uninstall_component_locked("fptn", || {
+                crate::fptn::shutdown_locked();
+                if let Ok(dir) = active_dir("fptn") {
+                    run_fptn_uninstaller(&dir);
+                }
+            })
         })
-        .await;
-    } else if id == "telegram" {
-        crate::telegram::stop();
-        crate::telegram::set_enabled(false);
-    } else {
-        // Запрет выключается полностью: процесс, служба zapret из нашей папки и драйвер WinDivert
-        state.remove_ours();
-        crate::zapret::set_enabled(false);
+        .await
+        .map_err(|e| e.to_string())?,
+        "wg" => tauri::async_runtime::spawn_blocking(|| {
+            let _operation_guard = crate::wg::operation_guard()?;
+            uninstall_component_locked("wg", crate::wg::stop_all_locked)
+        })
+        .await
+        .map_err(|e| e.to_string())?,
+        "vless" => tauri::async_runtime::spawn_blocking(|| {
+            let _operation_guard = crate::vless::operation_guard()?;
+            uninstall_component_locked("vless", crate::vless::stop_all_locked)
+        })
+        .await
+        .map_err(|e| e.to_string())?,
+        "proxy" => tauri::async_runtime::spawn_blocking(|| {
+            let _operation_guard = crate::proxy::operation_guard()?;
+            uninstall_component_locked("proxy", crate::proxy::stop_all_locked)
+        })
+        .await
+        .map_err(|e| e.to_string())?,
+        "telegram" => {
+            let _operation_guard = crate::telegram::operation_guard().await;
+            uninstall_component_locked("telegram", || {
+                crate::telegram::stop_locked();
+                crate::telegram::set_enabled(false);
+            })
+        }
+        _ => {
+            let _operation_guard = state.operation_guard().await;
+            uninstall_component_locked(&id, || {
+                state.remove_ours_locked();
+                crate::zapret::set_enabled(false);
+            })
+        }
     }
-    let root = modules_root()?;
-    let dir = root.join(&id);
-    remove_dir_retry(&dir)?;
-    let mut st = read_state(&root);
-    st.remove(&id);
-    write_state(&root, &st)
 }
 
 /// Скачивает архив, проверяет хеш и распаковывает во временную папку. Возвращает папку с файлами.
@@ -1026,7 +1086,8 @@ async fn install_fptn(
         let installer = find_installer(&unpacked).ok_or("В архиве нет установщика .exe")?;
         progress(app, "fptn", 65, 100, "Останавливаем клиент");
         progress(app, "fptn", 70, 100, "Устанавливаем FPTN (около минуты)");
-        let install_target = target.to_path_buf();
+        let install_target = staging.join("installed");
+        let target_path = target.to_path_buf();
         let modules_root = root.to_path_buf();
         let installed_version = version.to_string();
         let stg = staging.clone();
@@ -1034,14 +1095,10 @@ async fn install_fptn(
             let _component_guard = FPTN_INSTALL_LOCK
                 .lock()
                 .map_err(|_| "Блокировка установки FPTN повреждена.".to_string())?;
+            let _operation_guard = crate::fptn::operation_guard()?;
 
-            let _ = crate::fptn::shutdown();
-            if install_target.is_dir() {
-                fs::remove_dir_all(&install_target)
-                    .map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
-            }
-            fs::create_dir_all(install_target.parent().ok_or("Неверный путь")?)
-                .map_err(|e| e.to_string())?;
+            crate::fptn::shutdown_locked();
+            fs::create_dir_all(&install_target).map_err(|e| e.to_string())?;
 
             #[cfg(windows)]
             {
@@ -1083,7 +1140,13 @@ async fn install_fptn(
                 return Err(error);
             }
             let _ = crate::integrity::write_manifest(&install_target);
-            commit_install(&modules_root, "fptn", &installed_version, || Ok(()))
+            promote_directory(
+                &modules_root,
+                "fptn",
+                &installed_version,
+                &install_target,
+                &target_path,
+            )
         })
         .await
         .map_err(|e| e.to_string())??;
@@ -1285,16 +1348,17 @@ async fn install_wg(
         progress(app, "wg", 95, 100, "Записываем хеши файлов");
         let _ = crate::integrity::write_manifest(&deploy);
         progress(app, "wg", 97, 100, "Останавливаем туннель");
-        let _ = tauri::async_runtime::spawn_blocking(crate::wg::stop_all).await;
-        commit_install(root, "wg", version, || {
-            if target.is_dir() {
-                fs::remove_dir_all(target)
-                    .map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
-            }
-            fs::create_dir_all(target.parent().ok_or("Неверный путь")?)
-                .map_err(|e| e.to_string())?;
-            fs::rename(&deploy, target).map_err(|e| format!("Не удалось переместить файлы: {e}"))
+        let root_path = root.to_path_buf();
+        let target_path = target.to_path_buf();
+        let installed_version = version.to_string();
+        tauri::async_runtime::spawn_blocking(move || {
+            let _operation_guard = crate::wg::operation_guard()?;
+            crate::wg::stop_all_locked();
+            promote_directory(&root_path, "wg", &installed_version, &deploy, &target_path)
         })
+        .await
+        .map_err(|e| e.to_string())??;
+        Ok(())
     }
     .await;
     let _ = fs::remove_dir_all(&staging);
@@ -1427,21 +1491,39 @@ async fn install_xray(
                 "Останавливаем VLESS"
             },
         );
-        let _ = tauri::async_runtime::spawn_blocking(if id == "proxy" {
-            crate::proxy::stop_all
+        let root_path = root.to_path_buf();
+        let target_path = target.to_path_buf();
+        let installed_version = version.to_string();
+        if id == "proxy" {
+            tauri::async_runtime::spawn_blocking(move || {
+                let _operation_guard = crate::proxy::operation_guard()?;
+                crate::proxy::stop_all_locked();
+                promote_directory(
+                    &root_path,
+                    "proxy",
+                    &installed_version,
+                    &deploy,
+                    &target_path,
+                )
+            })
+            .await
+            .map_err(|e| e.to_string())??;
         } else {
-            crate::vless::stop_all
-        })
-        .await;
-        commit_install(root, id, version, || {
-            if target.is_dir() {
-                fs::remove_dir_all(target)
-                    .map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
-            }
-            fs::create_dir_all(target.parent().ok_or("Неверный путь")?)
-                .map_err(|e| e.to_string())?;
-            fs::rename(&deploy, target).map_err(|e| format!("Не удалось переместить файлы: {e}"))
-        })
+            tauri::async_runtime::spawn_blocking(move || {
+                let _operation_guard = crate::vless::operation_guard()?;
+                crate::vless::stop_all_locked();
+                promote_directory(
+                    &root_path,
+                    "vless",
+                    &installed_version,
+                    &deploy,
+                    &target_path,
+                )
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+        }
+        Ok(())
     }
     .await;
     let _ = fs::remove_dir_all(&staging);

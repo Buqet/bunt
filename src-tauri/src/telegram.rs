@@ -142,6 +142,10 @@ static VERETENO_HANDLE: OnceLock<Mutex<Option<vereteno::Handle>>> = OnceLock::ne
 static CONFIG_WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
 static CONFIG_UPDATE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+pub(crate) async fn operation_guard() -> tokio::sync::MutexGuard<'static, ()> {
+    CONFIG_UPDATE_LOCK.lock().await
+}
+
 fn vereteno_handle() -> &'static Mutex<Option<vereteno::Handle>> {
     VERETENO_HANDLE.get_or_init(|| Mutex::new(None))
 }
@@ -451,6 +455,20 @@ fn our_pids() -> Vec<u32> {
 
 /// Останавливает прокси Бунта (чужие python не трогаем).
 pub fn stop() {
+    let _guard = operation_guard_blocking();
+    stop_locked();
+}
+
+fn operation_guard_blocking() -> tokio::sync::MutexGuard<'static, ()> {
+    loop {
+        if let Ok(guard) = CONFIG_UPDATE_LOCK.try_lock() {
+            return guard;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+pub(crate) fn stop_locked() {
     for pid in our_pids() {
         crate::zapret::kill_pid(pid);
     }
@@ -610,6 +628,7 @@ fn runtime_ready() -> bool {
 
 /// Ставит встроенный Python и библиотеки прокси, если их ещё нет. Этапы показываются полосой загрузки.
 pub(crate) async fn ensure_runtime(app: &AppHandle) -> Result<(), String> {
+    let _operation_guard = operation_guard().await;
     if tauri::async_runtime::spawn_blocking(runtime_ready)
         .await
         .map_err(|e| e.to_string())?
@@ -753,7 +772,7 @@ pub async fn telegram_start() -> Result<Info, String> {
     }
     start_selected(&config).await?;
     if let Err(e) = save_config(&config) {
-        stop();
+        stop_locked();
         return Err(e);
     }
     set_enabled(true);
@@ -769,7 +788,7 @@ pub async fn telegram_stop() -> Result<Info, String> {
 }
 
 async fn stop_and_wait() -> Result<(), String> {
-    stop();
+    stop_locked();
     for _ in 0..30 {
         if !running() {
             return Ok(());
@@ -853,7 +872,7 @@ pub async fn telegram_restart() -> Result<Info, String> {
         };
     }
     if let Err(e) = save_config(&config) {
-        stop();
+        stop_locked();
         return Err(e);
     }
     set_enabled(true);
