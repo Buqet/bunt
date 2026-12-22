@@ -3,7 +3,7 @@
 //! ```text
 //! <папка Бунта>\modules\state.json              какая версия каждого компонента активна
 //! <папка Бунта>\modules\discord\<версия>\...    файлы компонента
-//! <папка Бунта>\modules\.staging\               временная папка загрузки
+//! <папка Бунта>\modules\.staging\<id>-<pid>-<n>\ временная папка одного запуска загрузки
 //! ```
 //!
 //! Новая версия ставится рядом со старой, ничего не перезаписывается.
@@ -16,8 +16,17 @@ use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
 };
 use tauri::{AppHandle, Emitter};
+
+static STAGING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+static INSTALL_COMMIT_LOCK: Mutex<()> = Mutex::new(());
+// Inno Setup writes directly to FPTN's final directory, so serialize that installer only.
+static FPTN_INSTALL_LOCK: Mutex<()> = Mutex::new(());
 
 /// Источники компонентов: id → (владелец, репозиторий).
 pub(crate) fn source(id: &str) -> Result<(&'static str, &'static str), String> {
@@ -35,6 +44,68 @@ pub fn modules_root() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("Не удалось определить папку Бунта")?;
     Ok(dir.join("modules"))
+}
+
+/// Создаёт отдельную временную папку для каждого запуска установки.
+fn create_staging_dir(root: &Path, id: &str) -> Result<PathBuf, String> {
+    let staging_root = root.join(".staging");
+    fs::create_dir_all(&staging_root)
+        .map_err(|e| format!("Нет прав на запись в {}: {e}", staging_root.display()))?;
+
+    for _ in 0..100 {
+        let sequence = STAGING_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let staging = staging_root.join(format!("{id}-{}-{sequence}", std::process::id()));
+        match fs::create_dir(&staging) {
+            Ok(()) => return Ok(staging),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Нет прав на запись в {}: {e}", staging.display())),
+        }
+    }
+
+    Err("Не удалось создать уникальную временную папку установки.".into())
+}
+
+/// Защищает только короткую замену файлов компонента и обновление общего state.json.
+fn commit_install<F>(root: &Path, id: &str, version: &str, promote: F) -> Result<(), String>
+where
+    F: FnOnce() -> Result<(), String>,
+{
+    let _guard = INSTALL_COMMIT_LOCK
+        .lock()
+        .map_err(|_| "Блокировка установки компонентов повреждена.".to_string())?;
+
+    promote()?;
+
+    let mut state = read_state(root);
+    state.insert(id.to_string(), version.to_string());
+    write_state(root, &state)?;
+
+    if let Ok(entries) = fs::read_dir(root.join(id)) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let service_dir = match id {
+                "telegram" => crate::telegram::is_service_dir(&name),
+                "fptn" => crate::fptn::is_service_dir(&name),
+                "wg" => crate::wg::is_service_dir(&name),
+                "vless" | "proxy" => crate::vless::is_service_dir(&name),
+                _ => false,
+            };
+            if name != version && !service_dir {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn record_installed(root: &Path, id: &str, version: &str) -> Result<(), String> {
+    let _guard = INSTALL_COMMIT_LOCK
+        .lock()
+        .map_err(|_| "Блокировка установки компонентов повреждена.".to_string())?;
+    let mut state = read_state(root);
+    state.insert(id.to_string(), version.to_string());
+    write_state(root, &state)
 }
 
 type State = BTreeMap<String, String>;
@@ -306,9 +377,7 @@ pub async fn install_component(
     // Первая сборка Telegram ставила exe: такая папка без исходников прокси не годится
     let broken = id == "telegram" && target.is_dir() && !target.join("proxy").is_dir();
     if target.is_dir() && !force && !broken {
-        let mut st = read_state(&root);
-        st.insert(id, version.clone());
-        write_state(&root, &st)?;
+        record_installed(&root, &id, &version)?;
         return Ok(version);
     }
 
@@ -322,9 +391,7 @@ pub async fn install_component(
         return install_xray(&app, &id, &rel, &version, &root, &target).await;
     }
     let (url, digest) = pick_archive(&rel)?;
-    let staging = root.join(".staging");
-    let _ = fs::remove_dir_all(&staging);
-    fs::create_dir_all(&staging).map_err(|e| format!("Нет прав на запись в {}: {e}", staging.display()))?;
+    let staging = create_staging_dir(&root, &id)?;
 
     let result: Result<(), String> = async {
         // Первая загрузка с нуля иногда срывается на сети: повторяем с чистой папкой
@@ -352,45 +419,34 @@ pub async fn install_component(
             crate::telegram::ensure_runtime(&app).await?;
             progress(&app, "telegram", 97, 100, "Записываем файлы");
         }
-        // Файлы заняты работающим процессом: останавливаем его прямо перед заменой
-        if id == "telegram" {
-            crate::telegram::stop();
-        } else {
-            state.remove_ours();
-        }
-        // Свои списки берём из заменяемой папки или из предыдущей активной версии
-        let previous = read_state(&root).get(&id).map(|v| root.join(&id).join(v));
-        let saved = if target.is_dir() {
-            read_user_lists(&target)
-        } else {
-            previous.as_deref().map(read_user_lists).unwrap_or_default()
-        };
-        if target.is_dir() {
-            fs::remove_dir_all(&target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
-        }
-        fs::create_dir_all(target.parent().ok_or("Неверный путь")?).map_err(|e| e.to_string())?;
-        fs::rename(&root_dir, &target).map_err(|e| format!("Не удалось переместить файлы: {e}"))?;
-        restore_user_lists(&target, &saved);
-        // Хеши файлов, по ним работает быстрая проверка целостности
-        let _ = crate::integrity::write_manifest(&target);
-        Ok(())
+        // Пользовательские списки исключены из манифеста, поэтому его можно посчитать до блокировки.
+        let _ = crate::integrity::write_manifest(&root_dir);
+        commit_install(&root, &id, &version, || {
+            // Файлы заняты работающим процессом: останавливаем его прямо перед заменой
+            if id == "telegram" {
+                crate::telegram::stop();
+            } else {
+                state.remove_ours();
+            }
+            // Свои списки читаем в критической секции, чтобы не перезаписать изменения параллельной установки
+            let previous = read_state(&root).get(&id).map(|v| root.join(&id).join(v));
+            let saved = if target.is_dir() {
+                read_user_lists(&target)
+            } else {
+                previous.as_deref().map(read_user_lists).unwrap_or_default()
+            };
+            if target.is_dir() {
+                fs::remove_dir_all(&target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
+            }
+            fs::create_dir_all(target.parent().ok_or("Неверный путь")?).map_err(|e| e.to_string())?;
+            fs::rename(&root_dir, &target).map_err(|e| format!("Не удалось переместить файлы: {e}"))?;
+            restore_user_lists(&target, &saved);
+            Ok(())
+        })
     }
     .await;
     let _ = fs::remove_dir_all(&staging);
     result?;
-
-    let mut st = read_state(&root);
-    st.insert(id.clone(), version.clone());
-    write_state(&root, &st)?;
-    // Старые версии больше не нужны
-    if let Ok(rd) = fs::read_dir(root.join(&id)) {
-        for e in rd.flatten() {
-            let n = e.file_name().to_string_lossy().to_string();
-            if n != version.as_str() && !(id == "telegram" && crate::telegram::is_service_dir(&n)) && !(id == "fptn" && crate::fptn::is_service_dir(&n)) {
-                let _ = fs::remove_dir_all(e.path());
-            }
-        }
-    }
     Ok(version)
 }
 
@@ -613,24 +669,28 @@ async fn install_fptn(app: &AppHandle, rel: &Release, version: &str, root: &Path
         .iter()
         .find(|a| a.name.to_lowercase().starts_with("fptnclientinstaller") && a.name.to_lowercase().ends_with(".zip"))
         .ok_or("В релизе не нашёлся установщик Windows (GitHub мог ограничить запросы, повторите позже).")?;
-    let staging = root.join(".staging");
-    let _ = fs::remove_dir_all(&staging);
-    fs::create_dir_all(&staging).map_err(|e| format!("Нет прав на запись в {}: {e}", staging.display()))?;
+    let staging = create_staging_dir(root, "fptn")?;
 
     let result: Result<(), String> = async {
         let unpacked = download_and_extract(app, "fptn", &asset.browser_download_url, asset.digest.as_deref(), &staging).await?;
         let installer = find_installer(&unpacked).ok_or("В архиве нет установщика .exe")?;
         progress(app, "fptn", 65, 100, "Останавливаем клиент");
-        let _ = tauri::async_runtime::spawn_blocking(crate::fptn::shutdown).await;
-        if target.is_dir() {
-            fs::remove_dir_all(target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
-        }
-        fs::create_dir_all(target.parent().ok_or("Неверный путь")?).map_err(|e| e.to_string())?;
         progress(app, "fptn", 70, 100, "Устанавливаем FPTN (около минуты)");
-        let target_s = target.display().to_string();
-        let t2 = target.to_path_buf();
+        let install_target = target.to_path_buf();
+        let modules_root = root.to_path_buf();
+        let installed_version = version.to_string();
         let stg = staging.clone();
         tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+            let _component_guard = FPTN_INSTALL_LOCK
+                .lock()
+                .map_err(|_| "Блокировка установки FPTN повреждена.".to_string())?;
+
+            let _ = crate::fptn::shutdown();
+            if install_target.is_dir() {
+                fs::remove_dir_all(&install_target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
+            }
+            fs::create_dir_all(install_target.parent().ok_or("Неверный путь")?).map_err(|e| e.to_string())?;
+
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;
@@ -638,49 +698,37 @@ async fn install_fptn(app: &AppHandle, rel: &Release, version: &str, root: &Path
                 let vc = crate::vcredist::watch(stg.clone());
                 let status = std::process::Command::new(&installer)
                     .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOICONS", "/SP-"])
-                    .raw_arg(format!("/DIR=\"{target_s}\""))
+                    .raw_arg(format!("/DIR=\"{}\"", install_target.display()))
                     .creation_flags(0x0800_0000)
                     .status();
                 vc.finish();
                 let status = status.map_err(|e| format!("Не удалось запустить установщик: {e}"))?;
-                // Установщик в конце открывает клиент с треем: он нам не нужен
+                // Установщик в конце открывает клиент с треем: закрываем его до освобождения блокировки
                 std::thread::sleep(std::time::Duration::from_secs(3));
-                kill_fptn_in(&t2);
+                kill_fptn_in(&install_target);
                 if !status.success() {
                     return Err(format!("Установщик FPTN завершился с кодом {}", status.code().unwrap_or(-1)));
                 }
             }
             #[cfg(not(windows))]
-            {
-                let _ = (installer, target_s, t2, stg);
+            let _ = (&installer, &stg);
+
+            if !install_target.join(crate::fptn::CLI).is_file() {
+                let _ = fs::remove_dir_all(&install_target);
+                return Err("После установки не нашёлся fptn-client-cli.exe".into());
             }
-            Ok(())
+            let _ = crate::integrity::write_manifest(&install_target);
+            commit_install(&modules_root, "fptn", &installed_version, || Ok(()))
         })
         .await
         .map_err(|e| e.to_string())??;
-        if !target.join(crate::fptn::CLI).is_file() {
-            let _ = fs::remove_dir_all(target);
-            return Err("После установки не нашёлся fptn-client-cli.exe".into());
-        }
+
         progress(app, "fptn", 95, 100, "Записываем хеши файлов");
-        let _ = crate::integrity::write_manifest(target);
         Ok(())
     }
     .await;
     let _ = fs::remove_dir_all(&staging);
     result?;
-
-    let mut st = read_state(root);
-    st.insert("fptn".into(), version.to_string());
-    write_state(root, &st)?;
-    if let Ok(rd) = fs::read_dir(root.join("fptn")) {
-        for e in rd.flatten() {
-            let n = e.file_name().to_string_lossy().to_string();
-            if n != version && !crate::fptn::is_service_dir(&n) {
-                let _ = fs::remove_dir_all(e.path());
-            }
-        }
-    }
     Ok(version.to_string())
 }
 
@@ -768,16 +816,12 @@ async fn install_wg(app: &AppHandle, rel: &Release, version: &str, root: &Path, 
         ),
         None => return Err(format!("В релизе нет MSI для архитектуры {arch}.")),
     };
-    let staging = root.join(".staging");
-    let _ = fs::remove_dir_all(&staging);
-    fs::create_dir_all(&staging).map_err(|e| format!("Нет прав на запись в {}: {e}", staging.display()))?;
+    let staging = create_staging_dir(root, "wg")?;
 
     let result: Result<(), String> = async {
         let msi = staging.join("amneziawg.msi");
         download_file(app, "wg", &url, digest.as_deref(), &msi, 60, "Скачиваем клиент AmneziaWG").await?;
-        progress(app, "wg", 62, 100, "Останавливаем туннель");
-        let _ = tauri::async_runtime::spawn_blocking(crate::wg::stop_all).await;
-        progress(app, "wg", 70, 100, "Распаковываем пакет");
+        progress(app, "wg", 62, 100, "Распаковываем пакет");
         let out_dir = staging.join("msi");
         fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
         let (msi_s, out_s) = (msi.display().to_string(), out_dir.display().to_string());
@@ -804,38 +848,31 @@ async fn install_wg(app: &AppHandle, rel: &Release, version: &str, root: &Path, 
         .await
         .map_err(|e| e.to_string())??;
         let src = find_file_dir(&out_dir, crate::wg::EXE).ok_or("В пакете не нашёлся amneziawg.exe")?;
-        if target.is_dir() {
-            fs::remove_dir_all(target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
-        }
-        fs::create_dir_all(target).map_err(|e| format!("Нет прав на запись в {}: {e}", target.display()))?;
+        let deploy = staging.join("installed");
+        fs::create_dir_all(&deploy).map_err(|e| e.to_string())?;
         for e in fs::read_dir(&src).map_err(|e| e.to_string())?.flatten() {
             if e.path().is_file() {
-                fs::copy(e.path(), target.join(e.file_name())).map_err(|e| format!("Не удалось скопировать файлы: {e}"))?;
+                fs::copy(e.path(), deploy.join(e.file_name())).map_err(|e| format!("Не удалось скопировать файлы: {e}"))?;
             }
         }
-        if !target.join(crate::wg::EXE).is_file() {
-            let _ = fs::remove_dir_all(target);
+        if !deploy.join(crate::wg::EXE).is_file() {
             return Err("После распаковки не нашёлся amneziawg.exe".into());
         }
         progress(app, "wg", 95, 100, "Записываем хеши файлов");
-        let _ = crate::integrity::write_manifest(target);
-        Ok(())
+        let _ = crate::integrity::write_manifest(&deploy);
+        progress(app, "wg", 97, 100, "Останавливаем туннель");
+        let _ = tauri::async_runtime::spawn_blocking(crate::wg::stop_all).await;
+        commit_install(root, "wg", version, || {
+            if target.is_dir() {
+                fs::remove_dir_all(target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
+            }
+            fs::create_dir_all(target.parent().ok_or("Неверный путь")?).map_err(|e| e.to_string())?;
+            fs::rename(&deploy, target).map_err(|e| format!("Не удалось переместить файлы: {e}"))
+        })
     }
     .await;
     let _ = fs::remove_dir_all(&staging);
     result?;
-
-    let mut st = read_state(root);
-    st.insert("wg".into(), version.to_string());
-    write_state(root, &st)?;
-    if let Ok(rd) = fs::read_dir(root.join("wg")) {
-        for e in rd.flatten() {
-            let n = e.file_name().to_string_lossy().to_string();
-            if n != version && !crate::wg::is_service_dir(&n) {
-                let _ = fs::remove_dir_all(e.path());
-            }
-        }
-    }
     Ok(version.to_string())
 }
 
@@ -867,9 +904,7 @@ async fn install_xray(app: &AppHandle, id: &str, rel: &Release, version: &str, r
         None if rel.assets.is_empty() => (format!("https://github.com/XTLS/Xray-core/releases/download/{}/{}", rel.tag_name, xray_zip_name()), None),
         None => return Err("В релизе нет архива Xray-core для этого компьютера.".into()),
     };
-    let staging = root.join(".staging");
-    let _ = fs::remove_dir_all(&staging);
-    fs::create_dir_all(&staging).map_err(|e| format!("Нет прав на запись в {}: {e}", staging.display()))?;
+    let staging = create_staging_dir(root, id)?;
 
     let result: Result<(), String> = async {
         let zip = staging.join("xray.zip");
@@ -911,44 +946,34 @@ async fn install_xray(app: &AppHandle, id: &str, rel: &Release, version: &str, r
                 .map(|d| fs::copy(d.join("wintun.dll"), &wintun).is_ok())
                 .unwrap_or(false),
         };
-        progress(app, id, 80, 100, if id == "proxy" { "Останавливаем Proxy" } else { "Останавливаем VLESS" });
-        let _ = tauri::async_runtime::spawn_blocking(if id == "proxy" { crate::proxy::stop_all } else { crate::vless::stop_all }).await;
-
-        if target.is_dir() {
-            fs::remove_dir_all(target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
-        }
-        fs::create_dir_all(target).map_err(|e| format!("Нет прав на запись в {}: {e}", target.display()))?;
+        let deploy = staging.join("installed");
+        fs::create_dir_all(&deploy).map_err(|e| e.to_string())?;
         for e in fs::read_dir(&src).map_err(|e| e.to_string())?.flatten() {
             if e.path().is_file() {
-                fs::copy(e.path(), target.join(e.file_name())).map_err(|e| format!("Не удалось скопировать файлы: {e}"))?;
+                fs::copy(e.path(), deploy.join(e.file_name())).map_err(|e| format!("Не удалось скопировать файлы: {e}"))?;
             }
         }
         if got {
-            let _ = fs::copy(&wintun, target.join("wintun.dll"));
+            let _ = fs::copy(&wintun, deploy.join("wintun.dll"));
         }
-        if !target.join(crate::vless::EXE).is_file() {
-            let _ = fs::remove_dir_all(target);
+        if !deploy.join(crate::vless::EXE).is_file() {
             return Err("После распаковки не нашёлся xray.exe".into());
         }
         progress(app, id, 95, 100, "Записываем хеши файлов");
-        let _ = crate::integrity::write_manifest(target);
-        Ok(())
+        let _ = crate::integrity::write_manifest(&deploy);
+        progress(app, id, 97, 100, if id == "proxy" { "Останавливаем Proxy" } else { "Останавливаем VLESS" });
+        let _ = tauri::async_runtime::spawn_blocking(if id == "proxy" { crate::proxy::stop_all } else { crate::vless::stop_all }).await;
+        commit_install(root, id, version, || {
+            if target.is_dir() {
+                fs::remove_dir_all(target).map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
+            }
+            fs::create_dir_all(target.parent().ok_or("Неверный путь")?).map_err(|e| e.to_string())?;
+            fs::rename(&deploy, target).map_err(|e| format!("Не удалось переместить файлы: {e}"))
+        })
     }
     .await;
     let _ = fs::remove_dir_all(&staging);
     result?;
-
-    let mut st = read_state(root);
-    st.insert(id.to_string(), version.to_string());
-    write_state(root, &st)?;
-    if let Ok(rd) = fs::read_dir(root.join(id)) {
-        for e in rd.flatten() {
-            let n = e.file_name().to_string_lossy().to_string();
-            if n != version && !crate::vless::is_service_dir(&n) {
-                let _ = fs::remove_dir_all(e.path());
-            }
-        }
-    }
     Ok(version.to_string())
 }
 
@@ -973,4 +998,64 @@ async fn download_wintun(app: &AppHandle, id: &str, staging: &Path) -> Result<Pa
         return Err("Подпись wintun.dll не подтверждена".into());
     }
     Ok(dll)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    fn test_root(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "bunt-modules-{name}-{}-{}",
+            std::process::id(),
+            STAGING_SEQUENCE.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    #[test]
+    fn staging_dirs_are_unique_per_attempt() {
+        let root = test_root("staging");
+        let _ = fs::remove_dir_all(&root);
+
+        let first = create_staging_dir(&root, "discord").unwrap();
+        let second = create_staging_dir(&root, "discord").unwrap();
+
+        assert_ne!(first, second);
+        assert!(first.is_dir());
+        assert!(second.is_dir());
+        assert_eq!(first.parent(), second.parent());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn concurrent_commits_preserve_both_state_entries() {
+        let root = Arc::new(test_root("commits"));
+        fs::create_dir_all(root.as_ref()).unwrap();
+
+        let workers: Vec<_> = ["discord", "telegram"]
+            .into_iter()
+            .map(|id| {
+                let root = Arc::clone(&root);
+                std::thread::spawn(move || {
+                    commit_install(&root, id, "1.0.0", || {
+                        let target = root.join(id).join("1.0.0");
+                        fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+                        fs::write(target.join("installed.txt"), id).map_err(|e| e.to_string())
+                    })
+                    .unwrap();
+                })
+            })
+            .collect();
+
+        for worker in workers {
+            worker.join().unwrap();
+        }
+
+        let state = read_state(&root);
+        assert_eq!(state.get("discord").map(String::as_str), Some("1.0.0"));
+        assert_eq!(state.get("telegram").map(String::as_str), Some("1.0.0"));
+        fs::remove_dir_all(root.as_ref()).unwrap();
+    }
 }
