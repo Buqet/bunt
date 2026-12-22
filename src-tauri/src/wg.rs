@@ -515,7 +515,7 @@ fn list_profiles() -> Vec<Profile> {
                 .collect()
         })
         .unwrap_or_default();
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
     out
 }
 
@@ -795,13 +795,6 @@ fn disconnect_blocking() -> Result<String, String> {
             Err(e)
         }
     })
-}
-
-/// Полная остановка: при установке, обновлении и удалении компонента.
-pub fn stop_all() {
-    if let Ok(_guard) = operation_guard() {
-        stop_all_locked();
-    }
 }
 
 pub(crate) fn stop_all_locked() {

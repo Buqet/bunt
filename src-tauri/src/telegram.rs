@@ -68,17 +68,12 @@ pub(crate) fn is_service_dir(name: &str) -> bool {
 }
 
 /// Backend Telegram-прокси. Старые конфиги без поля backend получают TgWs.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Backend {
+    #[default]
     TgWs,
     Vereteno,
-}
-
-impl Default for Backend {
-    fn default() -> Self {
-        Self::TgWs
-    }
 }
 
 /// Все настройки прокси, как в окне настроек оригинального приложения.

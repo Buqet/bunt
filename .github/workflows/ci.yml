@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version-check:
+    name: Согласованность версий
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Проверить manifests и lock-файлы
+        run: node scripts/check-version.mjs
+
+  frontend:
+    name: Frontend и аудит npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Установить зависимости
+        run: npm ci
+
+      - name: Проверить синтаксис frontend
+        run: node --check ui/app.js
+
+      - name: Проверить npm-зависимости на advisories
+        run: npm audit --audit-level=high
+
+  rust:
+    name: Rust format, clippy и tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Проверить форматирование
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+
+      - name: Проверить Clippy без предупреждений
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+
+      - name: Запустить Rust-тесты
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib

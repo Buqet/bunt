@@ -10,7 +10,9 @@ use std::sync::{
     Mutex,
 };
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
+};
 
 pub const LABEL: &str = "tray";
 /// Ширина окна в логических пикселях вместе с полями под тень.
@@ -40,7 +42,8 @@ pub struct TrayState {
 
 impl TrayState {
     pub fn set_discord(&self, on: bool) {
-        self.discord.store(if on { 2 } else { 1 }, Ordering::Relaxed);
+        self.discord
+            .store(if on { 2 } else { 1 }, Ordering::Relaxed);
     }
 }
 
@@ -162,15 +165,30 @@ fn present(app: &AppHandle, height: f64) -> Result<(), String> {
         .iter()
         .find(|m| {
             let (p, s) = (m.position(), m.size());
-            cx >= p.x as f64 && cx < p.x as f64 + s.width as f64 && cy >= p.y as f64 && cy < p.y as f64 + s.height as f64
+            cx >= p.x as f64
+                && cx < p.x as f64 + s.width as f64
+                && cy >= p.y as f64
+                && cy < p.y as f64 + s.height as f64
         })
         .or_else(|| monitors.first());
     let (left, top, right, bottom, scale) = match monitor {
         Some(m) => {
             let (p, s) = (m.position(), m.size());
-            (p.x as f64, p.y as f64, p.x as f64 + s.width as f64, p.y as f64 + s.height as f64, m.scale_factor())
+            (
+                p.x as f64,
+                p.y as f64,
+                p.x as f64 + s.width as f64,
+                p.y as f64 + s.height as f64,
+                m.scale_factor(),
+            )
         }
-        None => (cx - 4000.0, cy - 4000.0, cx + 4000.0, cy + 4000.0, window.scale_factor().unwrap_or(1.0)),
+        None => (
+            cx - 4000.0,
+            cy - 4000.0,
+            cx + 4000.0,
+            cy + 4000.0,
+            window.scale_factor().unwrap_or(1.0),
+        ),
     };
 
     let w = (WIDTH * scale).round();
@@ -183,16 +201,24 @@ fn present(app: &AppHandle, height: f64) -> Result<(), String> {
     if x + w > right - margin {
         x = cx - w + pad;
     }
-    x = x.max(left + margin).min((right - w - margin).max(left + margin));
+    x = x
+        .max(left + margin)
+        .min((right - w - margin).max(left + margin));
     // Панель задач обычно снизу: меню растёт вверх от курсора, а у верхней панели вниз
     let mut y = cy - h + pad;
     if y < top + margin {
         y = cy - pad;
     }
-    y = y.max(top + margin).min((bottom - h - margin).max(top + margin));
+    y = y
+        .max(top + margin)
+        .min((bottom - h - margin).max(top + margin));
 
-    window.set_size(PhysicalSize::new(w as u32, h as u32)).map_err(|e| e.to_string())?;
-    window.set_position(PhysicalPosition::new(x as i32, y as i32)).map_err(|e| e.to_string())?;
+    window
+        .set_size(PhysicalSize::new(w as u32, h as u32))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(PhysicalPosition::new(x as i32, y as i32))
+        .map_err(|e| e.to_string())?;
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())?;
     *app.state::<TrayState>().height.lock().unwrap() = height;

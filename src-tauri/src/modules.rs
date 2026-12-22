@@ -1180,6 +1180,7 @@ fn wg_asset(rel: &Release) -> Option<&Asset> {
 }
 
 /// Скачивает файл целиком с проверкой хеша и показом хода установки (доля `share` процентов).
+#[allow(clippy::too_many_arguments)] // Параметры описывают независимые метаданные одной загрузки.
 async fn download_file(
     app: &AppHandle,
     id: &str,

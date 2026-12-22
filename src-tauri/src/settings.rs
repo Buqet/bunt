@@ -59,7 +59,10 @@ impl Default for Settings {
 pub struct SettingsState(pub Mutex<Settings>);
 
 fn file(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("settings.json"))
 }
 
 pub fn load(app: &AppHandle) -> Settings {
@@ -74,7 +77,11 @@ fn save(app: &AppHandle, s: &Settings) -> Result<(), String> {
     if let Some(dir) = f.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    fs::write(f, serde_json::to_string_pretty(s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    fs::write(
+        f,
+        serde_json::to_string_pretty(s).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -114,9 +121,14 @@ fn apply_autostart(on: bool) -> Result<(), String> {
         if on {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             let value = format!("\"{}\" --hidden", exe.display());
-            run_hidden("reg", &["add", RUN_KEY, "/v", "Bunt", "/t", "REG_SZ", "/d", &value, "/f"])
-                .map(|_| ())
-                .ok_or_else(|| "Не удалось записать автозапуск в реестр".to_string())
+            run_hidden(
+                "reg",
+                &[
+                    "add", RUN_KEY, "/v", "Bunt", "/t", "REG_SZ", "/d", &value, "/f",
+                ],
+            )
+            .map(|_| ())
+            .ok_or_else(|| "Не удалось записать автозапуск в реестр".to_string())
         } else if autostart_present() {
             run_hidden("reg", &["delete", RUN_KEY, "/v", "Bunt", "/f"])
                 .map(|_| ())
@@ -166,7 +178,9 @@ fn task_exe() -> Option<String> {
     let script = format!(
         "$x=Get-ScheduledTask -TaskName '{TASK_NAME}' -ErrorAction SilentlyContinue; if($x){{ ($x.Actions | ForEach-Object {{ $_.Execute }}) -join '|' }}"
     );
-    crate::fptn::ps(&script).map(|o| o.trim().to_string()).filter(|o| !o.is_empty())
+    crate::fptn::ps(&script)
+        .map(|o| o.trim().to_string())
+        .filter(|o| !o.is_empty())
 }
 
 /// Включает или выключает автозапуск с правами администратора. Создавать и удалять задачу может только администратор.
@@ -178,7 +192,8 @@ fn apply_autostart_admin(on: bool) -> Result<(), String> {
         }
         if on {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            let out = crate::fptn::ps(&task_create_script(&exe.display().to_string())).unwrap_or_default();
+            let out = crate::fptn::ps(&task_create_script(&exe.display().to_string()))
+                .unwrap_or_default();
             if !out.trim().ends_with("ok") {
                 return Err("Не удалось создать задачу в планировщике Windows".into());
             }
@@ -206,7 +221,9 @@ fn reconcile(s: &Settings) {
         // Задачу можно проверить и починить только с правами администратора. Обычный автозапуск не трогаем и не создаём.
         #[cfg(windows)]
         if is_admin_sync() {
-            let exe = std::env::current_exe().map(|e| e.display().to_string().to_lowercase()).unwrap_or_default();
+            let exe = std::env::current_exe()
+                .map(|e| e.display().to_string().to_lowercase())
+                .unwrap_or_default();
             if task_exe().map(|t| t.to_lowercase() != exe).unwrap_or(true) {
                 let _ = apply_autostart_admin(true);
             }
@@ -224,7 +241,9 @@ pub fn is_admin_sync() -> bool {
     #[cfg(windows)]
     {
         // Уровень целостности «High» (S-1-16-12288) есть только у запущенных от администратора
-        run_hidden("whoami", &["/groups"]).map(|o| o.contains("S-1-16-12288")).unwrap_or(false)
+        run_hidden("whoami", &["/groups"])
+            .map(|o| o.contains("S-1-16-12288"))
+            .unwrap_or(false)
     }
     #[cfg(not(windows))]
     {
@@ -250,7 +269,14 @@ pub async fn relaunch_as_admin() -> Result<(), String> {
             std::process::id()
         );
         Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &script,
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|e| e.to_string())?;
@@ -264,7 +290,9 @@ pub(crate) const RESTORE_FLAG: &str = "--restore-autostart-task";
 /// Нужно ли восстанавливать задачу: автозапуск с правами администратора был включён в настройках.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn wants_admin_task(json: &str) -> bool {
-    serde_json::from_str::<Settings>(json).map(|s| s.autostart_admin).unwrap_or(false)
+    serde_json::from_str::<Settings>(json)
+        .map(|s| s.autostart_admin)
+        .unwrap_or(false)
 }
 
 /// Режим `--restore-autostart-task`: установщик запускает Бунт сразу после установки (уже с правами администратора),
@@ -278,7 +306,14 @@ pub fn restore_task_from_args() -> bool {
     {
         let json = std::env::var("APPDATA")
             .ok()
-            .and_then(|d| fs::read_to_string(PathBuf::from(d).join("dev.belka.bunt").join("settings.json")).ok())
+            .and_then(|d| {
+                fs::read_to_string(
+                    PathBuf::from(d)
+                        .join("dev.belka.bunt")
+                        .join("settings.json"),
+                )
+                .ok()
+            })
             .unwrap_or_default();
         if wants_admin_task(&json) {
             let _ = apply_autostart_admin(true);
@@ -292,14 +327,26 @@ pub fn takeover_from_args() {
     #[cfg(windows)]
     {
         let args: Vec<String> = std::env::args().collect();
-        let Some(i) = args.iter().position(|a| a == "--takeover") else { return };
-        let Some(pid) = args.get(i + 1).filter(|p| p.chars().all(|c| c.is_ascii_digit())) else { return };
-        let Ok(exe) = std::env::current_exe() else { return };
-        let Some(name) = exe.file_name().map(|n| n.to_string_lossy().to_string()) else { return };
+        let Some(i) = args.iter().position(|a| a == "--takeover") else {
+            return;
+        };
+        let Some(pid) = args
+            .get(i + 1)
+            .filter(|p| p.chars().all(|c| c.is_ascii_digit()))
+        else {
+            return;
+        };
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let Some(name) = exe.file_name().map(|n| n.to_string_lossy().to_string()) else {
+            return;
+        };
         // Убеждаемся, что по этому PID действительно наш exe, а не посторонний процесс
         let filter_pid = format!("PID eq {pid}");
         let filter_img = format!("IMAGENAME eq {name}");
-        let listed = run_hidden("tasklist", &["/FI", &filter_pid, "/FI", &filter_img, "/NH"]).unwrap_or_default();
+        let listed = run_hidden("tasklist", &["/FI", &filter_pid, "/FI", &filter_img, "/NH"])
+            .unwrap_or_default();
         if listed.to_lowercase().contains(&name.to_lowercase()) {
             let _ = run_hidden("taskkill", &["/PID", pid, "/F"]);
             std::thread::sleep(std::time::Duration::from_millis(800));
@@ -429,9 +476,15 @@ mod tests {
     #[test]
     fn task_script_has_safe_settings() {
         let t = task_create_script(r"C:\Program Files\Bunt\Bunt.exe");
-        assert!(t.contains("-RunLevel Highest") && t.contains("-AtLogOn") && t.contains("'--hidden'"));
+        assert!(
+            t.contains("-RunLevel Highest") && t.contains("-AtLogOn") && t.contains("'--hidden'")
+        );
         // без этих настроек задачу убило бы через 72 часа, а на ноутбуке от батареи она вообще не стартовала бы
-        assert!(t.contains("-ExecutionTimeLimit ([TimeSpan]::Zero)") && t.contains("-AllowStartIfOnBatteries") && t.contains("-DontStopIfGoingOnBatteries"));
+        assert!(
+            t.contains("-ExecutionTimeLimit ([TimeSpan]::Zero)")
+                && t.contains("-AllowStartIfOnBatteries")
+                && t.contains("-DontStopIfGoingOnBatteries")
+        );
         assert!(t.contains("-MultipleInstances IgnoreNew") && t.contains(TASK_NAME));
         assert!(t.contains(r"-Execute 'C:\Program Files\Bunt\Bunt.exe'"));
     }
@@ -445,7 +498,9 @@ mod tests {
     #[test]
     fn task_remove_script_checks_result() {
         let r = task_remove_script();
-        assert!(r.contains("Unregister-ScheduledTask") && r.contains(TASK_NAME) && r.contains("'ok'"));
+        assert!(
+            r.contains("Unregister-ScheduledTask") && r.contains(TASK_NAME) && r.contains("'ok'")
+        );
     }
 
     #[test]

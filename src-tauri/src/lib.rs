@@ -432,7 +432,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 // Запрет, поставленный службой Windows, должен пережить закрытие Бунта
                 if !zapret::our_service() {
-                    app.state::<zapret::Zapret>().stop();
+                    app.state::<zapret::Zapret>().shutdown();
                 }
                 telegram::stop();
                 fptn::shutdown();

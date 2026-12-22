@@ -56,14 +56,6 @@ impl Zapret {
         }
     }
 
-    /// Полностью выключает запрет из папки Бунта перед удалением или заменой файлов: процесс winws, служба zapret
-    /// (если её поставили из этой папки через service.bat) и драйвер WinDivert, который держит файлы открытыми.
-    /// Чужие службы и драйверы, указывающие в другие папки, не трогает.
-    pub fn remove_ours(&self) {
-        let _operation_guard = self.operation_guard_blocking();
-        self.remove_ours_locked();
-    }
-
     pub(crate) fn remove_ours_locked(&self) {
         self.stop_locked();
         if service_exists("zapret")
@@ -1003,6 +995,7 @@ struct TestProgress {
 /// первой, где доступно всё. После проверки возвращает запрет в прежнее состояние (был включён, работает дальше
 /// с прежней стратегией; был выключен, остаётся выключенным).
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Параметры этой команды составляют контракт Tauri invoke.
 pub async fn zapret_test(
     app: tauri::AppHandle,
     state: tauri::State<'_, Zapret>,

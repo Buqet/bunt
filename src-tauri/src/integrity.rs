@@ -405,6 +405,7 @@ fn norm_path(p: &str) -> String {
 }
 
 /// Путь к программе из командной строки: в кавычках или до первого .exe.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn exe_of_command(cmd: &str) -> String {
     let c = cmd.trim();
     if let Some(r) = c.strip_prefix('"') {
@@ -418,6 +419,7 @@ pub(crate) fn exe_of_command(cmd: &str) -> String {
 }
 
 /// Значение из вывода `reg query ... /v Имя`.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn reg_value(text: &str) -> Option<String> {
     let line = text
         .lines()
@@ -429,6 +431,7 @@ pub(crate) fn reg_value(text: &str) -> Option<String> {
 }
 
 /// Команда из XML задачи планировщика.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn task_command(xml: &str) -> Option<String> {
     let s = xml.find("<Command>")? + "<Command>".len();
     let e = xml[s..].find("</Command>")? + s;
@@ -485,6 +488,7 @@ fn check_autostart() -> Vec<Item> {
 }
 
 /// Путь из ImagePath службы: без кавычек и префикса `\??\`, до .exe или .sys.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn image_path(v: &str) -> String {
     let v = v
         .trim()

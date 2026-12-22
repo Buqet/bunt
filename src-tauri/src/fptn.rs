@@ -518,7 +518,7 @@ pub(crate) fn repair_script(
     }
     for a in adapters.iter().filter(|a| safe_ns(&a.ns)) {
         let servers: Vec<String> =
-            a.ns.split(|c: char| c == ',' || c == ' ')
+            a.ns.split([',', ' '])
                 .filter(|x| !x.is_empty())
                 .map(|x| format!("'{x}'"))
                 .collect();
@@ -643,13 +643,6 @@ fn last_error(t: &str) -> String {
         .find(|l| l.contains("error") || l.contains("ERROR") || l.contains("Error"))
         .map(|l| l.trim().to_string())
         .unwrap_or_default()
-}
-
-/// Останавливает клиент FPTN Бунта.
-pub fn stop_process() {
-    if let Ok(_guard) = operation_guard() {
-        stop_process_locked();
-    }
 }
 
 fn stop_process_locked() {

@@ -35,7 +35,8 @@ fn lan_ip() -> Option<Ipv4Addr> {
 
 /// QR-код в виде SVG: чёрный на белом при любой теме, чтобы телефон его читал.
 pub fn qr_svg(text: &str) -> Result<String, String> {
-    let code = qrcode::QrCode::new(text.as_bytes()).map_err(|e| format!("Не удалось построить QR-код: {e}"))?;
+    let code = qrcode::QrCode::new(text.as_bytes())
+        .map_err(|e| format!("Не удалось построить QR-код: {e}"))?;
     Ok(code
         .render::<qrcode::render::svg::Color>()
         .min_dimensions(176, 176)
@@ -46,7 +47,11 @@ pub fn qr_svg(text: &str) -> Result<String, String> {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 /// Страница для телефона: кнопка подключения, копирование ссылки и отдельных полей для ручной настройки.
@@ -93,7 +98,11 @@ fn respond(mut s: std::net::TcpStream, html: &str) {
     let req = String::from_utf8_lossy(&buf[..n]);
     let first = req.lines().next().unwrap_or("");
     let ok = first.starts_with("GET / ") || first.starts_with("GET /?");
-    let (status, body) = if ok { ("200 OK", html) } else { ("404 Not Found", "Не найдено") };
+    let (status, body) = if ok {
+        ("200 OK", html)
+    } else {
+        ("404 Not Found", "Не найдено")
+    };
     let head = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n",
         body.len()
@@ -177,7 +186,9 @@ pub async fn telegram_share_start() -> Result<ShareInfo, String> {
 
 #[tauri::command]
 pub async fn telegram_share_stop() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(stop_share).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(stop_share)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 // ───────────────────────── Брандмауэр ─────────────────────────
@@ -210,14 +221,32 @@ pub struct Firewall {
 }
 
 fn parse_firewall(out: &str, port: u16) -> Firewall {
-    let Some(line) = out.lines().map(|l| l.trim()).find(|l| l.starts_with("rule|")) else {
-        return Firewall { open: false, stale: false };
+    let Some(line) = out
+        .lines()
+        .map(|l| l.trim())
+        .find(|l| l.starts_with("rule|"))
+    else {
+        return Firewall {
+            open: false,
+            stale: false,
+        };
     };
     let mut parts = line.split('|').skip(1);
-    let enabled = parts.next().map(|e| e.eq_ignore_ascii_case("true")).unwrap_or(false);
-    let ports: Vec<&str> = parts.next().unwrap_or("").split(',').map(|p| p.trim()).collect();
+    let enabled = parts
+        .next()
+        .map(|e| e.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let ports: Vec<&str> = parts
+        .next()
+        .unwrap_or("")
+        .split(',')
+        .map(|p| p.trim())
+        .collect();
     let has = ports.contains(&port.to_string().as_str());
-    Firewall { open: enabled && has, stale: enabled && !has }
+    Firewall {
+        open: enabled && has,
+        stale: enabled && !has,
+    }
 }
 
 #[tauri::command]
@@ -236,10 +265,17 @@ pub async fn telegram_firewall_status() -> Result<Firewall, String> {
 pub async fn telegram_firewall_set(open: bool) -> Result<Firewall, String> {
     tauri::async_runtime::spawn_blocking(move || {
         if !crate::settings::is_admin_sync() {
-            return Err("Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта.".to_string());
+            return Err(
+                "Нужны права администратора. Нажмите «Дать права» в верхней части окна Бунта."
+                    .to_string(),
+            );
         }
         let port = crate::telegram::load_config().port;
-        let script = if open { open_script(port) } else { close_script() };
+        let script = if open {
+            open_script(port)
+        } else {
+            close_script()
+        };
         let out = crate::fptn::ps(&script).unwrap_or_default();
         if !out.contains("done") {
             return Err("Не удалось изменить правило брандмауэра".into());
@@ -268,7 +304,11 @@ mod tests {
         assert!(h.contains("data-c=\"tg://proxy?server=192.168.1.5&amp;port=1443"));
         assert!(h.contains("<code>1443</code>"));
         let evil = page_html("<script>", 1, "x\"y");
-        assert!(!evil.contains("<script>alert") && evil.contains("&lt;script&gt;") && evil.contains("x&quot;y"));
+        assert!(
+            !evil.contains("<script>alert")
+                && evil.contains("&lt;script&gt;")
+                && evil.contains("x&quot;y")
+        );
     }
 
     #[test]
@@ -280,13 +320,18 @@ mod tests {
         let t = std::thread::spawn(move || serve(l, "<b>hi</b>".into(), st, 30));
         let get = |path: &str| {
             let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
-            s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes()).unwrap();
+            s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes())
+                .unwrap();
             let mut out = String::new();
             s.read_to_string(&mut out).unwrap();
             out
         };
         let ok = get("/");
-        assert!(ok.starts_with("HTTP/1.1 200") && ok.ends_with("<b>hi</b>") && ok.contains("Cache-Control: no-store"));
+        assert!(
+            ok.starts_with("HTTP/1.1 200")
+                && ok.ends_with("<b>hi</b>")
+                && ok.contains("Cache-Control: no-store")
+        );
         assert!(get("/secret").starts_with("HTTP/1.1 404"));
         assert!(get("/?x=1").starts_with("HTTP/1.1 200"));
         stop.store(true, Ordering::SeqCst);
@@ -304,12 +349,38 @@ mod tests {
     #[test]
     fn firewall_scripts_and_parse() {
         let s = open_script(1443);
-        assert!(s.contains("-LocalPort 1443,14444") && s.contains("LocalSubnet") && s.contains(RULE));
+        assert!(
+            s.contains("-LocalPort 1443,14444") && s.contains("LocalSubnet") && s.contains(RULE)
+        );
         assert!(close_script().contains("Remove-NetFirewallRule"));
-        assert_eq!(parse_firewall("none\n", 1443), Firewall { open: false, stale: false });
-        assert_eq!(parse_firewall("rule|True|1443,14444\n", 1443), Firewall { open: true, stale: false });
-        assert_eq!(parse_firewall("rule|True|2000,14444\n", 1443), Firewall { open: false, stale: true });
-        assert_eq!(parse_firewall("rule|False|1443,14444\n", 1443), Firewall { open: false, stale: false });
+        assert_eq!(
+            parse_firewall("none\n", 1443),
+            Firewall {
+                open: false,
+                stale: false
+            }
+        );
+        assert_eq!(
+            parse_firewall("rule|True|1443,14444\n", 1443),
+            Firewall {
+                open: true,
+                stale: false
+            }
+        );
+        assert_eq!(
+            parse_firewall("rule|True|2000,14444\n", 1443),
+            Firewall {
+                open: false,
+                stale: true
+            }
+        );
+        assert_eq!(
+            parse_firewall("rule|False|1443,14444\n", 1443),
+            Firewall {
+                open: false,
+                stale: false
+            }
+        );
     }
 
     #[test]
