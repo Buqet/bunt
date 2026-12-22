@@ -193,11 +193,10 @@ fn check_files(label: &str, dir: &Path) -> Vec<Item> {
         Err(e) => return vec![item(&title, "bad", Some(format!("Не удалось прочитать файлы: {e}")))],
     };
     let Some(d) = diff else {
-        let _ = write_manifest(dir);
         return vec![item(
             &title,
-            "info",
-            Some("Список хешей создан сейчас по текущим файлам (компонент поставлен до появления проверки). Дальше проверка сравнивает файлы с ним. Для полной уверенности переустановите компонент или нажмите «Сверить с GitHub».".into()),
+            "warn",
+            Some("Корректный список хешей отсутствует, поэтому локально подтвердить целостность файлов нельзя. Эталон не создаётся из текущих файлов, так как они могут быть изменены. Переустановите компонент или нажмите «Сверить с GitHub».".into()),
         )];
     };
 
@@ -694,11 +693,23 @@ mod tests {
         assert!(note.contains("bin/winws.exe") && note.contains("general.bat"), "{note}");
         assert_eq!(r[1].state, "bad", "новый .dll считается нарушением");
 
-        // без списка хешей: создаётся эталон и сообщается об этом
+        // без списка хешей текущие файлы не становятся доверенным эталоном
         fs::remove_file(dir.join(MANIFEST)).unwrap();
         let r = check_files("T", &dir);
-        assert_eq!(r[0].state, "info");
-        assert!(dir.join(MANIFEST).exists());
+        assert_eq!(r[0].state, "warn");
+        assert!(!dir.join(MANIFEST).exists());
+
+        // повторная проверка и изменение файлов также не должны создавать manifest
+        fs::write(dir.join("bin/winws.exe"), b"changed before first baseline").unwrap();
+        let r = check_files("T", &dir);
+        assert_eq!(r[0].state, "warn");
+        assert!(!dir.join(MANIFEST).exists());
+
+        // повреждённый manifest тоже не должен автоматически заменяться текущими файлами
+        fs::write(dir.join(MANIFEST), b"invalid json").unwrap();
+        let r = check_files("T", &dir);
+        assert_eq!(r[0].state, "warn");
+        assert_eq!(fs::read(dir.join(MANIFEST)).unwrap(), b"invalid json");
         let _ = fs::remove_dir_all(&dir);
     }
 
