@@ -357,7 +357,7 @@ fn signature(path: &Path) -> Option<(String, String)> {
             .ok()?;
         let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
         let (status, subject) = text.split_once('|')?;
-        return Some((status.to_string(), subject.to_string()));
+        Some((status.to_string(), subject.to_string()))
     }
     #[cfg(not(windows))]
     {

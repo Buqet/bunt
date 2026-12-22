@@ -417,7 +417,7 @@ pub(crate) fn ps(script: &str) -> Option<String> {
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .ok()?;
-        return Some(String::from_utf8_lossy(&out.stdout).to_string());
+        Some(String::from_utf8_lossy(&out.stdout).to_string())
     }
     #[cfg(not(windows))]
     {

@@ -1113,7 +1113,7 @@ fn foreign_list() -> Vec<(u32, String)> {
 fn foreign_autostart() -> bool {
     #[cfg(windows)]
     {
-        return crate::settings::run_hidden(
+        crate::settings::run_hidden(
             "reg",
             &[
                 "query",
@@ -1122,7 +1122,7 @@ fn foreign_autostart() -> bool {
                 FOREIGN_AUTOSTART_VALUE,
             ],
         )
-        .is_some();
+        .is_some()
     }
     #[cfg(not(windows))]
     false

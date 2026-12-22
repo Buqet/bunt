@@ -107,7 +107,7 @@ fn service_image_path(name: &str) -> Option<String> {
         let key = format!(r"HKLM\SYSTEM\CurrentControlSet\Services\{name}");
         let t = crate::settings::run_hidden("reg", &["query", &key, "/v", "ImagePath"])?;
         let v = crate::integrity::reg_value(&t)?;
-        return Some(crate::integrity::image_path(&v)).filter(|p| !p.is_empty());
+        Some(crate::integrity::image_path(&v)).filter(|p| !p.is_empty())
     }
     #[cfg(not(windows))]
     {

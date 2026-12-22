@@ -406,10 +406,10 @@ pub fn run() {
                 }
                 // Размер или масштаб экрана изменились: скруглённый контур окна нужно построить заново
                 #[cfg(windows)]
-                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => {
-                    if window.is_decorated().map(|d| !d).unwrap_or(false) {
-                        shape_window(window, true);
-                    }
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }
+                    if window.is_decorated().map(|d| !d).unwrap_or(false) =>
+                {
+                    shape_window(window, true);
                 }
                 // Сворачивание (в том числе повторное нажатие на значок в панели задач) только убирает окно
                 // на панель задач. В трей Бунт уходит лишь по крестику.
