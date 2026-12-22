@@ -21,7 +21,10 @@ use std::{
     net::{IpAddr, Ipv4Addr},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Mutex, OnceLock},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex, OnceLock,
+    },
     time::Duration,
 };
 use tauri::AppHandle;
@@ -136,6 +139,8 @@ impl Default for Config {
 }
 
 static VERETENO_HANDLE: OnceLock<Mutex<Option<vereteno::Handle>>> = OnceLock::new();
+static CONFIG_WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
+static CONFIG_UPDATE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn vereteno_handle() -> &'static Mutex<Option<vereteno::Handle>> {
     VERETENO_HANDLE.get_or_init(|| Mutex::new(None))
@@ -332,11 +337,22 @@ pub(crate) fn load_config() -> Config {
 fn save_config(c: &Config) -> Result<(), String> {
     let dir = data_dir()?;
     fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать {}: {e}", dir.display()))?;
-    fs::write(
-        config_file()?,
-        serde_json::to_string_pretty(c).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| format!("Не удалось записать настройки: {e}"))
+    let path = config_file()?;
+    let temp = dir.join(format!(
+        ".config-{}-{}.tmp",
+        std::process::id(),
+        CONFIG_WRITE_SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let text = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
+    if let Err(e) = fs::write(&temp, text) {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("Не удалось записать временные настройки: {e}"));
+    }
+    if let Err(e) = fs::rename(&temp, &path) {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("Не удалось сохранить настройки: {e}"));
+    }
+    Ok(())
 }
 
 /// Аргументы командной строки прокси по настройкам.
@@ -483,7 +499,7 @@ fn write_pth(src: Option<&Path>) -> Result<(), String> {
         .map_err(|e| format!("Не удалось настроить Python: {e}"))
 }
 
-fn start_blocking() -> Result<(), String> {
+fn start_blocking(cfg: Config) -> Result<(), String> {
     let dir = crate::modules::active_dir("telegram")?;
     let py = runtime_python().ok_or("Не найден встроенный Python. Переустановите компонент.")?;
     if !dir.join("proxy").is_dir() {
@@ -492,9 +508,7 @@ fn start_blocking() -> Result<(), String> {
     if running() {
         return Ok(());
     }
-    let cfg = load_config();
     validate(&cfg)?;
-    save_config(&cfg)?;
     write_pth(Some(&dir))?;
     let data = data_dir()?;
     let log = data.join("proxy.log");
@@ -667,9 +681,12 @@ pub(crate) async fn ensure_runtime(app: &AppHandle) -> Result<(), String> {
 
 async fn start_selected(c: &Config) -> Result<(), String> {
     match c.backend {
-        Backend::TgWs => tauri::async_runtime::spawn_blocking(start_blocking)
-            .await
-            .map_err(|e| e.to_string())?,
+        Backend::TgWs => {
+            let config = c.clone();
+            tauri::async_runtime::spawn_blocking(move || start_blocking(config))
+                .await
+                .map_err(|e| e.to_string())?
+        }
         Backend::Vereteno => start_vereteno(c).await,
     }
 }
@@ -700,6 +717,7 @@ fn info() -> Info {
 
 #[tauri::command]
 pub async fn telegram_status() -> Result<Info, String> {
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
     tauri::async_runtime::spawn_blocking(|| {
         if crate::modules::active_dir("telegram").is_ok() {
             let _ = save_config(&load_config());
@@ -712,25 +730,71 @@ pub async fn telegram_status() -> Result<Info, String> {
 
 #[tauri::command]
 pub async fn telegram_start() -> Result<Info, String> {
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
     let config = load_config();
     start_selected(&config).await?;
+    if let Err(e) = save_config(&config) {
+        stop();
+        return Err(e);
+    }
     set_enabled(true);
     Ok(info())
 }
 
 #[tauri::command]
 pub async fn telegram_stop() -> Result<Info, String> {
-    stop();
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
+    stop_and_wait().await?;
     set_enabled(false);
     Ok(info())
 }
 
-async fn restart_if_running() -> Result<(), String> {
+async fn stop_and_wait() -> Result<(), String> {
+    stop();
+    for _ in 0..30 {
+        if !running() {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    Err("Не удалось остановить текущий backend Telegram.".into())
+}
+
+async fn restore_backend(config: &Config) -> Result<(), String> {
     if running() {
-        stop();
-        tokio::time::sleep(Duration::from_millis(800)).await;
-        let config = load_config();
-        start_selected(&config).await?;
+        stop_and_wait().await?;
+    }
+    start_selected(config).await
+}
+
+/// Запускает backend с новыми настройками до их сохранения. При ошибке восстанавливает старый.
+async fn apply_config_transactionally(config: &Config) -> Result<(), String> {
+    let previous = load_config();
+    if !running() {
+        return save_config(config);
+    }
+
+    stop_and_wait().await?;
+    if let Err(start_error) = start_selected(config).await {
+        return match restore_backend(&previous).await {
+            Ok(()) => Err(format!(
+                "Не удалось запустить новую конфигурацию: {start_error}. Предыдущий backend восстановлен."
+            )),
+            Err(rollback_error) => Err(format!(
+                "Не удалось запустить новую конфигурацию: {start_error}. Не удалось восстановить предыдущий backend: {rollback_error}"
+            )),
+        };
+    }
+
+    if let Err(save_error) = save_config(config) {
+        return match restore_backend(&previous).await {
+            Ok(()) => Err(format!(
+                "Backend запущен, но новые настройки не сохранены: {save_error}. Предыдущий backend восстановлен."
+            )),
+            Err(rollback_error) => Err(format!(
+                "Не удалось сохранить новые настройки: {save_error}. Не удалось восстановить предыдущий backend: {rollback_error}"
+            )),
+        };
     }
     Ok(())
 }
@@ -756,10 +820,23 @@ pub async fn telegram_open_link() -> Result<(), String> {
 /// Перезапускает прокси с текущими настройками.
 #[tauri::command]
 pub async fn telegram_restart() -> Result<Info, String> {
-    stop();
-    tokio::time::sleep(Duration::from_millis(800)).await;
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
+    stop_and_wait().await?;
     let config = load_config();
-    start_selected(&config).await?;
+    if let Err(start_error) = start_selected(&config).await {
+        return match restore_backend(&config).await {
+            Ok(()) => Err(format!(
+                "Не удалось перезапустить Telegram: {start_error}. Повторный запуск прежней конфигурации выполнен."
+            )),
+            Err(rollback_error) => Err(format!(
+                "Не удалось перезапустить Telegram: {start_error}. Не удалось восстановить backend: {rollback_error}"
+            )),
+        };
+    }
+    if let Err(e) = save_config(&config) {
+        stop();
+        return Err(e);
+    }
     set_enabled(true);
     Ok(info())
 }
@@ -943,27 +1020,28 @@ pub async fn telegram_check() -> Result<Check, String> {
 /// Сохраняет настройки. Если прокси работает, перезапускает его с новыми.
 #[tauri::command]
 pub async fn telegram_config_set(config: Config) -> Result<Info, String> {
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
     let mut c = config;
     c.fake_tls_domain = c.fake_tls_domain.trim().to_string();
     validate(&c)?;
-    save_config(&c)?;
-    restart_if_running().await?;
+    apply_config_transactionally(&c).await?;
     Ok(info())
 }
 
 /// Новый секрет (старая ссылка в Telegram перестанет работать).
 #[tauri::command]
 pub async fn telegram_new_secret() -> Result<Info, String> {
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
     let mut c = load_config();
     c.secret = random_secret();
-    save_config(&c)?;
-    restart_if_running().await?;
+    apply_config_transactionally(&c).await?;
     Ok(info())
 }
 
 /// Включает или выключает запуск прокси вместе с Бунтом. Остальные настройки и работающий прокси не трогает.
 #[tauri::command]
 pub async fn telegram_set_autostart(on: bool) -> Result<Info, String> {
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
     tauri::async_runtime::spawn_blocking(move || {
         let mut c = load_config();
         c.autostart = on;
@@ -1081,12 +1159,13 @@ pub async fn telegram_take_over(remove_autostart: bool) -> Result<(), String> {
 /// Возвращает настройки по умолчанию, секрет остаётся прежним.
 #[tauri::command]
 pub async fn telegram_config_reset() -> Result<Info, String> {
+    let _guard = CONFIG_UPDATE_LOCK.lock().await;
     let secret = load_config().secret;
-    save_config(&Config {
+    apply_config_transactionally(&Config {
         secret,
         ..Config::default()
-    })?;
-    restart_if_running().await?;
+    })
+    .await?;
     Ok(info())
 }
 
