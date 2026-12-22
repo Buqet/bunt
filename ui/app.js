@@ -37,82 +37,6 @@
     document.documentElement.classList.add('app-shell');
   }
   var titlebar = document.querySelector('.titlebar');
-  /* Пасхалка логотипа: семь быстрых нажатий выпускают машущую птицу через всё окно. */
-  (function initBirdFlight() {
-    var taps = 0, firstTap = 0, flying = false, resetTimer = 0;
-    var tapTargets = document.querySelectorAll('.bunt-easter-trigger');
-    function tapPulse(target) {
-      target.classList.remove('bunt-logo-tap');
-      void target.offsetWidth;
-      target.classList.add('bunt-logo-tap');
-      window.setTimeout(function () { target.classList.remove('bunt-logo-tap'); }, 300);
-    }
-    function launchBird(target) {
-      var icon = target.querySelector('.ic') || target;
-      var rect = icon.getBoundingClientRect();
-      var centerX = rect.left + rect.width / 2;
-      var centerY = rect.top + rect.height / 2;
-      var size = Math.max(32, Math.min(96, Math.max(rect.width, rect.height) * 2.2, Math.max(32, centerY * 1.55)));
-      var lift = Math.max(0, Math.min(10, centerY - size / 2 - 2));
-      var distance = Math.max(0, window.innerWidth - centerX - size / 2);
-      var bird = document.createElement('img');
-      bird.className = 'bunt-bird-flight';
-      bird.src = './bird_flap.svg';
-      bird.alt = '';
-      bird.setAttribute('aria-hidden', 'true');
-      bird.draggable = false;
-      bird.style.width = size + 'px';
-      bird.style.height = size + 'px';
-      bird.style.left = (centerX - size / 2) + 'px';
-      bird.style.top = (centerY - size / 2) + 'px';
-      document.body.appendChild(bird);
-
-      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var duration = reduced ? 280 : 2500;
-      flying = true;
-      var keyframes = reduced ? [
-        { transform: 'translate3d(0,0,0) scale(.65)', opacity: 0 },
-        { transform: 'translate3d(0,0,0) scale(1)', opacity: 1, offset: .45 },
-        { transform: 'translate3d(0,0,0) scale(.65)', opacity: 0 }
-      ] : [
-        { offset: 0, transform: 'translate3d(0,0,0) rotate(-5deg) rotateY(0deg) scale(.28)', opacity: 0 },
-        { offset: .07, transform: 'translate3d(10px,' + (-lift * .2) + 'px,0) rotate(0deg) rotateY(0deg) scale(.46)', opacity: 1 },
-        { offset: .42, transform: 'translate3d(' + (distance * .91) + 'px,' + (-lift * .8) + 'px,0) rotate(7deg) rotateY(0deg) scale(1.08)', opacity: 1 },
-        { offset: .47, transform: 'translate3d(' + distance + 'px,' + (-lift) + 'px,0) rotate(0deg) rotateY(0deg) scale(1.12)', opacity: 1 },
-        { offset: .52, transform: 'translate3d(' + distance + 'px,' + (-lift) + 'px,0) rotate(0deg) rotateY(90deg) scale(1.12)', opacity: 1 },
-        { offset: .57, transform: 'translate3d(' + distance + 'px,' + (-lift * .8) + 'px,0) rotate(-4deg) rotateY(180deg) scale(1.08)', opacity: 1 },
-        { offset: .93, transform: 'translate3d(' + (distance * .06) + 'px,' + (-lift * .2) + 'px,0) rotate(-5deg) rotateY(180deg) scale(.48)', opacity: 1 },
-        { offset: 1, transform: 'translate3d(0,0,0) rotate(0deg) rotateY(180deg) scale(.28)', opacity: 0 }
-      ];
-      var animation = bird.animate(keyframes, { duration: duration, easing: 'linear', fill: 'forwards' });
-      animation.onfinish = function () {
-        bird.remove();
-        flying = false;
-      };
-    }
-    Array.prototype.forEach.call(tapTargets, function (target) {
-      target.addEventListener('click', function () {
-        tapPulse(target);
-        var now = Date.now();
-        if (!firstTap || now - firstTap > 2600) { taps = 1; firstTap = now; }
-        else taps++;
-        window.clearTimeout(resetTimer);
-        resetTimer = window.setTimeout(function () { taps = 0; firstTap = 0; }, 2700);
-        if (taps >= 7) {
-          taps = 0;
-          if (!flying) launchBird(target);
-        }
-      });
-      if (target.matches('.titlebar .ttl')) {
-        target.addEventListener('keydown', function (event) {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            target.click();
-          }
-        });
-      }
-    });
-  })();
   var journalNav = $('#jbtn');
   if (journalNav) journalNav.title = 'Журнал';
   var updatesNav = document.createElement('button');
@@ -430,7 +354,7 @@
   }
   if (titlebar && appWindow && appWindow.startDragging) {
     titlebar.addEventListener('pointerdown', function (event) {
-      if (event.button !== 0 || event.target.closest('.wctl, .bunt-easter-trigger')) return;
+      if (event.button !== 0 || event.target.closest('.wctl')) return;
       appWindow.startDragging().catch(function () {});
     });
   }
