@@ -300,6 +300,17 @@ fn vereteno_running() -> bool {
         .unwrap_or(false)
 }
 
+fn backend_matches_state(backend: Backend, tgws_running: bool, vereteno_running: bool) -> bool {
+    match backend {
+        Backend::TgWs => tgws_running,
+        Backend::Vereteno => vereteno_running,
+    }
+}
+
+fn backend_running(backend: Backend) -> bool {
+    backend_matches_state(backend, !our_pids().is_empty(), vereteno_running())
+}
+
 async fn start_vereteno(c: &Config) -> Result<(), String> {
     let cfg = vereteno_config(c)?;
     let handle = vereteno::start(cfg)
@@ -505,7 +516,7 @@ fn start_blocking(cfg: Config) -> Result<(), String> {
     if !dir.join("proxy").is_dir() {
         return Err("Файлы прокси не найдены. Переустановите компонент.".into());
     }
-    if running() {
+    if backend_running(Backend::TgWs) {
         return Ok(());
     }
     validate(&cfg)?;
@@ -680,6 +691,9 @@ pub(crate) async fn ensure_runtime(app: &AppHandle) -> Result<(), String> {
 }
 
 async fn start_selected(c: &Config) -> Result<(), String> {
+    if backend_running(c.backend) {
+        return Ok(());
+    }
     match c.backend {
         Backend::TgWs => {
             let config = c.clone();
@@ -732,6 +746,10 @@ pub async fn telegram_status() -> Result<Info, String> {
 pub async fn telegram_start() -> Result<Info, String> {
     let _guard = CONFIG_UPDATE_LOCK.lock().await;
     let config = load_config();
+    if backend_running(config.backend) {
+        set_enabled(true);
+        return Ok(info());
+    }
     start_selected(&config).await?;
     if let Err(e) = save_config(&config) {
         stop();
@@ -1196,6 +1214,14 @@ mod tests {
         })
         .unwrap();
         assert_eq!(encoded["backend"], "vereteno");
+    }
+
+    #[test]
+    fn start_state_check_only_matches_selected_backend() {
+        assert!(backend_matches_state(Backend::TgWs, true, false));
+        assert!(!backend_matches_state(Backend::TgWs, false, true));
+        assert!(backend_matches_state(Backend::Vereteno, false, true));
+        assert!(!backend_matches_state(Backend::Vereteno, true, false));
     }
 
     #[test]
