@@ -54,12 +54,7 @@
       var centerY = rect.top + rect.height / 2;
       var size = Math.max(32, Math.min(96, Math.max(rect.width, rect.height) * 2.2, Math.max(32, centerY * 1.55)));
       var lift = Math.max(0, Math.min(10, centerY - size / 2 - 2));
-      var controls = document.querySelector('.titlebar .wctl');
-      var controlsRect = controls && controls.getBoundingClientRect();
-      var targetX = controlsRect && controlsRect.width && controlsRect.height
-        ? controlsRect.left + controlsRect.width / 2
-        : window.innerWidth - size / 2;
-      var distance = Math.max(0, targetX - centerX);
+      var distance = Math.max(0, window.innerWidth - centerX - size / 2);
       var bird = document.createElement('img');
       bird.className = 'bunt-bird-flight';
       bird.src = './bird_flap.svg';
@@ -73,10 +68,13 @@
       document.body.appendChild(bird);
 
       var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      /* Reduced motion accelerates the trip but must not replace it with a stationary flash. */
-      var duration = reduced ? 1450 : 2500;
+      var duration = reduced ? 280 : 2500;
       flying = true;
-      var keyframes = [
+      var keyframes = reduced ? [
+        { transform: 'translate3d(0,0,0) scale(.65)', opacity: 0 },
+        { transform: 'translate3d(0,0,0) scale(1)', opacity: 1, offset: .45 },
+        { transform: 'translate3d(0,0,0) scale(.65)', opacity: 0 }
+      ] : [
         { offset: 0, transform: 'translate3d(0,0,0) rotate(-5deg) rotateY(0deg) scale(.28)', opacity: 0 },
         { offset: .07, transform: 'translate3d(10px,' + (-lift * .2) + 'px,0) rotate(0deg) rotateY(0deg) scale(.46)', opacity: 1 },
         { offset: .42, transform: 'translate3d(' + (distance * .91) + 'px,' + (-lift * .8) + 'px,0) rotate(7deg) rotateY(0deg) scale(1.08)', opacity: 1 },
