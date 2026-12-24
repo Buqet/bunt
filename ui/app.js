@@ -93,8 +93,8 @@
     var s = collapseSettings();
     return {
       mode: COLLAPSE_MODES[s.collapse_mode] ? s.collapse_mode : 'expanded',
-      clickHeader: s.collapse_click_header !== false,
-      toggle: s.collapse_toggle !== false,
+      clickHeader: s.collapse_click_header === true,
+      toggle: s.collapse_toggle === true,
       motion: Object.prototype.hasOwnProperty.call(COLLAPSE_MOTIONS, s.collapse_animation) ? s.collapse_animation : 'smooth'
     };
   }
@@ -446,7 +446,7 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, collapse_mode: 'expanded', collapse_animation: 'smooth', collapse_click_header: true, collapse_toggle: true, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, collapse_mode: 'expanded', collapse_animation: 'smooth', collapse_click_header: false, collapse_toggle: false, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
   };
   var sidePillTimer = null;
   var sidePillDismissed = false;
@@ -458,8 +458,10 @@
       if (COLLAPSE_MODES[collapseMode]) S.settings.collapse_mode = collapseMode;
       var collapseMotion = localStorage.getItem('bunt-ui-collapse-animation');
       if (Object.prototype.hasOwnProperty.call(COLLAPSE_MOTIONS, collapseMotion)) S.settings.collapse_animation = collapseMotion;
-      if (localStorage.getItem('bunt-ui-collapse-click') === 'false') S.settings.collapse_click_header = false;
-      if (localStorage.getItem('bunt-ui-collapse-toggle') === 'false') S.settings.collapse_toggle = false;
+      var collapseClick = localStorage.getItem('bunt-ui-collapse-click');
+      if (collapseClick !== null) S.settings.collapse_click_header = collapseClick !== 'false';
+      var collapseToggle = localStorage.getItem('bunt-ui-collapse-toggle');
+      if (collapseToggle !== null) S.settings.collapse_toggle = collapseToggle !== 'false';
     } catch (_) {}
     applyCollapsePrefs(false);
   }
